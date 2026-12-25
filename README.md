@@ -22,6 +22,8 @@ Your data stays on your computer. No account, no server.
 
 </div>
 
+<img src="docs/assets/teambin-intro.gif" alt="A short tour of TeamBin: capturing a task on the Today screen, closing a follow-up with a summary, a 1:1 brief added to the agenda, and a quality score traced to its review and evidence file">
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/today-dark.png">
   <img src="docs/assets/screenshots/today-light.png" alt="The Today screen: three tasks in progress, two open blockers, one overdue follow-up, an overdue 1:1, and today's meeting">
