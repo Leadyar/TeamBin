@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a reproducible bug in TeamBin
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Do not attach your database, a backup, tokens, or screenshots with real people's names. If you can, repeat the problem in the sample workspace.
+  - type: input
+    id: os
+    attributes:
+      label: Operating System
+      placeholder: e.g. macOS 15.2 (Apple Silicon), Windows 11, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: TeamBin Version / Commit
+      description: Shown at the bottom of the More menu.
+      placeholder: e.g. v0.1.0-beta.3 · schema v31
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - macOS .dmg
+        - Windows .exe
+        - Windows .msi
+        - Linux .deb
+        - Linux .rpm
+        - Linux .AppImage
+        - Built from source (desktop)
+        - Built from source (Android)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Please share exact steps or UI actions that trigger the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+

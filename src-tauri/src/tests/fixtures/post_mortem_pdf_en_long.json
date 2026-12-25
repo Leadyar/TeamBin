@@ -1,0 +1,422 @@
+{
+ "lang": "en",
+ "dir": "ltr",
+ "numbering": "1",
+ "footer": "TeamBin · Checkout outage on 9 December · 10 Dec 2026, 10:00",
+ "cover": {
+  "kicker": "Post-mortem",
+  "title": "Checkout outage on 9 December",
+  "status": "Final",
+  "severity": {
+   "label": "High",
+   "level": "high"
+  },
+  "meta": [
+   {
+    "label": "Meeting date",
+    "value": "10 Dec 2026, 10:00"
+   },
+   {
+    "label": "Facilitator",
+    "value": "Sara Ahmadi"
+   },
+   {
+    "label": "Participants",
+    "value": "Sara Ahmadi, Reza Karimi, and Mina Rahimi"
+   },
+   {
+    "label": "Other participants",
+    "value": "Vendor support (PayCo)"
+   },
+   {
+    "label": "Affected services or customers",
+    "value": "Payments API, checkout"
+   },
+   {
+    "label": "Incident started",
+    "value": "9 Dec 2026, 08:00"
+   },
+   {
+    "label": "Detected",
+    "value": "9 Dec 2026, 08:14"
+   },
+   {
+    "label": "Resolved",
+    "value": "9 Dec 2026, 09:32"
+   }
+  ],
+  "stats": [
+   {
+    "label": "Time to detect",
+    "value": "14 minutes"
+   },
+   {
+    "label": "Time to resolve",
+    "value": "1.3 hours"
+   },
+   {
+    "label": "Duration",
+    "value": "1.5 hours"
+   },
+   {
+    "label": "Action items",
+    "value": "2"
+   }
+  ],
+  "blameless": "This is a blameless review: it describes systems and decisions, not individual fault."
+ },
+ "groups": [
+  {
+   "title": "Incident",
+   "entries": [
+    {
+     "label": "Summary",
+     "lines": [
+      {
+       "text": "Checkout returned errors for 92 minutes after a config change to the Payments API retry policy. Rolling the change back restored service.",
+       "bullet": false
+      }
+     ]
+    },
+    {
+     "label": "Impact",
+     "lines": [
+      {
+       "text": "About 1,840 orders failed",
+       "bullet": true
+      },
+      {
+       "text": "Mobile and web checkout affected in all regions",
+       "bullet": true
+      },
+      {
+       "text": "No data loss",
+       "bullet": true
+      }
+     ]
+    },
+    {
+     "label": "Issues encountered",
+     "lines": [
+      {
+       "text": "Checkout returned errors for 92 minutes after a config change to the Payments API retry policy. Rolling the change back restored service.",
+       "bullet": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Detection and response",
+   "entries": [
+    {
+     "label": "Detection",
+     "lines": [
+      {
+       "text": "Checkout returned errors for 92 minutes after a config change to the Payments API retry policy. Rolling the change back restored service.",
+       "bullet": false
+      }
+     ]
+    },
+    {
+     "label": "Response and recovery",
+     "lines": [
+      {
+       "text": "Checkout returned errors for 92 minutes after a config change to the Payments API retry policy. Rolling the change back restored service.",
+       "bullet": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Analysis",
+   "entries": [
+    {
+     "label": "Root causes",
+     "lines": [
+      {
+       "text": "A retry policy change multiplied traffic to the payment gateway.",
+       "bullet": false
+      },
+      {
+       "text": "Why? The new limit was applied to every client at once.",
+       "bullet": false
+      },
+      {
+       "text": "Why? Config changes skip the canary stage.",
+       "bullet": false
+      },
+      {
+       "text": "Root cause: config deploys have no staged rollout",
+       "bullet": true
+      },
+      {
+       "text": "A retry policy change multiplied traffic to the payment gateway.",
+       "bullet": false
+      },
+      {
+       "text": "Why? The new limit was applied to every client at once.",
+       "bullet": false
+      },
+      {
+       "text": "Why? Config changes skip the canary stage.",
+       "bullet": false
+      },
+      {
+       "text": "Root cause: config deploys have no staged rollout",
+       "bullet": true
+      },
+      {
+       "text": "A retry policy change multiplied traffic to the payment gateway.",
+       "bullet": false
+      },
+      {
+       "text": "Why? The new limit was applied to every client at once.",
+       "bullet": false
+      },
+      {
+       "text": "Why? Config changes skip the canary stage.",
+       "bullet": false
+      },
+      {
+       "text": "Root cause: config deploys have no staged rollout",
+       "bullet": true
+      },
+      {
+       "text": "A retry policy change multiplied traffic to the payment gateway.",
+       "bullet": false
+      },
+      {
+       "text": "Why? The new limit was applied to every client at once.",
+       "bullet": false
+      },
+      {
+       "text": "Why? Config changes skip the canary stage.",
+       "bullet": false
+      },
+      {
+       "text": "Root cause: config deploys have no staged rollout",
+       "bullet": true
+      }
+     ]
+    },
+    {
+     "label": "Contributing factors",
+     "lines": []
+    }
+   ]
+  },
+  {
+   "title": "Review",
+   "entries": [
+    {
+     "label": "What went well",
+     "lines": [
+      {
+       "text": "Config is code: it needs the same rollout safety as a release.",
+       "bullet": false
+      }
+     ]
+    },
+    {
+     "label": "What went wrong",
+     "lines": [
+      {
+       "text": "Checkout returned errors for 92 minutes after a config change to the Payments API retry policy. Rolling the change back restored service.",
+       "bullet": false
+      }
+     ]
+    },
+    {
+     "label": "Where we got lucky",
+     "lines": []
+    }
+   ]
+  },
+  {
+   "title": "Learning",
+   "entries": [
+    {
+     "label": "Lessons learned",
+     "lines": [
+      {
+       "text": "Config is code: it needs the same rollout safety as a release.",
+       "bullet": false
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "timelineAfter": 0,
+ "timeline": {
+  "title": "Timeline",
+  "rows": [
+   {
+    "at": "9 Dec 2026, 08:00",
+    "text": "Step 1: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:03",
+    "text": "Step 2: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:06",
+    "text": "Step 3: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:09",
+    "text": "Step 4: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:12",
+    "text": "Step 5: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:15",
+    "text": "Step 6: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:18",
+    "text": "Step 7: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:21",
+    "text": "Step 8: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:24",
+    "text": "Step 9: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:27",
+    "text": "Step 10: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:30",
+    "text": "Step 11: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:33",
+    "text": "Step 12: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:36",
+    "text": "Step 13: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:39",
+    "text": "Step 14: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:42",
+    "text": "Step 15: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:45",
+    "text": "Step 16: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:48",
+    "text": "Step 17: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:51",
+    "text": "Step 18: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:54",
+    "text": "Step 19: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 08:57",
+    "text": "Step 20: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:00",
+    "text": "Step 21: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:03",
+    "text": "Step 22: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:06",
+    "text": "Step 23: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:09",
+    "text": "Step 24: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:12",
+    "text": "Step 25: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:15",
+    "text": "Step 26: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:18",
+    "text": "Step 27: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:21",
+    "text": "Step 28: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:24",
+    "text": "Step 29: checked PaymentGateway dashboards and error budget"
+   },
+   {
+    "at": "9 Dec 2026, 09:27",
+    "text": "Step 30: checked PaymentGateway dashboards and error budget"
+   }
+  ]
+ },
+ "documents": {
+  "title": "Available documentation",
+  "rows": [
+   {
+    "title": "Grafana — checkout",
+    "url": "https://grafana.example.com/d/checkout"
+   },
+   {
+    "title": "Incident ticket",
+    "url": "https://jira.example.com/browse/INC-42"
+   }
+  ]
+ },
+ "actions": {
+  "title": "Action items",
+  "ownerLabel": "Owner",
+  "dueLabel": "Due",
+  "rows": [
+   {
+    "text": "Add staged rollout for config",
+    "owner": "Reza Karimi",
+    "due": "20 Dec 2026, 17:00",
+    "done": false,
+    "status": "Open"
+   },
+   {
+    "text": "Alert on gateway retry rate",
+    "owner": "Me",
+    "due": "15 Dec 2026, 17:00",
+    "done": true,
+    "status": "Done"
+   }
+  ]
+ },
+ "notes": {
+  "title": "Other notes",
+  "lines": [
+   {
+    "text": "Next review in two weeks.",
+    "bullet": false
+   }
+  ]
+ },
+ "emptyText": "Not recorded."
+}

@@ -1,0 +1,55 @@
+# Calendar integration
+
+Calendar connections import meetings into a workspace so they appear in
+Today's meetings timeline, the Calendar screen, and meeting reminders. Import
+is read-only: TeamBin never writes to a calendar.
+
+## Code
+
+| Layer | Location |
+| --- | --- |
+| Adapter trait | `CalendarClient` in `src-tauri/src/infrastructure/calendars.rs` (`HttpCalendarClient` implementation) |
+| Use cases | `src-tauri/src/application/calendars.rs` |
+| Commands | `src-tauri/src/commands/calendars.rs` (`calendar_*`) |
+| Frontend client | `src/lib/tauri/calendars.ts` |
+| UI | `src/components/calendar/` (connections panel, calendar views), `src/components/today/useCalendarSync.ts` (auto-sync) |
+| Tables | `calendar_connections`, `calendar_events` |
+
+## Providers
+
+| `provider` | Source | Authentication |
+| --- | --- | --- |
+| `ics` | ICS/iCal feed URL (`https://`, `http://`, `webcal://`), or a one-off file import via `calendar_import_ics` (`local://ics`) | Optional username/password |
+| `caldav` | CalDAV calendar URL, fetched as ICS | Optional username/password |
+| `google` | Google Calendar ID (Calendar API v3 events) | Access token |
+| `outlook` | Microsoft Graph `me/calendarView` | Access token |
+| `exchange` | Exchange Web Services (`FindItem`); defaults to `https://outlook.office365.com/EWS/Exchange.asmx` | Username/password |
+
+The dialog for a new connection offers `ics`, `exchange`, `activesync`, and
+`imap`. `caldav`, `google`, and `outlook` exist only in the backend; for Google
+and Outlook users paste the calendar's private iCal link. Nothing renews an
+access token, so `google` and `outlook` need a sign-in flow before they can be
+offered.
+
+Credentials are stored in the credential vault and referenced by
+`calendar_connections.credential_ref` (see [Security](../architecture/security.md)).
+
+## Behavior
+
+- `calendar_connection_sync` fetches events within a time window and upserts
+  them by `(connection, external_uid)`. Recurring instances are flagged
+  `is_recurring`; attendees and organizer are stored when available.
+- Auto-sync runs from the frontend at a user-chosen interval (minutes).
+- Each event has a `control_status` the user sets from the UI:
+  `planned`, `attending`, `prepared`, `done`, or `skipped`. `done` and
+  `skipped` cancel the meeting reminder.
+- `calendar_event_create_task` turns a meeting into a TeamBin task.
+- Errors are classified as invalid source, unauthorized, firewall/VPN blocked,
+  remote HTTP status, request failure, or parse failure.
+
+## Tests
+
+ICS and EWS parsing have fixture tests in
+`src-tauri/src/infrastructure/calendars.rs`; UI behavior is covered by
+`CalendarView.test.tsx`, `TodayMeetingsTimeline.test.tsx`, and
+`TodayTimelineSyncBar.test.tsx`.

@@ -1,0 +1,85 @@
+[package]
+name = "team_bin"
+version = "0.1.0-beta.3"
+description = "Local-first desktop app for engineering team leads: follow-ups, 1:1s, post-mortems, and reports you can explain"
+license = "MIT"
+repository = "https://github.com/Leadyar/TeamBin"
+authors = ["TeamBin contributors"]
+edition = "2021"
+
+[lib]
+name = "team_bin_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+async-imap = { version = "0.10", default-features = false, features = ["runtime-tokio"] }
+base64 = "0.22"
+calamine = "0.40.0"
+chrono = { version = "0.4", features = ["serde"] }
+futures = "0.3.34"
+if-addrs = "0.13"
+iroh = "1.5"
+lopdf = { version = "0.48.0", default-features = false }
+mailparse = "0.19.0"
+quick-xml = "0.42.0"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "cookies"] }
+ring = "0.17"
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+rustls-native-certs = "0.8.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite-bundled", "migrate", "uuid", "chrono"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-notification = "2.8.1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "sync", "process"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+typst = "0.15"
+typst-as-lib = { version = "0.18", default-features = false }
+typst-layout = "0.15"
+typst-pdf = "0.15"
+typst-render = "0.15"
+tz-rs = "0.7"
+tzdb_data = "0.2"
+uuid = { version = "1", features = ["v4", "serde"] }
+webpki-roots = "1"
+zip = { version = "9.10.0", default-features = false, features = ["deflate"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString", "NSUserDefaults"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "z"
+strip = "symbols"
+
+[profile.dev.package."*"]
+debug = false
+# Light optimization for dependencies only: keeps the debug/test binary small
+# enough for the macOS linker's compact unwind table (the __eh_frame limit is
+# 16 MB) and makes tests and `tauri dev` faster. Our own crate stays at
+# opt-level 0, so it still rebuilds quickly.
+opt-level = 1
+

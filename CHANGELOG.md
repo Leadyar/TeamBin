@@ -1,0 +1,586 @@
+# Changelog
+
+Notable changes to TeamBin. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Everything up to the
+first beta, which was still called TeamPulse, is under `0.1.0-beta.1`, grouped by
+milestone.
+Planned work is in the [roadmap](docs/product/roadmap.md).
+
+## [Unreleased]
+
+## [0.1.0-beta.3]
+
+The first release under the name TeamBin.
+
+### Colours from the logo (2026-12-25)
+
+- The main colour of the app is now the dark green of the logo, and Mist on the
+  dark theme. It replaces the teal, and the blue that some parts used.
+- New workspaces start with the dark green. Existing workspaces keep their colour;
+  the dark green is the first choice in the workspace settings.
+
+### TeamPulse is now TeamBin (2026-12-25)
+
+- The app has a new name and a new logo. The project continues in a new repository.
+- The first start copies the data of TeamPulse and leaves the old folder as it was.
+  The theme, working hours, and automatic sync times have to be set again. See
+  [If you used TeamPulse](docs/getting-started/data-and-backup.md#if-you-used-teampulse).
+- Paired devices need TeamBin, too: over the internet it does not sync with
+  TeamPulse.
+- The AI folder in the documents library is `.teambin` instead of `.teampulse`.
+
+### Silent until you pair a device (2026-12-25)
+
+- TeamBin no longer announces itself on the local network, opens a port, or
+  registers with public discovery servers until you create or enter a pairing
+  code. It stops again when the code expires or the last device is removed.
+- Turning off sync over the internet takes effect at once, without a restart.
+
+### Sample workspace (2026-12-25)
+
+- The sample workspace also has 1:1s with scores, follow-ups, and a post-mortem,
+  in English and Persian.
+
+### Fixed (2026-12-25)
+
+- After a backup was restored, sync and reminders stopped until the app was
+  started again.
+- The welcome screen opens on **Create Workspace**, where the sample workspace
+  is, and says who the app is for. On Android it still opens on pairing.
+- `5` opens the Inbox.
+- The Jira and backup dialogs no longer say that secrets are in the OS keychain.
+  They are in an encrypted vault in the app's data folder.
+- Saving a new Jira connection shows a confirmation, not the instructions again.
+- Small evidence files no longer show a size of 0 KB.
+- Counts of one use the singular: "1 day ago", not "1 days ago".
+- **New Task** has one plus sign instead of two, and the banner about urgent
+  deadlines on Today has its colors and spacing back.
+- The weekly reports in the sample workspace cover seven days, not fifteen.
+- Tasks in the sample workspace are created before they start, so personal reports
+  and 1:1 briefs are no longer empty.
+- The README said that there is no "employee score". Personal reports do show a
+  score out of 100, together with the measurements it was built from.
+- The suggested name of a saved report uses the calendar chosen in the app.
+- Closing the search palette puts the keyboard focus back where it was.
+- **A restore can be undone.** It also replaced the backup history, so the copy of
+  your data that the app saves first could not be found. The app now asks before a
+  restore, too.
+- A restore that fails, for example because the disk is full, no longer leaves the
+  app without a database until you start it again.
+- **Deleting a team, a person, or a saved report asks first again.** The question
+  never appeared, and the delete happened at once.
+- A review, note, or follow-up that could not be saved keeps its text. Before, the
+  form was emptied although nothing was saved.
+- Reports count a task that you completed without starting it as done. They also
+  counted it as still open and as reopened, which made numbers such as the
+  completion rate too low.
+- The brief and the AI analysis of a 1:1 start at the previous 1:1 with that person
+  again. If you opened the 1:1 from a person's profile, they used the last 30 days.
+  If you switched the person, they used the date of the other person.
+- Notification actions that fail, such as a new reminder or a snooze, show the
+  reason. Before, nothing happened.
+- The 1:1 section of a personal report says when it could not be loaded.
+- The Jira issue search shows more clearly that it has the keyboard focus.
+
+### Documentation for users and contributors (2026-12-25)
+
+- Guides for people who use the app: installing, first steps, Jira, data and
+  backup, and troubleshooting, in `docs/getting-started/`.
+- The README says what TeamBin is, who it is for, and what the beta cannot do.
+  It no longer lists Google, Outlook, and CalDAV calendars, which the app does not
+  offer; a calendar link works for them.
+- `CONTRIBUTING.md` covers building and finding a first issue. New forms for beta
+  feedback and documentation; `SUPPORT.md` says where to ask.
+- An audit, positioning, and twenty prepared tasks in `docs/community/`.
+
+### Community (2026-12-25)
+
+- `GOVERNANCE.md` says how decisions are made and how to become a maintainer.
+- New pages for contributors and maintainers: the path of a contributor, recognition,
+  a maintainer guide, and guides for discussions and early adopters.
+- A Persian entry page in `docs/fa/`.
+- The pages from `docs/growth/` are in `docs/community/`.
+
+## [0.1.0-beta.1]
+
+First beta. Read [Installing a release](docs/development/releasing.md#installing-a-release)
+before you start.
+
+### Ready for beta (2026-12-24)
+
+- An older TeamBin no longer opens data from a newer one, and no longer
+  restores such a backup. It says so and changes nothing.
+- The 31 development migrations are one. Data from development builds opens only
+  if it already reached database version 31.
+- A backup is migrated on a copy before a restore. One that cannot be opened no
+  longer replaces your data.
+- A device does not take sync changes from a newer version of TeamBin; they
+  arrive after it is updated. Before, new kinds of data were skipped for good.
+- Only one TeamBin can use a data folder at a time.
+- When the app cannot open its data it says why, instead of closing without a
+  word.
+- After a failed sync, deletes clean up everything that belongs to the deleted
+  item again.
+- New Jira connections start without a default label. It used to be "shopping".
+- The app version is at the bottom of the More menu.
+- macOS asks for the camera when scanning a pairing code.
+
+### Post-mortems: actions as tasks or follow-ups (2026-12-24)
+
+- Each action of a post-mortem is a follow-up or a task. Choose when adding it,
+  or use "Make a task" on an action that is already there. The task takes over
+  the title, owner, due date and priority.
+- An action that became a task shows the task's status and opens the task. It
+  counts as open until the task is done, in the list and in the PDF, and its
+  follow-up is closed so the work is not tracked twice.
+- Deleting such a task before it is done makes the action a follow-up again.
+
+### Home: still status dots (2026-12-24)
+
+- The dots for paused sync and for a running meeting no longer pulse. The endless
+  animation used about a quarter of a processor core while Home was open.
+
+### Notifications: no more constant reloading (2026-12-24)
+
+- The app reloaded its notifications over and over while idle, which kept a
+  processor core about half busy. It now loads them once and again only when
+  something changes.
+
+### Documents: folders renamed in the library folder (2026-12-24)
+
+- A folder renamed or moved in Finder stays the same folder in the app, with
+  its sub-folders, links, and description. Before, the app added a new folder
+  and kept the old one, empty.
+
+### Documents: Review and Categories redesigned (2026-12-24)
+
+- Review lists what waits for a decision: uncertain categories first, with
+  their folder and one button to keep all suggestions, then documents in no
+  folder, which can be selected and moved together.
+- Exchanging files with other AI agents is folded away at the end of Review.
+- Categories have their own tab, most used first. Opening one shows its
+  documents in the library; unused ones are listed apart.
+
+### Documents: layout fixes with a real library (2026-12-24)
+
+- Long folder names shorten inside the tree instead of pushing the counts and
+  the "new folder" buttons out of view.
+- Latin names start next to their icon in the Persian layout, and sizes, tags,
+  and numbered folder names read in the right order.
+- All documents shows Subjects and Third-party services under their own
+  headings. Folders are sorted by name everywhere.
+- An open folder shows the same count as its row in the tree.
+- The tree and the preview stay below the top bar while scrolling. Long
+  breadcrumbs fold into "…".
+- The message after a sync or scan goes away when you move on.
+
+### Documents: library folder sync (2026-12-23)
+
+- Folders and files copied into the library folder in Finder appear in the app
+  with the same structure. Files stay where they were put.
+- Files edited, moved, or renamed there are followed; a moved document keeps
+  its tags, links, and `DOC-` number.
+- This runs when Documents opens and when the app gets focus again. The refresh
+  button does the same and also scans the source folders.
+- Folders copied next to `Subjects` and `Third-Party Services` are not touched
+  until you say which of the two they belong to.
+- A file deleted on disk does not delete its document; the button reports it.
+
+### Documents: one search over the folder tree (2026-12-23)
+
+- The folder tree is the library's only navigation. "Not in a folder" holds
+  what is still to be filed; the Home view and the category list in the side
+  column are gone.
+- One search field covers text, categories, tags, type, file format, review
+  state, and `DOC-42`. Typing offers matching filters, several combine, and
+  each shows how many documents it leaves.
+- A search also narrows the tree: folders show their number of matches, and
+  folders without any are dimmed. It stays on while moving between folders.
+- Category and tags are edited in the side pane, for one document or for
+  everything selected.
+
+### Documents file manager (2026-12-23)
+
+- Every document has a permanent reference (`DOC-42`) that search, ⌘K, and
+  the attach dialog understand. Numbers are never reused.
+- Search also matches folder names and paths, and ⌘K lists folders.
+- "App files" shows task evidence, meeting images, post-mortems, and meeting
+  notes next to the library. Copying one links it to its task or meeting.
+  1:1 notes are never listed.
+- Drag to move, hold Option (Ctrl on Windows) to copy; right-click menus,
+  Shift ranges, and Quick look (Space).
+- "Used in" shows and edits the tasks, meetings, and people a document or
+  folder is linked to.
+- ⌘⇧D opens the file manager over any screen; linked documents open there too.
+- PDF previews of documents and task evidence are no longer blocked by the
+  content security policy (`frame-src data:`; remote frames stay blocked).
+
+### Time zones on Windows and Android (2026-12-23)
+
+- Windows has no system time zone folder, and every named zone (for example
+  `Asia/Tehran`) was silently treated as UTC there, so local dates, day
+  boundaries, and recurring schedules were off by the zone's offset. Android
+  packs its zone data into one file and had the same gap.
+- TeamBin now bundles the IANA time zone database (`tzdb_data`) as a
+  fallback and reads all zone data with `tz-rs`, which also applies the
+  rules "slim" zone files use for future daylight-saving changes. Unknown
+  zone names are now rejected on every platform.
+
+### Post-mortems (2026-12-22 – 2026-12-23)
+
+- A **post-mortem** template in Meetings: topic, severity, status, facilitator
+  and participants, affected services, incident times (with time to detect,
+  time to resolve, and duration), impact, issues encountered, timeline,
+  detection and response, root causes with 5 whys, contributing factors, what
+  went well and badly, where we got lucky, lessons, available documentation,
+  and action items that become follow-ups (migration `0025`).
+- **Screenshots**: paste, drop, or pick images in the "What happened" tab,
+  with captions. Files are content-addressed like task evidence; metadata
+  syncs (migration `0027`).
+- **A4 PDF minutes** rendered in Rust with Typst, in English or Persian.
+  Screenshots and images linked from Documents print in full; linked videos
+  are listed as not included.
+- **PDF preview**: see the exact pages in the app, then print or save.
+- The Persian name is now the common term "پست‌مورتم".
+
+### Person names (2026-12-23)
+
+- People have a first and last name only; the separate display name is gone
+  from every form and view, including the add-from-Jira form. Existing names
+  are rebuilt from first and last name (migration `0026`).
+
+### 1:1 competencies, reports, and AI analysis (2026-12-22)
+
+- **Competencies**: 13 core and 3 optional criteria, editable in Settings,
+  scored 1–10 by the person and the lead in a Scores tab with a circular
+  chart, plus a questionnaire export.
+- **Manager report** of a 1:1 as Markdown (copy or save) and as PDF slides
+  rendered in Rust.
+- **AI analysis** of a team member through the Claude Code CLI, with
+  per-feature consent and shared AI settings; results are stored with the 1:1
+  and sync. See [ADR 0011](docs/decisions/0011-one-on-one-ai-analysis.md).
+- Timing and estimation figures in every 1:1 brief; the personal report
+  scores only measured samples and uses working-day durations.
+
+### Today (2026-12-22)
+
+- A "Needs you today" brief on Home, one combined calendar and Jira sync
+  pill, cancelled meetings folded into one line, and saved holidays shown in
+  the calendar.
+
+### My team and team filter on 1:1s (2026-12-21)
+
+- **Settings → General → My team**: choose the team you lead. It syncs to
+  your other devices (migration `0022`).
+- The 1:1s list has a team selector (all teams, each team, or no team) that
+  opens on My team. Opening someone's 1:1 from another screen switches to
+  their team. The "due for a 1:1" count follows the selected team.
+- The Team page, Activity insights and Reports also open on My team. Picking
+  another team on a screen doesn't change the setting.
+- A small team button in the top bar (only when My team is set) lists the
+  members with "away" and "1:1 due" marks. Click a person to open their
+  profile, or jump to the Team page or 1:1s.
+- The new/edit team modal uses the same frame as the other create modals: a
+  subtitle, standard fields, the round colour swatches (plus a custom colour),
+  a footer bar, and a live preview of the team chip as the Team list shows it.
+- The add/edit person modal uses the same frame: photo row with the avatar in
+  the team colour, standard fields (team moved next to role), shorter labels,
+  and only the first name required.
+- Team, person, and "New document" modals now show their main button in the
+  primary style; it was rendering as a plain white button.
+- The same fix for the task delete dialog (red delete button, like the other
+  delete dialogs), the Jira create-issue modal's Cancel, and the "Create issue
+  in Jira" button in the task's Jira sheet.
+
+### Availability counts in reports (2026-12-21)
+
+- Personal and weekly reports, blocker ages, and 1:1 briefs now skip
+  holidays, time off, and days outside a person's own working days. A task's
+  working time counts a day when any of its assignees works.
+- A due date or commitment on a normal working day that the assignees have
+  off moves to the end of their next working day, for on-time, slip, and
+  overdue. Weekend due dates are unchanged. Reports show the original date
+  with "moved to … (day off)" next to it.
+- With working hours switched off, everything stays in calendar time.
+- The personal report's daily chart marks holidays, time off, and days
+  outside a part-time schedule as off days.
+- Not changed: overdue badges on Today and task lists, follow-up due dates,
+  1:1 due dates, and blocker thresholds (still in workspace working days).
+- Live reports over past periods may change once availability is entered.
+  Saved reports keep the numbers they were saved with.
+
+### Availability (2026-12-21)
+
+- **Settings → Holidays**: add workspace holidays one day or a range at a time
+  (e.g. Nowruz), with Jalali or Gregorian date entry. They sync to other
+  devices.
+- A person's profile has an **Availability** tab: their own working days (for
+  part-time), and time off (vacation, sick, other) with add, edit, and delete.
+- "Away until …" shows on the Team page, the profile, and the 1:1s screen.
+  Profiles, 1:1 briefs, and personal reports show "Available N of M working
+  days" for their period.
+- Migration `0021`.
+
+### Person profile (2026-12-21)
+
+- Clicking a name on the Team page (or on the 1:1s screen) opens that
+  person's profile: their scorecard, blockers, and improvement focus for the
+  last 30, 90, or 365 days, open and finished work, notes and reviews about
+  their work, follow-ups assigned to them, and 1:1 history. Every figure
+  comes from the personal report, so the numbers match it.
+- From the profile you can start a 1:1, open a task, or open the meeting a
+  follow-up came from.
+
+### 1:1s and meeting notes (2026-12-21)
+
+- New **More → 1:1s & meetings** screen. Set how often you want a 1:1 with
+  each person; the list puts overdue 1:1s first and shows each person's 1:1
+  history and open action items.
+- Starting a 1:1 opens a note with a brief beside it, built only from recorded
+  work since the previous 1:1: completed and open work, recognitions, open
+  problems, blockers, improvement focus, strengths, and action items carried
+  over from earlier 1:1s. "Add to agenda" copies them into the agenda.
+- Any calendar meeting can get notes: the event drawer has a "Notes & action
+  items" button, and the Meeting notes tab lists recent meetings without
+  notes. Notes keep the event's title and time.
+- Action items become follow-ups with an owner and due date, so they also
+  appear in Follow-ups. Notes and cadences sync between devices
+  (migration `0020`).
+
+### Templates screen (2026-12-21)
+
+- New **More → Templates** screen for recurring work: create, edit, and
+  delete task templates (repeat, assignees, priority, checklist) and
+  checklists, filter by repeat or checklist, and generate the next tasks from
+  a template or a whole checklist for a period.
+- Each template shows how many tasks it generated, how many are open, and the
+  last due date (new `task_template_usage` command). One-off templates created
+  by quick capture are not listed.
+- A template that has tasks can no longer be deleted (its tasks take their
+  name from it); the app explains why instead of failing.
+
+### Certificate verification (2026-12-21)
+
+- TLS certificates are verified again for every connection (Jira, calendars,
+  mail, IMAP, and the relay). The shared HTTP client no longer accepts invalid
+  certificates, and it now trusts the system certificate store as well as the
+  bundled roots, so a company CA installed on the computer works.
+- A server whose certificate cannot be verified is blocked, a banner says so,
+  and **Settings → Certificates** shows its host and SHA-256 fingerprint. You
+  can trust that exact certificate after comparing the fingerprint; a
+  different certificate from the same server is blocked again. Trusted
+  certificates stay on the device (migration `0019`) and can be removed.
+- After upgrading, an Exchange or Jira server with a self-signed certificate
+  stops connecting until you trust its certificate once on each device.
+
+### Report accuracy (2026-12-11)
+
+- Completing a task with a corrected completion time (in the app or through
+  Jira sync) no longer overwrites its planned date; Jira sync no longer moves
+  `original_due_at`. Migration `0011` restores dates overwritten earlier from
+  task history, so on-time and postponement figures measure against the real
+  plan.
+- Jira status transitions are recorded as `execution_status_changed` like every
+  other transition, so they count toward development and deployment time.
+- Resolving a flagged review stores the resolution on that review instead of
+  inserting a fake "approved" review that inflated review and approval counts
+  (migration `0010` converts existing ones).
+- Personal report: "on time" compares real instants instead of text, coverage
+  counts only the records in the report's scope, and the "no label" bucket is
+  translated.
+- Removed the unreachable KPI-definition panel from the Analytics/Reports view.
+
+### Personal report v2 (2026-12-11)
+
+- The personal report now covers all of a person's work in the period, not
+  only completed tasks: open, in-progress, carried-over, and cancelled counts
+  and the trend show real values instead of zeros and a fixed 100%.
+- "On time" is measured against the commitment (deadline, else the first
+  planned date), so a postponed task that missed its original plan counts as
+  late. Each task shows its commitment, slip, overdue state, and postponements
+  with reasons.
+- New Blockers section: stalled work, work waiting for deploy, overdue tasks,
+  repeated postponements, open problems, open review flags, and overdue
+  follow-ups, most severe first.
+- New Improvement focus section: rule-based patterns (for example a low
+  on-time rate or low first-review approval) with the measured value, target,
+  sample size, and related tasks, plus strengths to keep.
+- The invented dev, deploy, and comment scores and the "scoring basis" switch
+  are replaced by a five-dimension scorecard (delivery, predictability,
+  quality, flow, collaboration) built only from counted events, with sample
+  sizes and confidence. Missing data is never filled with default ratings.
+- New Flow section: work in progress, stalled and overdue counts, cycle time
+  (median and 85th percentile), lead time, and deploy wait.
+- Reports saved before this change still open; sections they lack stay hidden.
+
+### Weekly report overview (2026-12-11)
+
+- The Reports page opens on the selected report. A picker and a "New report"
+  button replace the side list and the always-open form; the live task board
+  moved into a collapsed section at the bottom.
+- Each weekly report starts with a fixed overview of aggregates in the same
+  order every time: team output, inputs and outputs, work in flight, health
+  and risks, and output by person. The detailed lists follow as collapsed
+  sections, and printing expands them all.
+- Inputs and outputs are split into date ranges (days, calendar weeks, or
+  four-week blocks, depending on the period) with open tasks at the end of
+  each range. Snapshots use layout version 3; reports saved earlier open
+  without this section.
+- The report is organised around teams: an "Output by team" block (with a
+  "No team" row for unassigned work), people grouped under their team, and
+  a "Work by label" block. Delivered, current, slipped, and planned task
+  lists are grouped by each task's first label.
+- The layout adapts to phones: tiles go two across, date ranges stack their
+  bars, and the per-person table becomes cards.
+
+### Report settings and saved reports (2026-12-11)
+
+- Working hours and personal-report thresholds are stored per workspace and
+  sync between devices (migration `0014`). Settings has a new "Report
+  thresholds" section; the first time a workspace loads, this device's working
+  hours become the workspace's.
+- Reports use the stored thresholds and schedule unless a request overrides
+  them.
+- Saved personal reports are stored in the database with the weekly reports.
+  Files saved by earlier versions are imported automatically and moved to
+  `reports/imported/`. Each saved report can be exported as JSON; the "open
+  folder" button is gone.
+- ADR 0007 records the reporting architecture.
+
+### Weekly report v2 (2026-12-11)
+
+- The weekly report is rebuilt for a team lead reporting to the CTO: an
+  executive summary, delivered work grouped by label and Jira epic, current
+  work by status and by person, slipped and at-risk tasks, work due next week,
+  reviews, follow-ups, risks and blockers, problems, recognitions, and a
+  per-person team table. It uses the same definitions as the personal report.
+- Reports can cover one team. "This week" and "Last week" presets follow the
+  calendar (Saturday to Friday for Jalali), and durations respect the working
+  hours setting.
+- Importance and visibility filters now shape only the lists; summary figures
+  count all work and the report states how many items the lists hide.
+- Copied Markdown is rendered in the app's current language. Reports saved
+  earlier still open in their original layout.
+- Risks include work no one in the report owns: unassigned overdue or stalled
+  tasks, problems that name no one, and overdue follow-ups of the lead or of
+  people outside the team.
+- Migration `0013` records each snapshot's kind, layout version, language, and
+  team.
+
+### Localization (2026-12-02)
+
+- Replaced the hand-written dictionary engine with i18next and react-i18next:
+  one JSON catalog per language (`src/locales/en.json`, `src/locales/fa.json`),
+  type-checked keys and parameters, CLDR plurals, and `Intl` formatting
+  ([ADR 0006](docs/decisions/0006-i18next-with-json-catalogs.md)).
+- Moved all hard-coded UI text into the catalogs: about 400 lines of inline
+  Persian and English-only accessible names. Fixed components that showed
+  Persian to English users (rich-text editor, Jira link dialog, role
+  suggestions, KPI narrative and chart labels) and Persian commas in English
+  lists.
+- OS notifications and Android alarms now follow the UI language; Rust reads
+  the same catalogs. Stored notification text stays English so devices in
+  different languages do not overwrite each other during sync.
+- Persian copy now uses one consistent term for "sync" (the formal word instead
+  of the transliteration).
+- Removed 411 unused catalog entries.
+- Backend errors are localized: not-found, required-field, and validation
+  errors carry a catalog key; other errors show a localized headline with the
+  technical detail.
+- Merged 117 duplicated generic words (Cancel, Close, Delete, …) into the
+  shared `common` section.
+- Added catalog-integrity and hard-coded-text guard tests, and
+  `npm run i18n:check` in CI.
+
+### Security and maintenance (2026-12-02)
+
+- Sync secrets (device P2P key, peer shared secrets, pending pairing secrets,
+  relay token) are sealed at rest with a key from the credential vault;
+  existing plaintext values are converted on start-up and after restore.
+- The Android project, including the Kotlin notification bridge, is now under
+  version control.
+- CI runs on `master`, checks Rust formatting, and builds an Android APK.
+- Secondary screens and desktop widgets are code-split; the main bundle no
+  longer exceeds 500 kB.
+- Fixed intermittent P2P test hangs by binding offline test endpoints to
+  loopback.
+- Documentation reorganized under `docs/` with architecture decision records.
+
+### Notifications (2026-12)
+
+- Cross-platform notifications: meeting reminders and Jira status-change and
+  deleted-issue alerts, per-item read state, cancel and reschedule, and
+  per-platform group controls (migrations `0008`, `0009`).
+- Android notification channels, exact alarms, and runtime permission through a
+  Kotlin/JNI bridge.
+- No reminder is created for a meeting that has already started.
+
+### Android and device sync (2026-11 – 2026-12)
+
+- Android build: desktop-only code (tray, widgets, keychain, printing) isolated
+  behind `#[cfg(desktop)]`; mobile layout and QR camera scanning.
+- Incremental delta sync between paired devices: trigger-based changelog,
+  last-write-wins with tombstones, AES-256-GCM payloads, QR pairing, sync
+  preview, and peer revocation (migrations `0004`–`0006`).
+- Real-time LAN sync: mutations wake the sync loop (250 ms debounce), faster
+  stale-URL probing, and pagination that drains more than 250 rows per cycle.
+- Serverless internet sync over `iroh` QUIC with direct/relay/disabled modes
+  and path telemetry (migration `0007`). Fixed an Android startup panic by
+  installing the `ring` rustls provider.
+- People gained phone and date-of-birth fields (migrations `0002`, `0003`).
+
+### Interface and modularization (2026-11)
+
+- Frontend split into feature folders under `src/components/` with shared
+  design-system primitives in `src/components/shared/`.
+- Rust commands split into workflow modules; crate-level tests grouped under
+  `src-tauri/src/tests/`.
+- Design-system upgrade: layered tokens, unified SVG icon rules, semantic
+  icons, standardized radii, CSS logical properties for RTL.
+- Today task board redesign: derived stage rail, fixed card anatomy, keyboard
+  reordering ([ADR 0005](docs/decisions/0005-task-board-stages-are-view-filters.md)).
+- Redesigned task detail drawer, follow-up actions, task timeline, and History
+  aligned with Today.
+- Primary navigation: Today, Calendar, Follow-ups, Reviews; everything else in
+  the grouped More menu and the command palette.
+
+### Analytics, backups, and hardening
+
+- Explainable KPI definitions, immutable KPI and report snapshots, weekly
+  summaries, personal KPI analysis, saved reports, and JSON/Markdown/print
+  export.
+- Plain, passphrase-encrypted (AES-256-GCM + PBKDF2), and key-protected
+  backups with full validation and safe restore; automatic pre-migration
+  snapshots.
+- Global search and `⌘K`/`Ctrl+K` command palette; platform-aware shortcuts.
+- Development migrations consolidated into `0001_initial_schema`
+  ([ADR 0002](docs/decisions/0002-consolidated-baseline-migration.md)).
+
+### Jira Data Center integration
+
+- PAT connections, connection test, project/board/user discovery, explicit
+  user mapping, JQL search, import and refresh, hierarchy and links,
+  changelogs, incremental polling, retries, and sync-run logs.
+- Per-connection status mapping with an optional `ready_for_deploy`
+  checkpoint; completed tasks are never reopened by Jira
+  ([ADR 0003](docs/decisions/0003-jira-data-ownership.md)).
+- Create a Jira issue from a task.
+
+### Calendars
+
+- ICS, CalDAV, Google, Outlook (Graph), and Exchange (EWS) connections;
+  meetings in Today and Calendar; meeting controls and task creation from
+  events.
+
+### Foundation (2026-11-12)
+
+- Tauri 2 + React 19 + Rust + SQLite local-first app
+  ([ADR 0001](docs/decisions/0001-local-first-rust-owned-persistence.md)).
+- Workspaces with color and timezone, teams, people with avatar cropping,
+  checklist and task templates, recurrence, task transitions, postponements,
+  and immutable task events.
+- Observations, append-only reviews, and SHA-256 content-addressed evidence
+  (files, images, video, links, text).
+- English and Persian UI with RTL, light and dark themes, desktop quick
+  widgets (tray popover, HUD, mini widget), and a sample workspace.
+- Open-source project files, CI, and release workflows.

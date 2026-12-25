@@ -1,0 +1,148 @@
+name: CI
+
+# Docs, the knowledge graph, and issue forms do not affect the build.
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "graphify-out/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "LICENSE"
+  pull_request:
+    branches: [master]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "graphify-out/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - "LICENSE"
+
+# A newer push to the same branch or PR cancels the run in progress.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # CI builds once from a cache; incremental artifacts only bloat the cache.
+  CARGO_INCREMENTAL: "0"
+  # No debug info for our own crates either (dependencies already have none,
+  # see [profile.dev.package."*"]): smaller cache, faster linking.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_BACKTRACE: short
+
+jobs:
+  # Also on Windows, where the release build runs the same tests.
+  frontend:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Typecheck, unit tests, and build
+        shell: bash
+        run: |
+          npm run typecheck
+          npm run test
+          npm run build
+
+      - name: Translation catalogs (generated types up to date, no new hard-coded text)
+        if: runner.os == 'Linux'
+        run: npm run i18n:check
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      # Compiled dependencies are restored from the cache. Only master saves
+      # it, so pull requests reuse master's cache without evicting it.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - name: Rust formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+
+      # tauri::generate_context! needs the frontend folder to exist at compile
+      # time; the tests never load it, so a placeholder avoids a Node setup.
+      - name: Placeholder frontend build
+        shell: bash
+        run: mkdir -p dist && echo '<!doctype html><title>TeamBin</title>' > dist/index.html
+
+      - name: Rust domain & service tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android-aarch64
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - run: npm ci
+
+      # Runner-image variables (ANDROID_NDK_LATEST_HOME) are not visible to the
+      # `${{ env.* }}` expression context, so resolve NDK_HOME in the shell.
+      - name: Configure Android NDK
+        run: |
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          if [ -z "$NDK_DIR" ] || [ ! -d "$NDK_DIR" ]; then
+            echo "::error::No Android NDK found on the runner (ANDROID_NDK_LATEST_HOME='${ANDROID_NDK_LATEST_HOME:-}')"
+            ls -la "$ANDROID_HOME/ndk" || true
+            exit 1
+          fi
+          echo "Using NDK at $NDK_DIR"
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build Android debug APK (aarch64)
+        run: npm run tauri -- android build --debug --target aarch64 --apk

@@ -1,0 +1,164 @@
+/*
+ * Jira page in the Home board layout. Header, card, rail, icon buttons and
+ * filter drawer come from today-minimal.css (.daily-stage.task-board-stage);
+ * issue, people and sync-log rows keep their jira-page.css styles, scoped to
+ * the tab panel (.jira-connections-container). The Settings tab uses the
+ * shared sx-* settings groups.
+ */
+
+/* ---------- Tab panel: rows sit flush inside the board card ---------- */
+:root .jira-stage .jira-panel {
+  display: block;
+  min-width: 0;
+}
+
+:root .jira-stage .jira-panel .jira-tab-panel {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .jira-stage .jira-issues {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+:root .jira-stage .jira-connection-select {
+  max-width: 12rem;
+}
+
+/* ---------- Feedback and error bands under the toolbar ---------- */
+:root .jira-stage .jira-band .deadline-attention-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+:root .jira-stage .today-board-card .jira-band.is-success {
+  background: var(--success-soft);
+}
+
+:root .jira-stage .jira-band.is-success .deadline-attention-text {
+  color: var(--success);
+}
+
+:root .jira-stage .today-board-card .jira-band.is-error {
+  background: var(--danger-soft);
+}
+
+:root .jira-stage .jira-band.is-error .deadline-attention-text {
+  color: var(--danger-text);
+}
+
+:root .jira-stage .jira-band .task-board-icon-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* ---------- Issue filter drawer ---------- */
+:root .jira-stage .jira-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:root .jira-stage .jira-filter-search {
+  display: inline-flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-h);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+:root .jira-stage .jira-filter-search:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+:root .jira-stage .jira-filter-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+}
+
+:root .jira-stage .jira-filter-count {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Settings tab ---------- */
+:root .jira-stage .jira-settings {
+  padding: 0 var(--space-5);
+}
+
+:root .jira-stage .jira-settings .sx-group:first-child {
+  padding-block-start: var(--space-5);
+}
+
+:root .jira-stage .jira-settings-select {
+  width: auto;
+  max-width: 16rem;
+  height: 2rem;
+  padding-block: 0;
+  font-size: var(--text-sm);
+}
+
+:root .jira-stage .jira-settings .sx-field-grid {
+  align-items: start;
+}
+
+:root .jira-stage .jira-settings-wide {
+  grid-column: 1 / -1;
+}
+
+:root .jira-stage .jira-test-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.1rem 0.55rem;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+:root .jira-stage .jira-test-badge.is-ok {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+:root .jira-stage .jira-settings-actions {
+  justify-content: flex-end;
+}
+
+/* ---------- Empty: no connection yet ---------- */
+:root .jira-stage .jira-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  :root .jira-stage .jira-settings {
+    padding: 0 var(--space-3);
+  }
+}

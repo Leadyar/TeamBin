@@ -1,0 +1,264 @@
+/*
+ * Calendar Connections in the settings style: sx-page header, an sx-group of
+ * connection rows and an sx-group of sync preferences. Shared sx-* and tm-head
+ * rules do the layout; this file covers the connection row itself.
+ */
+
+:root .cal-page .cal-conn {
+  flex-wrap: wrap;
+}
+
+:root .cal-page .cal-conn-main {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+:root .cal-page .cal-conn-swatch {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-block-start: 0.35rem;
+  border-radius: var(--radius-full);
+}
+
+:root .cal-page .cal-conn-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+:root .cal-page .cal-conn-title .sx-badge {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+:root .cal-page .cal-conn-title .cal-conn-overdue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-color: var(--warning-border, var(--border));
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+:root .cal-page .cal-conn.is-disabled :is(.cal-conn-main, .sx-btn:not(.cal-conn-delete)) {
+  opacity: 0.55;
+}
+
+:root .cal-page .cal-conn-actions {
+  align-items: center;
+  gap: var(--space-1);
+}
+
+:root .cal-page .cal-conn-actions .sx-switch {
+  margin-inline-start: var(--space-2);
+}
+
+:root .cal-page .cal-conn-icon {
+  width: 2rem;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+:root .cal-page .cal-conn-icon.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+:root .cal-page .cal-conn-delete:hover {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+:root .cal-page .cal-conn-import {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-2);
+  padding-inline-start: calc(0.625rem + var(--space-3));
+}
+
+:root .cal-page .cal-conn-import textarea {
+  min-height: 5rem;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-xs);
+  resize: vertical;
+}
+
+:root .cal-page .cal-conn-import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+:root .cal-page .cal-select {
+  width: auto;
+  max-width: 16rem;
+}
+
+:root .cal-page .cal-msg {
+  display: flex;
+  align-items: center;
+}
+
+:root .cal-page .cal-msg > span {
+  flex: 1;
+}
+
+:root .cal-page .cal-msg-close {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+:root .cal-page .cal-msg-close:hover {
+  background: var(--surface-2);
+}
+
+:root .cal-page .cal-empty .sx-btn {
+  margin-block-start: var(--space-2);
+}
+
+@media (max-width: 720px) {
+  :root .cal-page .cal-conn {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  :root .cal-page .cal-conn-actions {
+    width: auto;
+    margin-inline-start: auto;
+    justify-content: flex-end;
+  }
+}
+
+
+/* ---------- Connection modal: sign-in disclosure and connection test ---------- */
+.calendar-auth-disclosure {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.calendar-auth-disclosure > summary {
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+.calendar-auth-disclosure > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.calendar-test-btn {
+  margin-inline-end: auto;
+  gap: 0.4rem;
+}
+
+.calendar-test-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0 1.4rem 0.9rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.calendar-test-result svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.calendar-test-result.is-ok {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.calendar-test-result.is-error {
+  border-color: var(--danger-border, var(--border-strong));
+  background: var(--danger-soft, var(--surface-2));
+  color: var(--danger);
+}
+
+.calendar-server-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6rem minmax(0, 11rem);
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .calendar-server-row {
+    grid-template-columns: minmax(0, 1fr) 6rem;
+  }
+
+  .calendar-server-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Three provider choices (link, Exchange, IMAP): stack them instead of leaving one orphaned */
+.calendar-provider-selector {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The connection form is taller than the window on small screens. Keep the header and the
+   footer (Test / Save) pinned and let only the fields scroll. */
+.calendar-modal-card {
+  max-height: min(88vh, 88dvh);
+}
+
+.calendar-modal-card > form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.calendar-modal-card > form > .calendar-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.calendar-modal-card .calendar-modal-body > * {
+  flex-shrink: 0;
+}
+
+.calendar-modal-card .calendar-test-result {
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .calendar-modal-card .calendar-modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .calendar-modal-card .calendar-test-btn {
+    flex: 1 1 100%;
+    margin-inline-end: 0;
+  }
+}

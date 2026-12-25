@@ -1,0 +1,46 @@
+name: Beta feedback
+description: Tell us how installing and using TeamBin went, good or bad
+labels: ["feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        TeamBin has no telemetry, so this form is the only way we learn whether it works for you. This issue is public: leave out names and company details.
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and version
+      placeholder: e.g. Windows 11, Fedora 43, macOS 15 (Intel)
+    validations:
+      required: true
+  - type: dropdown
+    id: installed
+    attributes:
+      label: Did it install and start?
+      options:
+        - Yes, without help
+        - Yes, after some trouble
+        - "No"
+    validations:
+      required: true
+  - type: dropdown
+    id: use
+    attributes:
+      label: How far did you get?
+      options:
+        - Only installed it
+        - Tried the sample workspace
+        - Used it for my own work for a day or more
+        - I use it every week
+    validations:
+      required: true
+  - type: textarea
+    id: useful
+    attributes:
+      label: What was useful, and what got in your way?
+    validations:
+      required: true
+  - type: textarea
+    id: missing
+    attributes:
+      label: What would make you keep using it?

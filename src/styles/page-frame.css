@@ -1,0 +1,46 @@
+/* ==========================================================================
+   Page frame shared by every screen that is not a task board (Team, 1:1s,
+   Templates, Labels, Workspaces, Settings, Sync, Notifications, Calendars,
+   Reports, Analytics). The page itself is not a card: like the board pages,
+   its header (PageHeader) sits on the canvas and only the content regions
+   are panels. Remove this block to bring back the old framed pages.
+   ========================================================================== */
+
+:root .panel-card.app-page {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .app-page > .page-header {
+  margin-bottom: var(--space-6);
+}
+
+:root .app-page .page-header-leading {
+  flex: 0 0 auto;
+  align-self: center;
+}
+
+/* With a leading avatar, the title block sits right next to it and takes
+   the free space, so the actions stay on the far end */
+:root .app-page .page-header-leading + .task-board-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root .app-page .page-header-actions {
+  flex-wrap: wrap;
+}
+
+/* Phones: header buttons take a full row and share it */
+@media (max-width: 640px) {
+  :root .app-page .page-header-actions {
+    width: 100%;
+  }
+
+  :root .app-page .page-header-actions > .sx-btn {
+    flex: 1;
+  }
+}

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TeamBin: local-first app for engineering team leads</title>
+    <meta
+      name="description"
+      content="A free desktop app for the work around the tickets: follow-ups, 1:1s, post-mortems, and reports you can explain. Your data stays on your computer."
+    />
+    <link rel="canonical" href="https://leadyar.github.io/TeamBin/" />
+    <link rel="icon" href="favicon.png" />
+    <link rel="preload" href="fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="TeamBin, for engineering team leads" />
+    <meta
+      property="og:description"
+      content="Follow-ups, 1:1s, post-mortems, and reports you can explain. On your computer, not in someone's cloud."
+    />
+    <meta property="og:url" content="https://leadyar.github.io/TeamBin/" />
+    <meta property="og:image" content="https://leadyar.github.io/TeamBin/social-preview.png" />
+    <meta property="og:image:alt" content="The Today screen of TeamBin next to its name" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "TeamBin",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "macOS 11, Windows 10, Linux",
+        "description": "A local-first desktop app for engineering team leads: follow-ups, 1:1s, post-mortems, and reports.",
+        "url": "https://leadyar.github.io/TeamBin/",
+        "downloadUrl": "https://github.com/Leadyar/TeamBin/releases",
+        "license": "https://github.com/Leadyar/TeamBin/blob/master/LICENSE",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+
+    <header class="top wrap">
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="32" height="32" />TeamBin</a>
+      <nav aria-label="Main">
+        <a href="https://github.com/Leadyar/TeamBin/blob/master/docs/README.md">Docs</a>
+        <a href="https://github.com/Leadyar/TeamBin">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap">
+        <h1>An open-source operating system for engineering team leads</h1>
+        <div class="hero-side">
+          <p>
+            Follow-ups, 1:1s, post-mortems, and reports you can explain. On your computer, not in someone’s cloud.
+          </p>
+          <p class="actions">
+            <a class="button" href="https://github.com/Leadyar/TeamBin/releases">Download the beta</a>
+            <a href="https://github.com/Leadyar/TeamBin">View on GitHub</a>
+          </p>
+        </div>
+      </section>
+
+      <div class="layer">
+        <figure class="wrap shot">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="screenshots/today-dark.png" />
+            <img
+              src="screenshots/today-light.png"
+              alt="The Today screen: three tasks in progress, two open blockers, one overdue follow-up, an overdue 1:1, and today’s meeting"
+              width="1200"
+              height="750"
+            />
+          </picture>
+        </figure>
+
+        <section class="wrap ledger" aria-labelledby="ledger-title">
+          <h2 id="ledger-title">
+            <span>Your tracker knows every ticket.</span>
+            <span>It does not know what you promised.</span>
+          </h2>
+          <dl>
+            <div>
+              <dt>OPS-104 is in progress.</dt>
+              <dd>You wanted to ask the platform team for read access to the metrics. That was due two days ago.</dd>
+            </div>
+            <div>
+              <dt>OPS-108 is in review.</dt>
+              <dd>Its checklist missed a step. Ali’s next 1:1 is the place to talk about it, and it is nine days overdue.</dd>
+            </div>
+            <div>
+              <dt>Three tasks were delivered.</dt>
+              <dd>One of them was late. You want to know which one before your manager asks.</dd>
+            </div>
+          </dl>
+          <p class="source">These examples are in the sample workspace that comes with the app. The names are made up.</p>
+        </section>
+      </div>
+
+      <section class="wrap feature">
+        <div>
+          <h2>Nothing you delegated gets lost</h2>
+          <p>
+            A follow-up has an owner, a date, and a history. Blockers and overdue ones come first. If a date moves, the
+            original date is kept.
+          </p>
+        </div>
+        <img
+          src="screenshots/follow-ups.png"
+          alt="The follow-ups list with two blockers, one overdue follow-up, and three that are due in the next seven days"
+          width="1200"
+          height="750"
+          loading="lazy"
+        />
+      </section>
+
+      <section class="wrap feature">
+        <div>
+          <h2>Walk into 1:1s prepared</h2>
+          <p>
+            Set a rhythm for each person and see who is due. Every 1:1 opens with a brief built from the work you
+            recorded, and its action items stay open until they are done.
+          </p>
+        </div>
+        <img
+          src="screenshots/one-on-one.png"
+          alt="A new 1:1 with a made-up person. The brief shows finished and open work, timing, a carried-over action item, and two blockers"
+          width="1200"
+          height="750"
+          loading="lazy"
+        />
+      </section>
+
+      <section class="wrap feature">
+        <div>
+          <h2>Numbers you can explain</h2>
+          <p>
+            Every KPI can be traced back to its tasks and reviews. Reports count only the days people worked, and a
+            person’s score lists the measurements it was built from.
+          </p>
+        </div>
+        <img
+          src="screenshots/weekly-summary.png"
+          alt="A weekly summary with delivered work, on-time share, cycle time, and output by team"
+          width="1200"
+          height="750"
+          loading="lazy"
+        />
+      </section>
+
+      <section class="wrap facts" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">What stays, and what leaves</h2>
+        <div class="columns">
+          <div>
+            <h3>Stays on your computer</h3>
+            <p>
+              Tasks, notes, 1:1s, reviews, reports, and files. There is no account, no TeamBin server, and no
+              telemetry. Tokens are encrypted. The database is not, so use disk encryption.
+            </p>
+          </div>
+          <div>
+            <h3>Leaves only if you connect something</h3>
+            <p>
+              Requests to your Jira, calendar, or mail server, and sync between your own paired devices.
+              <a href="https://github.com/Leadyar/TeamBin/blob/master/docs/getting-started/data-and-backup.md#what-leaves-your-computer">See the full list</a>.
+            </p>
+          </div>
+          <div>
+            <h3>Next to your tracker</h3>
+            <p>
+              TeamBin does not replace Jira. It works with Jira Data Center; Jira Cloud is not supported. It also
+              reads a calendar link from Google, Outlook, or Apple.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap download" aria-labelledby="download-title">
+        <div>
+          <h2 id="download-title">Try it with made-up data</h2>
+          <p>
+            Choose <strong>Load Sample Workspace</strong> on the welcome screen and look around before you type
+            anything.
+          </p>
+          <p>
+            This is a beta. The installers are not signed yet, so your system warns you once.
+            <a href="https://github.com/Leadyar/TeamBin/blob/master/docs/getting-started/install.md">How to install</a>
+          </p>
+          <p><a class="button" href="https://github.com/Leadyar/TeamBin/releases">Download the beta</a></p>
+        </div>
+        <table>
+          <caption>Installers on the releases page</caption>
+          <tbody>
+            <tr><th scope="row">macOS 11 or later</th><td>Apple Silicon and Intel</td></tr>
+            <tr><th scope="row">Windows 10 or later</th><td>64-bit</td></tr>
+            <tr><th scope="row">Linux, 64-bit</th><td>.deb, .rpm, and .AppImage</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          TeamBin is open source under the MIT license. Want to help?
+          <a href="https://github.com/Leadyar/TeamBin/blob/master/CONTRIBUTING.md">Read how to contribute</a> or
+          <a href="https://github.com/Leadyar/TeamBin/issues/new/choose">tell us what went wrong</a>.
+        </p>
+        <p>This page sets no cookies and loads nothing from other sites.</p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Intel: GitHub often has no free Apple chip machine. The universal
+          # build covers both kinds of Mac.
+          - os: macos-26-intel
+            args: --target universal-apple-darwin
+          - os: ubuntu-latest
+            args: ""
+          - os: windows-latest
+            args: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-26-intel' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Install Linux Tauri dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      # Restores compiled dependencies from earlier releases of the same OS.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: release-${{ matrix.os }}
+
+      # tauri-action runs `npm run build` itself (beforeBuildCommand).
+      - name: Install dependencies and validate frontend
+        run: |
+          npm ci
+          npm run typecheck
+          npm run test
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "TeamBin ${{ github.ref_name }}"
+          releaseBody: |
+            What changed: [CHANGELOG](https://github.com/Leadyar/TeamBin/blob/${{ github.ref_name }}/CHANGELOG.md).
+            How to install, and what to know before you start: [Installing a release](https://github.com/Leadyar/TeamBin/blob/${{ github.ref_name }}/docs/development/releasing.md#installing-a-release).
+          releaseDraft: true
+          # v0.1.0-beta.1 is a pre-release, v0.1.0 is not.
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          args: ${{ matrix.args }}
+

@@ -1,0 +1,961 @@
+/* ==========================================================================
+   Notification center (redesign) + bell popover on phones + modal position
+   Loaded after mobile.css. Inbox: toolbar → list rows → reader
+   (side panel on desktop, bottom sheet on phones).
+   ========================================================================== */
+
+:root .notif-center-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* ---------- Header: title + Inbox / Settings tabs ---------- */
+
+:root .nc-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-full);
+  background: var(--chip-quiet-bg);
+}
+
+:root .nc-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .nc-tab:hover {
+  color: var(--text-strong);
+}
+
+:root .nc-tab[aria-selected="true"] {
+  background: var(--surface-elevated);
+  color: var(--text-strong);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+
+:root .nc-tab-count {
+  min-width: 1.25rem;
+  padding: 0.05rem 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-bold);
+  text-align: center;
+}
+
+/* ---------- Buttons ---------- */
+:root .nc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: var(--control-h);
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .nc-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+:root .nc-btn.is-primary {
+  border-color: transparent;
+  background: var(--workspace-color, var(--accent));
+  color: var(--accent-contrast);
+}
+
+:root .nc-btn.is-primary:hover {
+  background: var(--workspace-color-deep, var(--accent-hover));
+}
+
+:root .nc-btn.is-danger {
+  color: var(--danger-text);
+}
+
+:root .nc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+:root .nc-icon-btn:hover {
+  background: var(--row-hover-bg);
+  color: var(--text-strong);
+}
+
+:root .nc-icon-btn.is-danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+:root .nc-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-strong);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .nc-chip-btn:hover {
+  background: var(--row-hover-bg);
+}
+
+:root .nc-chip-btn.is-danger {
+  color: var(--danger-text);
+}
+
+:root .nc-chip-btn.is-danger:hover {
+  border-color: var(--danger-border, var(--border));
+  background: var(--danger-soft);
+}
+
+/* ---------- Toolbar ---------- */
+:root .nc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+:root .nc-filters {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+:root .nc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .nc-chip:hover {
+  color: var(--text-strong);
+  background: var(--row-hover-bg);
+}
+
+:root .nc-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--text-strong);
+  color: var(--surface);
+}
+
+:root .nc-chip-count {
+  opacity: 0.7;
+  font-weight: var(--weight-bold);
+}
+
+:root .nc-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:root .nc-group-select {
+  height: var(--control-h);
+  min-width: 0;
+  max-width: 11rem;
+  padding-block: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+/* Overflow menu */
+:root .nc-menu-wrap {
+  position: relative;
+}
+
+:root .nc-menu-trigger {
+  width: var(--control-h);
+  height: var(--control-h);
+  border: 1px solid var(--border);
+}
+
+:root .nc-menu-trigger[aria-expanded="true"] {
+  background: var(--row-hover-bg);
+  color: var(--text-strong);
+}
+
+:root .nc-menu {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  inset-inline-end: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 14rem;
+  padding: 0.375rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-lg);
+  animation: popoverPopIn var(--transition-fast);
+}
+
+:root .nc-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.625rem;
+  height: 2.375rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .nc-menu-item > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+:root .nc-menu-item:hover {
+  background: var(--row-hover-bg);
+}
+
+:root .nc-menu-item.is-danger,
+:root .nc-menu-item.is-danger > svg {
+  color: var(--danger-text);
+}
+
+/* Custom reminder form */
+:root .nc-custom-form {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--band-bg);
+}
+
+:root .nc-custom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+:root .nc-custom-grid input,
+:root .nc-custom-grid select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+:root .nc-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+:root .nc-custom-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---------- Layout: list + reader ---------- */
+:root .nc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+:root .nc-list-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--panel-border, var(--border));
+  border-radius: var(--radius-lg);
+}
+
+:root .nc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .nc-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-3);
+  transition: background var(--transition-fast);
+}
+
+:root .nc-row + .nc-row {
+  border-top: 1px solid var(--hairline);
+}
+
+:root .nc-row:hover {
+  background: var(--row-hover-bg);
+}
+
+:root .nc-row.is-selected {
+  background: var(--band-bg);
+}
+
+:root .nc-row.is-selected::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.5rem;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+
+[dir="rtl"] .nc-row.is-selected::before {
+  border-radius: 3px 0 0 3px;
+}
+
+:root .nc-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.75rem var(--space-4);
+  padding-inline-end: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:root .nc-row-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+}
+
+:root .nc-row-icon.is-meeting {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+:root .nc-row-icon.is-jira {
+  background: var(--jira-soft);
+  color: var(--jira-accent);
+}
+
+:root .nc-row-copy {
+  display: grid;
+  gap: 0.2rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+:root .nc-row-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .nc-row.is-unread .nc-row-title {
+  color: var(--text-strong);
+  font-weight: var(--weight-bold);
+}
+
+:root .nc-row-body {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mixed-direction text follows the page side (dir="auto" alone would push
+   English titles to the far edge in RTL) */
+[dir="rtl"] :is(.nc-row-title, .nc-row-body, .nc-reader-title, .nc-reader-text, .notif-popover-copy > strong, .notif-popover-copy > small) {
+  text-align: right;
+}
+
+[dir="ltr"] :is(.nc-row-title, .nc-row-body, .nc-reader-title, .nc-reader-text, .notif-popover-copy > strong, .notif-popover-copy > small) {
+  text-align: left;
+}
+
+:root .nc-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.375rem;
+  color: var(--ink-tertiary, var(--muted));
+  font-size: 0.6875rem;
+}
+
+:root .nc-row-meta :is(.notif-countdown-chip, .notif-status-pill) {
+  padding: 0.05rem 0.45rem;
+  font-size: 0.6875rem;
+}
+
+:root .nc-dot {
+  opacity: 0.6;
+}
+
+:root .nc-row-main {
+  position: relative;
+}
+
+/* Unread: a dot on the icon's corner */
+:root .nc-unread-dot {
+  position: absolute;
+  top: 0.6rem;
+  inset-inline-start: calc(var(--space-4) + 1.45rem);
+  width: 0.625rem;
+  height: 0.625rem;
+  border: 2px solid var(--panel-bg, var(--surface));
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+:root .nc-row.is-cancelled .nc-row-title {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+:root .nc-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+/* Desktop: row actions appear on hover / focus */
+@media (hover: hover) {
+  :root .nc-row-actions {
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+  }
+
+  :root .nc-row:is(:hover, :focus-within, .is-selected) .nc-row-actions {
+    opacity: 1;
+  }
+}
+
+:root .nc-empty,
+:root .nc-reader-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8, 2.5rem) var(--space-5);
+  color: var(--muted);
+  text-align: center;
+}
+
+:root .nc-empty p,
+:root .nc-reader-empty p {
+  margin: 0;
+  max-width: 18rem;
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  text-align: center;
+}
+
+/* ---------- Reader ---------- */
+:root .nc-reader {
+  position: sticky;
+  top: calc(var(--topbar-h, 4rem) + var(--space-3));
+  min-width: 0;
+  border: 1px solid var(--panel-border, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+:root .nc-reader:not(.is-open) {
+  border-style: dashed;
+  background: transparent;
+}
+
+:root .nc-sheet-backdrop,
+:root .nc-sheet-handle {
+  display: none;
+}
+
+:root .nc-reader-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+:root .nc-reader-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+:root .nc-reader-kind {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+:root .nc-reader-close {
+  margin-inline-start: auto;
+}
+
+:root .nc-reader-scroll {
+  display: grid;
+  gap: var(--space-3);
+}
+
+:root .nc-reader-title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+:root .nc-reader-text {
+  margin: -0.25rem 0 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+:root .nc-reader-when {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .nc-batch {
+  display: grid;
+  gap: var(--space-2);
+}
+
+:root .nc-batch-heading {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+:root .nc-batch-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+:root .nc-batch-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+:root .nc-batch-item + .nc-batch-item {
+  border-top: 1px solid var(--hairline);
+}
+
+:root .nc-batch-open {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 0.125rem;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:root .nc-batch-open:disabled {
+  cursor: default;
+}
+
+:root .nc-batch-open:not(:disabled):hover .nc-batch-title {
+  text-decoration: underline;
+}
+
+:root .nc-batch-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+:root .nc-batch-key {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+:root .nc-batch-title {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .nc-batch-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .nc-reader-primary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+:root .nc-reader-primary > .nc-btn {
+  flex: 1 1 auto;
+}
+
+:root .nc-reader-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+:root .nc-reader-details {
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--space-2);
+}
+
+:root .nc-reader-details summary {
+  width: max-content;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+:root .nc-reader-details dl {
+  display: grid;
+  gap: 0.375rem;
+  margin: var(--space-2) 0 0;
+}
+
+:root .nc-reader-details dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-size: var(--text-xs);
+}
+
+:root .nc-reader-details dt {
+  color: var(--muted);
+}
+
+:root .nc-reader-details dd {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+/* ---------- Touch: comfortable targets ---------- */
+@media (pointer: coarse) {
+  :root .nc-icon-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  :root :is(.nc-chip, .nc-chip-btn, .nc-tab) {
+    height: 2.375rem;
+  }
+
+  :root .nc-btn {
+    height: 2.5rem;
+  }
+}
+
+/* ---------- Tablet / phone: reader becomes a bottom sheet ---------- */
+@media (max-width: 900px) {
+  :root .nc-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .nc-reader:not(.is-open) {
+    display: none;
+  }
+
+  :root .nc-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: var(--backdrop);
+    animation: backdropFadeIn var(--transition-fast) ease-out;
+  }
+
+  :root .nc-reader.is-open {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 71;
+    max-height: min(85dvh, 44rem);
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    border-top: 1px solid var(--border-strong);
+    border-radius: var(--radius-overlay, 1.25rem) var(--radius-overlay, 1.25rem) 0 0;
+    background: var(--surface-elevated);
+    box-shadow: var(--shadow-lg);
+    animation: ncSheetIn 0.22s var(--ease-out, ease-out);
+  }
+
+  :root .nc-reader.is-open .nc-reader-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: var(--space-2) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  }
+
+  :root .nc-reader.is-open .nc-reader-scroll {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  :root .nc-sheet-handle {
+    display: block;
+    align-self: center;
+    width: 2.25rem;
+    height: 4px;
+    margin-bottom: var(--space-1);
+    border-radius: var(--radius-full);
+    background: var(--border-strong);
+  }
+
+  :root .nc-reader-primary > .nc-btn {
+    flex: 1 1 0;
+    min-width: 8rem;
+  }
+}
+
+@keyframes ncSheetIn {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .nc-reader.is-open {
+    animation: none;
+  }
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 640px) {
+
+  :root .nc-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  :root .nc-tab {
+    justify-content: center;
+  }
+
+  /* Filters scroll sideways on their own row; actions share the next row */
+  :root .nc-toolbar {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  :root .nc-filters {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  :root .nc-toolbar > * {
+    min-width: 0;
+  }
+
+  :root .nc-toolbar-actions > .nc-group-select {
+    width: auto;
+  }
+
+  :root .nc-filters::-webkit-scrollbar {
+    display: none;
+  }
+
+  :root .nc-toolbar-actions > .nc-group-select {
+    flex: 1 1 0;
+    max-width: none;
+  }
+
+  /* "Mark all read" becomes icon-only to keep one row */
+  :root .nc-toolbar-actions > .nc-btn:not(.is-primary) {
+    width: 2.5rem;
+    padding: 0;
+  }
+
+  :root .nc-toolbar-actions > .nc-btn:not(.is-primary) > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  :root .nc-custom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .nc-custom-actions > .nc-btn {
+    flex: 1 1 0;
+  }
+
+  :root .nc-list-panel {
+    margin-inline: calc(var(--space-2) * -1);
+  }
+
+  :root .nc-row-main {
+    padding: 0.75rem var(--space-3);
+    padding-inline-end: 0;
+  }
+
+  :root .nc-unread-dot {
+    inset-inline-start: calc(var(--space-3) + 1.45rem);
+  }
+
+  /* One quick action is enough on a phone; the rest live in the sheet */
+  :root .nc-row-actions > .nc-icon-btn.is-danger {
+    display: none;
+  }
+
+  /* Platform settings: cards stack */
+  :root .notif-platform-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root .notif-group-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   Bell popover on phones: span the screen under the top bar
+   ========================================================================== */
+@media (max-width: 640px) {
+  .topbar .topbar-end:has(.notif-popover),
+  .topbar .topbar-end:has(.notif-popover) .notif-bell-wrap {
+    position: static;
+  }
+
+  .topbar .notif-popover {
+    top: calc(100% + 0.25rem);
+    inset-inline: 0.75rem;
+    width: auto;
+    max-height: min(70dvh, 34rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ==========================================================================
+   Modal position
+   Desktop: dialogs centre vertically (auto margins never clip a tall
+   dialog, unlike align-items: center); the command palette stays high.
+   Phones (≤640px, mobile.css): dialogs dock to the bottom edge.
+   ========================================================================== */
+.modal-backdrop {
+  overflow-y: auto;
+  padding-block: 4vh;
+}
+
+.modal-backdrop > :not(.palette-card) {
+  margin-block: auto;
+}
+
+.modal-backdrop:has(> .palette-card) {
+  padding-top: 7vh;
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal-backdrop > :not(.palette-card) {
+    margin-block: auto 0;
+  }
+}

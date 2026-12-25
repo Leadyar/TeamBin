@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Templates page. Reuses the Team page layout (tm-*), the Labels page rows
+   (lb-*) and the Settings layer (sx-*); only the extra pieces live here.
+   ========================================================================== */
+
+:root .tp-filter-heading {
+  margin-top: var(--space-5);
+}
+
+:root .tp-row {
+  align-items: flex-start;
+  padding-block: var(--space-3);
+}
+
+:root .tp-row-copy {
+  display: grid;
+  flex: 1 1 0;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+:root .tp-row-copy .lb-task-title {
+  color: var(--text-strong);
+  font-weight: var(--weight-semibold);
+}
+
+:root .tp-row-meta {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .tp-row-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+:root .tp-checklist-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root .tp-checklist-copy {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+:root .tp-modal {
+  width: min(36rem, calc(100vw - 2rem));
+}
+
+:root .tp-modal-body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+:root .tp-modal-body textarea.sx-input {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+:root .tp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 640px) {
+  :root .tp-row {
+    flex-wrap: wrap;
+  }
+
+  :root .tp-row-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

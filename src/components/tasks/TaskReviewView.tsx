@@ -1,0 +1,528 @@
+import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  createReview,
+  getTaskAssigneeIds,
+  getTaskLabels,
+  setTaskVerificationStatus,
+  type Person,
+  type TaskInstance,
+  type TaskLabel,
+  type TaskTemplate,
+  type Team,
+} from "../../lib/tauri";
+import type { TaskJiraLink } from "../../lib/tauri/jira";
+import {
+  dateKeyInTimezone,
+  formatCommandError,
+  formatDayHeading,
+  formatInWorkspaceTimezone,
+} from "../../lib/format";
+import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
+import { getPersonDisplayName } from "../../lib/people";
+import {
+  computeReviewStats,
+  countActiveReviewFilters,
+  filterReviewableTasks,
+  isReviewableTask,
+  sortReviewableTasks,
+  type ReviewFilterTab,
+  type ReviewImportanceFilter,
+  type ReviewSortBy,
+  type ReviewStageFilter,
+} from "../../lib/taskReview";
+import { AssigneePicker } from "../shared/AssigneePicker";
+import { FilterIcon, SearchIcon, XIcon } from "../shared/Icons";
+import { ReviewRow } from "./ReviewRow";
+
+export interface TaskReviewViewProps {
+  workspaceId: string;
+  workspaceName?: string;
+  workspaceTimezone: string;
+  tasks: TaskInstance[];
+  templates: TaskTemplate[];
+  people: Person[];
+  teams?: Team[];
+  taskLabels: TaskLabel[];
+  jiraLinks: TaskJiraLink[];
+  onInspectTask: (taskId: string) => void;
+  onTaskUpdated: (task: TaskInstance) => void;
+}
+
+export function TaskReviewView({
+  workspaceId,
+  workspaceName,
+  workspaceTimezone,
+  tasks,
+  templates,
+  people,
+  teams,
+  taskLabels,
+  jiraLinks,
+  onInspectTask,
+  onTaskUpdated,
+}: TaskReviewViewProps) {
+  const { t, locale, dir, calendarSystem } = useI18n();
+  const numFmt = useMemo(
+    () => new Intl.NumberFormat(intlLocale(locale), { useGrouping: false }),
+    [locale],
+  );
+  const todayKey = useMemo(
+    () => dateKeyInTimezone(new Date().toISOString(), workspaceTimezone),
+    [workspaceTimezone],
+  );
+
+  const [activeTab, setActiveTab] = useState<ReviewFilterTab>("unverified");
+  const [stageFilter, setStageFilter] = useState<ReviewStageFilter>("all");
+  const [importanceFilter, setImportanceFilter] = useState<ReviewImportanceFilter>("all");
+  const [assigneeFilter, setAssigneeFilter] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<ReviewSortBy>("smart");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [noteTaskId, setNoteTaskId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const tabRefs = useRef<Partial<Record<ReviewFilterTab, HTMLButtonElement | null>>>({});
+
+  const templateMap = useMemo(
+    () => new Map(templates.map((tpl) => [tpl.id, tpl])),
+    [templates],
+  );
+  const templateNamesById = useMemo(
+    () => new Map(templates.map((tpl) => [tpl.id, tpl.name])),
+    [templates],
+  );
+  const personMap = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const personNamesById = useMemo(
+    () => new Map(people.map((p) => [p.id, getPersonDisplayName(p)])),
+    [people],
+  );
+  const labelColorMap = useMemo(
+    () => new Map(taskLabels.map((l) => [l.name, l.color])),
+    [taskLabels],
+  );
+  const jiraByTaskId = useMemo(() => {
+    const map = new Map<string, TaskJiraLink[]>();
+    for (const link of jiraLinks) {
+      const list = map.get(link.taskInstanceId) ?? [];
+      list.push(link);
+      map.set(link.taskInstanceId, list);
+    }
+    return map;
+  }, [jiraLinks]);
+
+  const stats = useMemo(() => computeReviewStats(tasks), [tasks]);
+
+  const reviewableTasks = useMemo(
+    () => tasks.filter(isReviewableTask),
+    [tasks],
+  );
+
+  const tabBaseCount = useMemo(() => {
+    if (activeTab === "all") return reviewableTasks.length;
+    return reviewableTasks.filter((task) => task.verificationStatus === activeTab).length;
+  }, [reviewableTasks, activeTab]);
+
+  const filteredTasks = useMemo(
+    () =>
+      filterReviewableTasks(
+        reviewableTasks,
+        {
+          tab: activeTab,
+          stage: stageFilter,
+          importance: importanceFilter,
+          assigneeId: assigneeFilter,
+          searchQuery,
+        },
+        {
+          templateNamesById,
+          personNamesById,
+          jiraLinksByTaskId: jiraByTaskId,
+        },
+      ),
+    [
+      reviewableTasks,
+      activeTab,
+      stageFilter,
+      importanceFilter,
+      assigneeFilter,
+      searchQuery,
+      templateNamesById,
+      personNamesById,
+      jiraByTaskId,
+    ],
+  );
+
+  const sortedTasks = useMemo(
+    () => sortReviewableTasks(filteredTasks, sortBy),
+    [filteredTasks, sortBy],
+  );
+
+  const activeFilterCount = countActiveReviewFilters({
+    stage: stageFilter,
+    importance: importanceFilter,
+    assigneeId: assigneeFilter,
+  });
+  const hasNarrowingFilters = activeFilterCount > 0 || searchQuery.trim().length > 0;
+  const hasAnyFilterOrSort = hasNarrowingFilters || sortBy !== "smart";
+  const drawerVisible = filtersOpen || hasNarrowingFilters;
+
+  function handleClearAllFilters() {
+    setStageFilter("all");
+    setImportanceFilter("all");
+    setAssigneeFilter(null);
+    setSearchQuery("");
+    setSortBy("smart");
+  }
+
+  async function handleQuickVerdict(
+    task: TaskInstance,
+    verdict: TaskInstance["verificationStatus"],
+  ) {
+    if (busyTaskId) return;
+    setBusyTaskId(task.id);
+    setError(null);
+    try {
+      const updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
+      onTaskUpdated(updated);
+    } catch (reason) {
+      setError(formatCommandError(reason));
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
+  async function handleSubmitNoteReview(
+    task: TaskInstance,
+    verdict: "approved" | "rejected",
+    note: string,
+    score: number,
+  ) {
+    if (!note || busyTaskId) return;
+    setBusyTaskId(task.id);
+    setError(null);
+    try {
+      await createReview(workspaceId, task.id, verdict, note, null, {
+        qualityScore: score,
+        issueFlag: verdict === "rejected",
+      });
+      const updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
+      onTaskUpdated(updated);
+      setNoteTaskId(null);
+    } catch (reason) {
+      setError(formatCommandError(reason));
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
+  const tabs: Array<{ id: ReviewFilterTab; label: string; count: number; dot?: string }> = [
+    {
+      id: "unverified",
+      dot: "task-board-dot-open",
+      label: t(($) => $.reviewsHub.tabUnverified),
+      count: stats.unverified,
+    },
+    {
+      id: "rejected",
+      dot: "rv-dot-rejected",
+      label: t(($) => $.reviewsHub.tabRejected),
+      count: stats.rejected,
+    },
+    {
+      id: "approved",
+      dot: "task-board-dot-completed",
+      label: t(($) => $.reviewsHub.tabApproved),
+      count: stats.approved,
+    },
+    {
+      id: "all",
+      label: t(($) => $.common.all),
+      count: stats.total,
+    },
+  ];
+
+  function handleTabKeyDown(
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    currentIndex: number,
+  ) {
+    // In right-to-left layouts "forward" points left.
+    const forwardKey = dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+    const backwardKey = dir === "rtl" ? "ArrowRight" : "ArrowLeft";
+    let nextIndex: number | null = null;
+
+    if (event.key === forwardKey) {
+      nextIndex = (currentIndex + 1) % tabs.length;
+    } else if (event.key === backwardKey) {
+      nextIndex = (currentIndex - 1 + tabs.length) % tabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = tabs.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const targetTab = tabs[nextIndex];
+    setActiveTab(targetTab.id);
+    tabRefs.current[targetTab.id]?.focus();
+  }
+
+  function ageFor(task: TaskInstance): { text?: string; title?: string } {
+    const createdKey = dateKeyInTimezone(task.createdAt, workspaceTimezone);
+    const startKey = task.startAt ? dateKeyInTimezone(task.startAt, workspaceTimezone) : createdKey;
+    const days = Math.max(1, Math.floor((Date.parse(todayKey) - Date.parse(startKey)) / 86_400_000) + 1);
+    if (!Number.isFinite(days) || days <= 1) return {};
+    return {
+      text: t(($) => $.reviewsHub.d, { ageDays: days }),
+      title: t(($) => $.taskRow.ageDaysTitle, {
+        days,
+        fromDate: formatDayHeading(startKey, locale, calendarSystem as CalendarSystem),
+      }),
+    };
+  }
+
+  const groups = (["ready_for_deploy", "in_progress"] as const)
+    .map((stage) => ({ stage, items: sortedTasks.filter((task) => task.executionStatus === stage) }))
+    .filter((group) => group.items.length > 0);
+
+  const summary = t(($) => $.reviewsHub.summary, {
+    waiting: numFmt.format(stats.unverified),
+    ready: numFmt.format(stats.readyForDeploy),
+    rejected: numFmt.format(stats.rejected),
+  });
+
+  return (
+    <section className="daily-stage task-board-stage reviews-stage" aria-labelledby="reviews-heading">
+      <header className="task-board-header">
+        <div className="task-board-heading">
+          <div className="task-board-eyebrow">
+            <span className="task-board-workspace-dot" aria-hidden="true" />
+            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
+            {workspaceName && (
+              <>
+                <span className="task-board-eyebrow-separator" aria-hidden="true">
+                  ·
+                </span>
+                <span className="task-board-workspace-name">{workspaceName}</span>
+              </>
+            )}
+          </div>
+          <div className="task-board-title-row">
+            <h1 id="reviews-heading">{t(($) => $.nav.reviews)}</h1>
+          </div>
+          <p className="task-board-subtitle">{summary}</p>
+        </div>
+      </header>
+
+      {error && (
+        <p className="error banner-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="today-board-card">
+        <div className="task-board-toolbar">
+          <div className="task-board-rail" role="tablist" aria-label={t(($) => $.reviewsHub.tabsLabel)}>
+            {tabs.map((tab, index) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[tab.id] = el;
+                  }}
+                  id={`review-tab-${tab.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  aria-controls="reviews-main-panel"
+                  tabIndex={isSelected ? 0 : -1}
+                  className={`task-board-stage-tab ${isSelected ? "active" : ""}`}
+                  onClick={() => setActiveTab(tab.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                >
+                  {tab.dot && <span className={`task-board-stage-dot ${tab.dot}`} aria-hidden="true" />}
+                  <span className="task-board-stage-label">{tab.label}</span>
+                  <span className="task-board-stage-count">{numFmt.format(tab.count)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="task-board-list-actions">
+            <button
+              type="button"
+              className={`task-board-icon-btn ${drawerVisible ? "active" : ""}`}
+              aria-expanded={drawerVisible}
+              aria-controls="reviews-filter-drawer"
+              aria-label={t(($) => $.common.filters)}
+              title={t(($) => $.common.filters)}
+              onClick={() => setFiltersOpen((prev) => !prev)}
+            >
+              <FilterIcon size={16} />
+              {hasAnyFilterOrSort && <span className="filter-dot" aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+
+        {drawerVisible && (
+          <div
+            id="reviews-filter-drawer"
+            className="task-board-filter-drawer rv-filters"
+            role="region"
+            aria-label={t(($) => $.reviewsHub.filtersTitle)}
+          >
+            <label className="rv-search">
+              <SearchIcon size={14} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label={t(($) => $.reviewsHub.searchLabel)}
+                placeholder={t(($) => $.reviewsHub.searchPlaceholder)}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </label>
+            <select
+              className="quiet-select"
+              aria-label={t(($) => $.reviewsHub.stageFilterLabel)}
+              value={stageFilter}
+              onChange={(e) => setStageFilter(e.target.value as ReviewStageFilter)}
+            >
+              <option value="all">{t(($) => $.reviewsHub.stageAll)}</option>
+              <option value="ready_for_deploy">{t(($) => $.reviewsHub.stageReadyForDeploy)}</option>
+              <option value="in_progress">{t(($) => $.reviewsHub.stageInProgress)}</option>
+            </select>
+            <select
+              className="quiet-select"
+              aria-label={t(($) => $.common.priority)}
+              value={importanceFilter}
+              onChange={(e) => setImportanceFilter(e.target.value as ReviewImportanceFilter)}
+            >
+              <option value="all">{t(($) => $.common.allPriorities)}</option>
+              <option value="critical">{t(($) => $.reviewsHub.importanceUrgent)}</option>
+              <option value="high">{t(($) => $.reviewsHub.importanceHigh)}</option>
+              <option value="medium">{t(($) => $.reviewsHub.importanceMedium)}</option>
+              <option value="low">{t(($) => $.reviewsHub.importanceLow)}</option>
+            </select>
+            {people.length > 0 && (
+              <AssigneePicker
+                people={people}
+                teams={teams}
+                value={assigneeFilter ? [assigneeFilter] : []}
+                onChange={(ids) => setAssigneeFilter(ids[0] ?? null)}
+                label={t(($) => $.reviewsHub.assigneeAll)}
+                compact
+                multiple={false}
+                className="task-board-people-filter"
+              />
+            )}
+            <select
+              className="quiet-select"
+              aria-label={t(($) => $.common.sort)}
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as ReviewSortBy)}
+            >
+              <option value="smart">{t(($) => $.reviewsHub.sortSmart)}</option>
+              <option value="due_asc">{t(($) => $.reviewsHub.sortDueAsc)}</option>
+              <option value="importance_desc">{t(($) => $.reviewsHub.sortImportanceDesc)}</option>
+            </select>
+            {hasNarrowingFilters && (
+              <span className="rv-showing">
+                {t(($) => $.reviewsHub.showingCount, {
+                  shown: numFmt.format(sortedTasks.length),
+                  total: numFmt.format(tabBaseCount),
+                })}
+              </span>
+            )}
+            {hasAnyFilterOrSort && (
+              <button type="button" className="chip-btn" onClick={handleClearAllFilters}>
+                <XIcon size={12} />
+                <span>{t(($) => $.common.clearFilters)}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <section
+          id="reviews-main-panel"
+          role="tabpanel"
+          aria-labelledby={`review-tab-${activeTab}`}
+          aria-live="polite"
+          className="task-board-list-section rv-panel"
+        >
+          {groups.length === 0 ? (
+            <div className="task-board-empty empty-calm">
+              {hasNarrowingFilters ? (
+                <>
+                  <p>{t(($) => $.reviewsHub.emptyFilteredTitle)}</p>
+                  <p className="muted">{t(($) => $.reviewsHub.emptyFilteredSubtitle)}</p>
+                  <button type="button" className="chip-btn" onClick={handleClearAllFilters}>
+                    {t(($) => $.common.clearFilters)}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    {activeTab === "unverified"
+                      ? t(($) => $.reviewsHub.emptyAllReviewedTitle)
+                      : t(($) => $.reviewsHub.emptyTabTitle)}
+                  </p>
+                  <p className="muted">
+                    {activeTab === "unverified"
+                      ? t(($) => $.reviewsHub.emptyAllReviewedSubtitle)
+                      : t(($) => $.reviewsHub.emptyTabSubtitle)}
+                  </p>
+                </>
+              )}
+            </div>
+          ) : (
+            groups.map((group) => (
+              <div key={group.stage} className={`rv-group is-${group.stage}`}>
+                <h2 className="rv-group-head">
+                  <span>
+                    {group.stage === "ready_for_deploy"
+                      ? t(($) => $.reviewsHub.stageReadyForDeploy)
+                      : t(($) => $.reviewsHub.stageInProgress)}
+                  </span>
+                  <span className="rv-group-count">{numFmt.format(group.items.length)}</span>
+                </h2>
+                <ul className="rv-list">
+                  {group.items.map((task) => {
+                    const labelName = getTaskLabels(task)[0] ?? null;
+                    const age = ageFor(task);
+                    return (
+                      <ReviewRow
+                        key={task.id}
+                        task={task}
+                        title={templateMap.get(task.templateId)?.name ?? t(($) => $.taskRow.fallbackTask)}
+                        assignees={getTaskAssigneeIds(task)
+                          .map((id) => personMap.get(id))
+                          .filter((p): p is Person => Boolean(p))}
+                        teams={teams}
+                        label={
+                          labelName ? { name: labelName, color: labelColorMap.get(labelName) ?? "var(--accent)" } : null
+                        }
+                        jiraLinks={jiraByTaskId.get(task.id) ?? []}
+                        ageText={age.text}
+                        ageTitle={age.title}
+                        workspaceTimezone={workspaceTimezone}
+                        busy={busyTaskId === task.id}
+                        noteOpen={noteTaskId === task.id}
+                        onInspect={() => onInspectTask(task.id)}
+                        onVerdict={(verdict) => void handleQuickVerdict(task, verdict)}
+                        onToggleNote={() => setNoteTaskId((curr) => (curr === task.id ? null : task.id))}
+                        onSubmitNote={(verdict, note, score) => void handleSubmitNoteReview(task, verdict, note, score)}
+                      />
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+        </section>
+      </div>
+    </section>
+  );
+}

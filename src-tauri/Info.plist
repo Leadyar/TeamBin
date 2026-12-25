@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleName</key>
+    <string>TeamBin</string>
+    <key>CFBundleDisplayName</key>
+    <string>TeamBin</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.teambin.desktop</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSCameraUsageDescription</key>
+    <string>TeamBin uses the camera to scan the pairing code of your other device.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>TeamBin finds and syncs with your paired devices on the local network.</string>
+</dict>
+</plist>

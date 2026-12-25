@@ -1,0 +1,66 @@
+# Notifications
+
+TeamBin raises reminders for upcoming meetings and for Jira status changes
+on linked tasks, on both desktop and Android. Notifications are stored in
+SQLite, synced between paired devices, and delivered once per device.
+
+## Components
+
+| Layer | Location | Responsibility |
+| --- | --- | --- |
+| Domain | `src-tauri/src/domain/notifications.rs` | Group keys, platforms, statuses, OS-mode and importance validation. |
+| Application | `src-tauri/src/application/notifications.rs` | List/count/read/cancel/reschedule, meeting reconciliation, Jira notifications, dispatch. |
+| Infrastructure | `src-tauri/src/infrastructure/notifications.rs` | Desktop OS toasts; Android bridge via JNI (channels, alarms, permission). |
+| Android | `src-tauri/gen/android/app/src/main/java/com/teambin/desktop/` | `NotificationBridge.kt`, `NotificationAlarmReceiver.kt`, `MainActivity.kt`. |
+| Commands | `src-tauri/src/commands/notifications.rs` | 18 `notification_*` commands ([reference](commands.md)). |
+| UI | `src/components/notifications/` | Notification center, header bell menu, per-group controls. |
+
+## Model
+
+- **Groups:** `calendar_meeting` and `jira_status`.
+- **Sources:** `calendar_event`, `task_instance`, or `custom`.
+- **Status:** `scheduled` → `notified`, or `cancelled`. Read state is tracked
+  per item (`is_read`, `read_at`).
+- **Preferences** (`notification_group_preferences`, one row per platform and
+  group): `enabled`, `lead_minutes` (default 10), `delay_seconds`,
+  `os_notification_mode` (`always`, `when_unfocused`, `never`), and
+  `android_importance` (`high`, `default`, `low`). Defaults are seeded with
+  deterministic IDs (`desktop:calendar_meeting`, …) so every device agrees.
+- **Deliveries** (`notification_device_deliveries`) are device-local and not
+  synced, so each device shows an OS notification at most once.
+
+## Lifecycle
+
+1. **Scheduling meeting reminders.** `reconcile_calendar_meeting_notifications`
+   runs at startup, every 5 minutes, and after each applied sync. For each
+   upcoming, non-all-day event it upserts `cal_meeting:<event-id>` with
+   `alert_at = starts_at − lead_minutes`. It never creates a new reminder for a
+   meeting that has already started, and cancels reminders for events marked
+   skipped or done, removed events, or a disabled group.
+2. **Jira notifications.** Jira sync records a notification when a linked
+   issue's status changes or when the issue is deleted in Jira (404).
+3. **Dispatch.** A 2-second loop in `lib.rs` (woken early by
+   `notification_notify`) calls `dispatch_due_notifications`: due items become
+   `notified`, a delivery row is written, and an OS notification is shown
+   unless the group is disabled, the item is stale, or the OS mode suppresses
+   it.
+4. **Android.** Scheduled reminders are also registered as exact alarms so they
+   fire while the app is in the background. Tapping a notification stores a
+   pending open target that the UI reads with
+   `notification_consume_pending_open`.
+
+## Localization
+
+Stored `title` and `body` are always English (the canonical locale), rendered
+from `src/locales/en.json`, so paired devices using different languages never
+rewrite each other's rows during sync. Text is localized when shown: the
+frontend's `localizeNotification` (in-app lists) and Rust's
+`localize_notification` (OS notifications and Android alarms) render title and
+body from `payload_json` in the current UI language, reported by the frontend
+through `app_locale_set`. Custom notifications keep their stored text. See
+[Localization](../development/i18n.md#backend-text).
+
+## Tests
+
+`src-tauri/src/tests/notifications.rs` and
+`src/components/notifications/notifications.test.ts`.

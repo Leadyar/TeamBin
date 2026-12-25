@@ -1,0 +1,219 @@
+/*
+ * Schedule (month calendar) in the Home board layout. Header, card, rail,
+ * icon buttons and the filter drawer come from today-minimal.css; this file
+ * covers the month pager, the display options and a joined month grid that
+ * sits flush inside the board card. Day cells keep their today.css content.
+ */
+
+/* ---------- Header: month pager on the end side ---------- */
+:root .schedule-stage .task-board-header {
+  align-items: flex-end;
+}
+
+:root .schedule-stage .schedule-month-nav {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+:root .schedule-stage .schedule-today-btn {
+  height: 2rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+:root .schedule-stage .schedule-today-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+
+:root .schedule-stage .schedule-today-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* ---------- Toolbar extras ---------- */
+:root .schedule-stage .filter-dot.is-warning {
+  background: var(--warning, var(--danger));
+}
+
+:root .schedule-stage .schedule-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+
+:root .schedule-stage .schedule-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+:root .schedule-stage .schedule-option input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+:root .schedule-stage .schedule-option-count {
+  padding: 0 0.4rem;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sync result band */
+:root .schedule-stage .schedule-band {
+  justify-content: space-between;
+}
+
+:root .schedule-stage .schedule-band .deadline-attention-text {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+:root .schedule-stage .today-board-card .schedule-band.is-success {
+  background: var(--success-soft);
+}
+
+:root .schedule-stage .schedule-band.is-success .deadline-attention-text {
+  color: var(--success);
+}
+
+:root .schedule-stage .today-board-card .schedule-band.is-error {
+  background: var(--danger-soft);
+}
+
+:root .schedule-stage .schedule-band.is-error .deadline-attention-text {
+  color: var(--danger-text);
+}
+
+:root .schedule-stage .schedule-band .task-board-icon-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* ---------- Month grid: one joined calendar ---------- */
+:root .schedule-stage .schedule-body {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+:root .schedule-stage .calendar-grid {
+  gap: 0;
+}
+
+:root .schedule-stage .calendar-weekdays {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+:root .schedule-stage .calendar-weekday {
+  padding: 0 0 var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid {
+  border-inline-start: 1px solid var(--hairline);
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell {
+  min-height: 7.25rem;
+  border: 0;
+  border-inline-end: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell:hover:not(.calendar-cell-empty) {
+  background: var(--row-hover-bg);
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-empty {
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-non-working {
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-holiday {
+  background: color-mix(in srgb, var(--danger-soft) 55%, var(--surface));
+}
+
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-today {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+/* ---------- Legend: a quiet key under the grid ---------- */
+:root .schedule-stage .calendar-legend-bar {
+  justify-content: flex-start;
+  gap: var(--space-4);
+  margin: var(--space-3) 0 0;
+}
+
+:root .schedule-stage .calendar-legend-chip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+@media (max-width: 720px) {
+  :root .schedule-stage .task-board-header {
+    align-items: flex-start;
+  }
+
+  :root .schedule-stage .schedule-body {
+    padding: var(--space-3);
+  }
+
+  /* The month matrix and day agenda sit flat inside the board card */
+  :root .schedule-stage :is(.mobile-cal-matrix-card, .mobile-cal-agenda) {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  :root .schedule-stage .mobile-cal-agenda {
+    padding-block-start: var(--space-3);
+    border-top: 1px solid var(--hairline);
+  }
+
+  :root .schedule-stage .schedule-month-nav {
+    align-self: flex-end;
+  }
+}
+
+/* The toolbar holds only actions now; keep them at the end of the row. */
+:root .schedule-stage .task-board-toolbar .task-board-list-actions {
+  margin-inline-start: auto;
+}

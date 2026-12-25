@@ -1,0 +1,494 @@
+/* Local offline-first typography */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../assets/fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../assets/fonts/plus-jakarta-sans-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../assets/fonts/vazirmatn-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+
+@font-face {
+  font-family: 'Vazirmatn';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../assets/fonts/vazirmatn-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ==========================================================================
+   Design System: Color Palette, Scales & Semantic Tokens
+   Layer 1: Primitives (Base color, spacing, radius, type & motion scales)
+   Layer 2: Semantics (Light Alabaster / Dark Obsidian theme variables)
+   ========================================================================== */
+
+:root {
+  /* ------------------------------------------------------------------------
+     Layer 1: Primitive Color Scales
+     ------------------------------------------------------------------------ */
+  /* Brand: the colours of the logo */
+  --pine: #0f3b3a;
+  --marigold: #ff9f1c; /* small highlights only: too light for text on a light surface */
+  --mist: #d5e2dd;
+
+  /* Teal */
+  --teal-50: #f0fdfa;
+  --teal-100: #ccfbf1;
+  --teal-200: #99f6e4;
+  --teal-300: #5eead4;
+  --teal-400: #2dd4bf;
+  --teal-500: #14b8a6;
+  --teal-600: #0d9488;
+  --teal-700: #0f766e;
+  --teal-800: #115e59;
+  --teal-900: #134e4a;
+
+  /* Blue / In progress & Technical */
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-200: #bfdbfe;
+  --blue-300: #93c5fd;
+  --blue-400: #60a5fa;
+  --blue-500: #3b82f6;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --blue-800: #1e40af;
+  --blue-900: #1e3a8a;
+
+  /* Sky / Info & Links */
+  --sky-50: #f0f9ff;
+  --sky-100: #e0f2fe;
+  --sky-200: #bae6fd;
+  --sky-300: #7dd3fc;
+  --sky-400: #38bdf8;
+  --sky-500: #0ea5e9;
+  --sky-600: #0284c7;
+  --sky-700: #0369a1;
+  --sky-800: #075985;
+  --sky-900: #0c4a6e;
+
+  /* Emerald / Success */
+  --emerald-50: #ecfdf5;
+  --emerald-100: #d1fae5;
+  --emerald-200: #a7f3d0;
+  --emerald-300: #6ee7b7;
+  --emerald-400: #34d399;
+  --emerald-500: #10b981;
+  --emerald-600: #059669;
+  --emerald-700: #047857;
+  --emerald-800: #065f46;
+  --emerald-900: #064e3b;
+
+  /* Amber / Warning & Deployment */
+  --amber-50: #fffbeb;
+  --amber-100: #fef3c7;
+  --amber-200: #fde68a;
+  --amber-300: #fcd34d;
+  --amber-400: #fbbf24;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --amber-700: #b45309;
+  --amber-800: #92400e;
+  --amber-900: #78350f;
+
+  /* Red & Rose / Danger & Critical */
+  --rose-50: #fff1f2;
+  --rose-100: #ffe4e6;
+  --rose-200: #fecdd3;
+  --rose-300: #fda4af;
+  --rose-400: #fb7185;
+  --red-300: #fca5a5;
+  --red-400: #f87171;
+  --red-500: #ef4444;
+  --red-600: #dc2626;
+  --red-700: #b91c1c;
+
+  /* Violet / Review & Coordination */
+  --violet-50: #f5f3ff;
+  --violet-100: #ede9fe;
+  --violet-200: #ddd6fe;
+  --violet-300: #c4b5fd;
+  --violet-400: #a78bfa;
+  --violet-500: #8b5cf6;
+  --violet-600: #7c3aed;
+  --violet-700: #6d28d9;
+  --violet-800: #5b21b6;
+  --violet-900: #4c1d95;
+
+  /* Refined Neutrals (Alabaster Light & Obsidian Graphite Dark) */
+  --neutral-50: #fafaf8;
+  --neutral-100: #f6f6f3;
+  --neutral-150: #f1f0ec;
+  --neutral-200: #e6e5df;
+  --neutral-300: #d4d3cc;
+  --neutral-400: #9499a4;
+  --neutral-500: #636369;
+  --neutral-600: #52525b;
+  --neutral-700: #3f3f46;
+  --neutral-800: #2a2d32;
+  --neutral-850: #202226;
+  --neutral-900: #18191c;
+  --neutral-950: #111214;
+
+  /* ------------------------------------------------------------------------
+     Layer 1b: Spacing, Typography, Radius & Motion Scales
+     ------------------------------------------------------------------------ */
+  --space-1: 0.25rem;  /* 4px */
+  --space-2: 0.5rem;   /* 8px */
+  --space-3: 0.75rem;  /* 12px */
+  --space-4: 1rem;     /* 16px */
+  --space-5: 1.25rem;  /* 20px */
+  --space-6: 1.5rem;   /* 24px */
+  --space-8: 2rem;     /* 32px */
+  --space-10: 2.5rem;  /* 40px */
+  --space-12: 3rem;    /* 48px */
+
+  /* Type scale (minimal UI): one step = one level of hierarchy.
+     Use at most three sizes inside a single component. */
+  --text-2xs: 0.6875rem; /* 11px - micro meta, counters */
+  --text-xs: 0.75rem;    /* 12px - meta, chips, captions */
+  --text-sm: 0.8125rem;  /* 13px - secondary body, tabs, controls */
+  --text-base: 0.875rem; /* 14px - list rows, body */
+  --text-md: 1rem;       /* 16px - section titles */
+  --text-lg: 1.25rem;    /* 20px - sub-page titles */
+  --text-xl: 1.5rem;     /* 24px - page titles */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --leading-tight: 1.25;
+  --leading-snug: 1.4;
+  --leading-normal: 1.6;
+
+  /* Control heights: every button, input, and tab in a row shares one height */
+  --control-h-sm: 1.75rem; /* 28px - inline/ghost controls */
+  --control-h: 2.25rem;    /* 36px - default buttons, inputs, tabs */
+  --control-h-lg: 2.75rem; /* 44px - touch-first / mobile primary */
+
+  --font-sans: "Vazirmatn", "Plus Jakarta Sans", Inter, "IRANSans", -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Vazirmatn", monospace;
+
+  /* Standardized Border Radius Tokens Scale */
+  --radius-none: 0px;
+  --radius-xs: 0.25rem;   /* 4px - micro tags, dots, indicators */
+  --radius-sm: 0.375rem;  /* 6px - chips, mini badges, tooltips */
+  --radius-md: 0.5rem;    /* 8px - standard controls: buttons, inputs, selects */
+  --radius-lg: 0.75rem;   /* 12px - inner cards, dialogs, segmented controls, dropdowns */
+  --radius-xl: 1rem;      /* 16px - outer cards, panels, bento tiles */
+  --radius-2xl: 1.25rem;  /* 20px - modals, drawers, major containers */
+  --radius-full: 9999px;  /* circular avatars, pills, status dots */
+
+  /* Semantic Radius Aliases */
+  --radius-control: var(--radius-md);
+  --radius-inner: var(--radius-lg);
+  --radius-card: var(--radius-xl);
+  --radius-overlay: var(--radius-2xl);
+
+  /* Motion Timing & Easing Tokens */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --transition-fast: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-base: 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-slow: 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --------------------------------------------------------------------------
+   Layer 2: Semantic Tokens - Light Theme (Crisp Alabaster & Warm Paper)
+   -------------------------------------------------------------------------- */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #F6F6F3;
+  --surface: #FFFFFF;
+  --surface-1: #FFFFFF;
+  --surface-2: #F1F0EC;
+  --surface-3: #E6E5DF;
+  --surface-4: #DCDAD2;
+  --surface-elevated: #FFFFFF;
+  --surface-inverse: #18181B;
+  --topbar-bg: rgba(246, 246, 243, 0.82);
+
+  --border-subtle: rgba(17, 17, 19, 0.05);
+  --border-soft: rgba(17, 17, 19, 0.06);
+  --border: rgba(17, 17, 19, 0.085);
+  --border-strong: rgba(17, 17, 19, 0.15);
+
+  --text: #232326;
+  --text-strong: #111113;
+  --muted: #636369;
+  --text-inverse: #FFFFFF;
+  --text-white: #FFFFFF;
+
+  /* Brand Accent */
+  --brand: var(--pine);
+  --accent: var(--brand);
+  --accent-hover: #1b514f;
+  --accent-deep: #0a2b2a;
+  --accent-soft: color-mix(in srgb, var(--mist) 60%, transparent);
+  --accent-border: color-mix(in srgb, var(--pine) 28%, transparent);
+  --accent-contrast: #FFFFFF;
+  --focus-ring: color-mix(in srgb, var(--workspace-color, var(--accent)) 28%, transparent);
+
+  /* Integration Brand Accents */
+  --jira-accent: #0052cc;
+  --jira-text: #0043a6;
+  --jira-soft: rgba(0, 82, 204, 0.09);
+  --jira-border: rgba(0, 82, 204, 0.24);
+
+  /* Work in progress, and other states that are not the app's accent */
+  --blue: var(--blue-600);
+  --blue-soft: rgba(37, 99, 235, 0.09);
+  --blue-border: rgba(37, 99, 235, 0.26);
+
+  /* Semantic Status Colors */
+  --success: var(--emerald-600);
+  --success-text: var(--emerald-700);
+  --success-soft: rgba(5, 150, 105, 0.10);
+  --success-border: rgba(5, 150, 105, 0.26);
+  --color-success: var(--emerald-600);
+  --color-success-subtle: rgba(5, 150, 105, 0.10);
+  --color-success-border: rgba(5, 150, 105, 0.26);
+
+  --high: var(--amber-600);
+  --high-text: var(--amber-700);
+  --warning: var(--amber-600);
+  --warning-text: var(--amber-700);
+  --warning-soft: rgba(217, 119, 6, 0.10);
+  --warning-border: rgba(217, 119, 6, 0.28);
+  --cta-orange: #EA580C;
+
+  --critical: var(--red-600);
+  --danger: var(--red-600);
+  --danger-hover: var(--red-700);
+  --danger-text: var(--red-700);
+  --danger-soft: rgba(220, 38, 38, 0.09);
+  --danger-border: rgba(220, 38, 38, 0.26);
+
+  --info: var(--sky-600);
+  --info-text: var(--sky-700);
+  --info-soft: rgba(2, 132, 199, 0.09);
+  --info-border: rgba(2, 132, 199, 0.26);
+
+  --purple: var(--violet-600);
+  --purple-text: var(--violet-700);
+  --purple-soft: rgba(124, 58, 237, 0.09);
+  --purple-border: rgba(124, 58, 237, 0.26);
+
+  --medium: var(--teal-600);
+  --low: #8E929B;
+  --priority-critical: var(--critical);
+  --priority-high: var(--high);
+  --priority-medium: var(--medium);
+  --priority-low: var(--low);
+  --neutral-soft: rgba(17, 17, 19, 0.04);
+  --neutral-border: rgba(17, 17, 19, 0.08);
+
+  --backdrop: rgba(17, 17, 19, 0.36);
+  --shadow-xs: 0 1px 2px rgba(17, 17, 19, 0.04);
+  --shadow-sm: 0 1px 3px rgba(17, 17, 19, 0.05), 0 1px 2px rgba(17, 17, 19, 0.03);
+  --shadow-md: 0 4px 12px -2px rgba(17, 17, 19, 0.07), 0 2px 4px -1px rgba(17, 17, 19, 0.04);
+  --shadow: 0 12px 32px -4px rgba(17, 17, 19, 0.10), 0 4px 12px -2px rgba(17, 17, 19, 0.05);
+  --shadow-lg: 0 22px 48px -8px rgba(17, 17, 19, 0.16), 0 8px 20px -4px rgba(17, 17, 19, 0.08);
+  --shadow-hover: 0 10px 24px -4px rgba(17, 17, 19, 0.08), 0 2px 6px rgba(17, 17, 19, 0.04);
+
+  --tile-teal-bg: #ECFBF7;
+  --tile-green-bg: #EDFAF2;
+  --tile-amber-bg: #FEF8EC;
+  --tile-orange-bg: #FFF4ED;
+  --done-row-bg: rgba(5, 150, 105, 0.055);
+
+  /* Minimal UI semantics: quiet structure, hover-revealed affordances */
+  --hairline: rgba(17, 17, 19, 0.07);
+  --ink-tertiary: #737379;
+  --row-bg: var(--surface);
+  --row-hover-bg: color-mix(in srgb, var(--surface-2) 70%, var(--surface));
+  --chip-quiet-bg: rgba(17, 17, 19, 0.045);
+
+  /* Panels: separated content regions (cards) on the canvas */
+  --panel-bg: var(--surface);
+  --panel-border: rgba(17, 17, 19, 0.08);
+  --panel-shadow: 0 1px 2px rgba(17, 17, 19, 0.04), 0 2px 8px -2px rgba(17, 17, 19, 0.04);
+  --panel-radius: var(--radius-xl);
+  --band-bg: rgba(17, 17, 19, 0.025);
+
+  /* Compatibility & Legacy Aliases */
+  --bg-canvas: var(--bg);
+  --bg-surface: var(--surface);
+  --bg-surface-elevated: var(--surface-2);
+  --bg-hover: var(--surface-3);
+  --border-accent: var(--accent-border);
+  --text-main: var(--text);
+  --text-muted: var(--muted);
+
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* --------------------------------------------------------------------------
+   Layer 2: Semantic Tokens - Dark Theme (Modern Obsidian Graphite)
+   -------------------------------------------------------------------------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #111214;
+  --surface: #18191C;
+  --surface-1: #18191C;
+  --surface-2: #202226;
+  --surface-3: #2A2D32;
+  --surface-4: #34383F;
+  --surface-elevated: #222428;
+  --surface-inverse: #F4F4F5;
+  --topbar-bg: rgba(17, 18, 20, 0.80);
+
+  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border-soft: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text: #E2E4E9;
+  --text-strong: #F5F6F8;
+  --muted: #9499A4;
+  --text-inverse: #111214;
+  --text-white: #FFFFFF;
+
+  /* Brand Accent */
+  --brand: var(--mist);
+  --accent: var(--brand);
+  --accent-hover: #e6f1ef;
+  --accent-deep: #b4c8c0;
+  --accent-soft: color-mix(in srgb, var(--mist) 12%, transparent);
+  --accent-border: color-mix(in srgb, var(--mist) 30%, transparent);
+  --accent-contrast: #0D1413;
+  --focus-ring: color-mix(in srgb, var(--workspace-color, var(--accent)) 32%, transparent);
+
+  /* Integration Brand Accents */
+  --jira-accent: #4c9aff;
+  --jira-text: #85b8ff;
+  --jira-soft: rgba(76, 154, 255, 0.14);
+  --jira-border: rgba(76, 154, 255, 0.32);
+
+  /* Work in progress, and other states that are not the app's accent */
+  --blue: var(--blue-400);
+  --blue-soft: rgba(96, 165, 250, 0.15);
+  --blue-border: rgba(96, 165, 250, 0.34);
+
+  /* Semantic Status Colors */
+  --success: var(--emerald-400);
+  --success-text: var(--emerald-300);
+  --success-soft: rgba(52, 211, 153, 0.13);
+  --success-border: rgba(52, 211, 153, 0.30);
+  --color-success: var(--emerald-400);
+  --color-success-subtle: rgba(52, 211, 153, 0.13);
+  --color-success-border: rgba(52, 211, 153, 0.30);
+
+  --high: var(--amber-400);
+  --high-text: var(--amber-300);
+  --warning: var(--amber-400);
+  --warning-text: var(--amber-300);
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --warning-border: rgba(251, 191, 36, 0.30);
+  --cta-orange: #FB923C;
+
+  --critical: var(--red-400);
+  --danger: var(--red-400);
+  --danger-hover: var(--red-500);
+  --danger-text: var(--red-300);
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --danger-border: rgba(248, 113, 113, 0.32);
+
+  --info: var(--sky-400);
+  --info-text: var(--sky-300);
+  --info-soft: rgba(56, 189, 248, 0.13);
+  --info-border: rgba(56, 189, 248, 0.30);
+
+  --purple: var(--violet-400);
+  --purple-text: var(--violet-300);
+  --purple-soft: rgba(167, 139, 250, 0.13);
+  --purple-border: rgba(167, 139, 250, 0.30);
+
+  --medium: var(--teal-400);
+  --low: #717682;
+  --priority-critical: var(--critical);
+  --priority-high: var(--high);
+  --priority-medium: var(--medium);
+  --priority-low: var(--low);
+  --neutral-soft: rgba(255, 255, 255, 0.06);
+  --neutral-border: rgba(255, 255, 255, 0.1);
+
+  --backdrop: rgba(6, 7, 9, 0.68);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  --shadow-md: 0 6px 18px -2px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow: 0 16px 40px -6px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-lg: 0 26px 58px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-hover: 0 12px 28px -4px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  --tile-teal-bg: rgba(45, 212, 191, 0.08);
+  --tile-green-bg: rgba(52, 211, 153, 0.08);
+  --tile-amber-bg: rgba(251, 191, 36, 0.08);
+  --tile-orange-bg: rgba(251, 146, 60, 0.08);
+  --done-row-bg: rgba(52, 211, 153, 0.065);
+
+  /* Minimal UI semantics: quiet structure, hover-revealed affordances */
+  --hairline: rgba(255, 255, 255, 0.06);
+  --ink-tertiary: #80858F;
+  --row-bg: var(--surface);
+  --row-hover-bg: color-mix(in srgb, var(--surface-2) 75%, var(--surface));
+  --chip-quiet-bg: rgba(255, 255, 255, 0.055);
+
+  /* Panels: separated content regions (cards) on the canvas */
+  --panel-bg: var(--surface);
+  --panel-border: rgba(255, 255, 255, 0.07);
+  --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --panel-radius: var(--radius-xl);
+  --band-bg: rgba(255, 255, 255, 0.025);
+
+  /* Compatibility & Legacy Aliases */
+  --bg-canvas: var(--bg);
+  --bg-surface: var(--surface);
+  --bg-surface-elevated: var(--surface-2);
+  --bg-hover: var(--surface-3);
+  --border-accent: var(--accent-border);
+  --text-main: var(--text);
+  --text-muted: var(--muted);
+
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}

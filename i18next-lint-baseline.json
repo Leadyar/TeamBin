@@ -1,0 +1,29 @@
+{
+  "src/components/analytics/PersonalKpiView.tsx": {
+    "concatenation: Avoid splitting text across multiple translations (<Trans> or t()). Use a single translation with placeholders instead.": 1,
+    "hardcoded: ):": 1
+  },
+  "src/components/analytics/ReportViewer.tsx": {
+    "concatenation: Avoid splitting text across multiple translations (<Trans> or t()). Use a single translation with placeholders instead.": 1,
+    "hardcoded: · -": 1
+  },
+  "src/components/calendar/CalendarConnectionRow.tsx": {
+    "hardcoded: .ics": 1
+  },
+  "src/components/shared/RichDescription.tsx": {
+    "hardcoded: BASH": 1,
+    "hardcoded: CODE": 1,
+    "hardcoded: JS": 1,
+    "hardcoded: JSON": 1,
+    "hardcoded: LTR": 1,
+    "hardcoded: RTL": 1,
+    "hardcoded: SQL": 1,
+    "hardcoded: `...`": 1
+  },
+  "src/components/tasks/TaskEvidenceModal.tsx": {
+    "hardcoded: · #": 1
+  },
+  "src/components/widget/WidgetApp.tsx": {
+    "hardcoded: Esc": 1
+  }
+}

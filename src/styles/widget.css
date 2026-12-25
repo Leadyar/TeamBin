@@ -1,0 +1,457 @@
+/* ==========================================================================
+   Desktop widget windows: tray popover, mini widget, quick-capture HUD
+   --------------------------------------------------------------------------
+   The popover and the mini widget are one panel: a sticky header, an
+   optional meeting glance, sticky underline tabs, then the task list.
+
+     ┌──────────────────────────────────────┐
+     │ Workspace ▾  ⚑2              [+] ↗ × │  header (sticky)
+     │ Wednesday 18 Azar                    │
+     │ ┌ ● Next: in 12 min · 11:00–11:30 ┐ │  meeting glance (tile)
+     │ └ Team Daily            ▶ ↗  ┘ │
+     │ Open 10   In progress 38   Deploy 6 │  tabs (sticky)
+     │──────────────────────────────────────│
+     │ ▾ ● Checkout  3          (group)   │
+     │▍Title ...............................│  rows
+     │   KEY  status  label  age        (◯) │
+     └──────────────────────────────────────┘
+
+   Tabs, label groups and task rows come from today-minimal.css (sections
+   4–8 are scoped to `.widget-shell` too), so the tray always matches the
+   Today board. The window is ~390px wide, so the board's narrow-width rules
+   (max-width: 560px) apply here as they do on a phone.
+   ========================================================================== */
+
+.widget-shell {
+  --workspace-color: var(--accent);
+  --workspace-color-soft: color-mix(in srgb, var(--workspace-color) 10%, var(--surface) 90%);
+  --workspace-color-deep: color-mix(in srgb, var(--workspace-color) 78%, #0D0D0D 22%);
+  --workspace-color-border: color-mix(in srgb, var(--workspace-color) 38%, var(--border) 62%);
+  --widget-header-h: 3.5rem;
+  height: 100vh;
+  max-height: 100vh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  background: var(--panel-bg);
+  scrollbar-width: thin;
+}
+
+/* No-workspace fallback: a short message under the header */
+.widget-shell > p.muted {
+  margin: 0;
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+
+.widget-shell > .error,
+.widget-shell > .notice {
+  margin: var(--space-2) var(--space-4) 0;
+  font-size: var(--text-xs);
+}
+
+/* --------------------------------------------------------------------------
+   Header: workspace + date at the start, one filled action, ghost buttons
+   -------------------------------------------------------------------------- */
+
+.widget-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--widget-header-h);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4) var(--space-3);
+  background: var(--panel-bg);
+}
+
+.widget-header-info {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.widget-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.widget-ws-name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-ws-select {
+  max-width: 13rem;
+  margin-inline-start: calc(var(--space-1) * -1);
+  padding: .125rem var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  outline: none;
+  background: transparent;
+  color: var(--text-strong);
+  font-family: inherit;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-tight);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.widget-ws-select:hover {
+  background: var(--chip-quiet-bg);
+}
+
+.widget-ws-select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.widget-ws-select option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.widget-subtitle {
+  display: block;
+  margin-top: .125rem;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.widget-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.widget-icon-btn:hover {
+  background: var(--chip-quiet-bg);
+  color: var(--text-strong);
+}
+
+.widget-icon-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.widget-icon-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The one filled control in the header */
+.widget-btn-add,
+.widget-btn-add:hover {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.widget-btn-add:hover {
+  background: var(--accent-hover, var(--accent));
+}
+
+.widget-btn-close:hover {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+/* --------------------------------------------------------------------------
+   Meeting glance: the live or next meeting as a quiet tile
+   -------------------------------------------------------------------------- */
+
+.widget-meeting-glance {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-inline: var(--space-3);
+  margin-block-end: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.widget-meeting-glance:hover {
+  background: var(--surface-3);
+}
+
+.widget-meeting-glance:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.widget-meeting-glance.is-live {
+  background: color-mix(in srgb, var(--success) 12%, var(--surface-2));
+}
+
+.widget-meeting-glance.is-live:hover {
+  background: color-mix(in srgb, var(--success) 18%, var(--surface-2));
+}
+
+.widget-meeting-glance-start {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.widget-meeting-dot {
+  flex: none;
+  width: .5rem;
+  height: .5rem;
+  border-radius: var(--radius-full);
+}
+
+.widget-meeting-text {
+  display: grid;
+  gap: .125rem;
+  min-width: 0;
+}
+
+.widget-meeting-top-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.widget-meeting-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+}
+
+.widget-meeting-tag.is-live {
+  color: var(--success-text);
+}
+
+.widget-meeting-time {
+  flex: none;
+  color: var(--ink-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.widget-meeting-title {
+  display: block;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.widget-meeting-glance-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.widget-meeting-join-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  min-width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  text-decoration: none;
+  transition: background var(--transition-fast);
+}
+
+.widget-meeting-join-btn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.widget-meeting-join-btn.is-live {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.widget-meeting-open-icon {
+  display: inline-flex;
+  color: var(--ink-tertiary);
+}
+
+/* --------------------------------------------------------------------------
+   Tabs: the board's underline tabs, full width and sticky under the header
+   -------------------------------------------------------------------------- */
+
+/* :is(.widget-popover, .widget-widget) adds one class of weight so these
+   beat the shared board rules in today-minimal.css (loaded later). The
+   shared `flex: 1 1 auto` would let this horizontally scrolling strip
+   (min-height 0) collapse to nothing in the window's column layout. */
+:root .widget-shell:is(.widget-popover, .widget-widget) .task-board-rail.widget-stage-rail {
+  position: sticky;
+  top: var(--widget-header-h);
+  z-index: 3;
+  flex: none;
+  gap: var(--space-4);
+  padding-inline: var(--space-4);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--panel-bg);
+}
+
+:root .widget-shell:is(.widget-popover, .widget-widget) .widget-stage-rail .task-board-stage-tab {
+  min-height: var(--control-h-lg);
+}
+
+/* --------------------------------------------------------------------------
+   List
+   -------------------------------------------------------------------------- */
+
+.widget-task-list {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+}
+
+.widget-empty {
+  padding: var(--space-10) var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.widget-empty p {
+  margin: 0;
+}
+
+.widget-empty .btn-primary {
+  gap: var(--space-2);
+  height: var(--control-h);
+  margin-top: var(--space-3);
+  padding-inline: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+/* --------------------------------------------------------------------------
+   Quick-capture HUD: a padded window around the create form
+   -------------------------------------------------------------------------- */
+
+.widget-shell.widget-hud {
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg);
+}
+
+.widget-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* --------------------------------------------------------------------------
+   Compact status chip (TaskStatusPipeline compact mode). Hidden inside the
+   board and widget lists, where the active tab already names the status.
+   -------------------------------------------------------------------------- */
+
+.task-status-compact-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 160px;
+  padding: 0.18rem 0.45rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compact-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.compact-status-icon.step-pending,
+.compact-status-icon.step-todo {
+  color: var(--accent);
+}
+
+.compact-status-icon.step-progress,
+.compact-status-icon.step-in-progress {
+  color: var(--blue);
+}
+
+.compact-status-icon.step-ready-for-deploy {
+  color: var(--warning);
+}
+
+.compact-status-icon.step-done {
+  color: var(--success);
+}
+
+.compact-status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

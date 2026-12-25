@@ -1,0 +1,31 @@
+name: Pages
+
+# Publishes site/. It never runs by itself: a maintainer turns on GitHub Pages
+# (Settings, Pages, Source: GitHub Actions) and starts it from the Actions tab.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      # The README uses the same pictures, so the repository keeps them once.
+      - run: cp -R docs/assets/screenshots docs/assets/social-preview.png site/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: publish
+        uses: actions/deploy-pages@v5

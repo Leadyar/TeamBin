@@ -1,0 +1,22 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/schemas/
+.DS_Store
+.idea/
+.agents/
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+*.log
+.env*
+
+
+# graphify: share only the graph; everything else is rebuilt locally
+# (https://docs.graphify.com/guides/team-workflows)
+graphify-out/*
+!graphify-out/graph.json
+
+# Copied from docs/assets/ when the page is published
+site/screenshots/
+site/social-preview.png

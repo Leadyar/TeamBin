@@ -1,0 +1,1654 @@
+
+
+.schedule-nav-group {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: .2rem;
+  border-radius: .8rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.schedule-nav-group .icon-btn {
+  width: 2.2rem;
+  height: 2.2rem;
+  border: 0;
+  background: transparent;
+}
+
+.schedule-nav-group .icon-btn:hover {
+  background: var(--surface);
+}
+
+.schedule-toolbar {
+  display: grid;
+  gap: .55rem;
+  padding: .6rem .7rem;
+  border-radius: .85rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 700px) {
+
+  .calendar-grid {
+    gap: .3rem;
+  }
+
+  .calendar-cell {
+    min-height: 5.5rem;
+    padding: .35rem;
+  }
+
+  .calendar-task-pill {
+    padding-inline: .35rem;
+    font-size: .68rem;
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+.toolbar-divider {
+  width: 1px;
+  height: 1.1rem;
+  background: var(--border);
+  margin: 0 .15rem;
+}
+
+.chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.chip-count {
+  padding: 0 .35rem;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.calendar-dot-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.calendar-mini-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+@keyframes pulse-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.chip-btn.is-syncing svg {
+  animation: pulse-spin .8s linear infinite;
+}
+
+.chip-btn.is-overdue {
+  border-color: var(--warning-border);
+  color: var(--high-text);
+}
+
+.week-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14.5rem, 1fr));
+  gap: .75rem;
+  padding-bottom: .4rem;
+}
+
+.week-column {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  min-width: 0;
+  min-height: 12.5rem;
+  padding: .8rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface-2);
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.week-column-today {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.week-column.is-drop-target {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+}
+
+.week-column-top {
+  display: grid;
+  gap: .45rem;
+  padding-bottom: .3rem;
+}
+
+.week-column-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4rem;
+}
+
+.week-day-title-btn {
+  border: 0;
+  padding: .15rem .25rem;
+  border-radius: .45rem;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: .84rem;
+  font-weight: 700;
+  text-align: start;
+}
+
+.week-day-title-btn:hover {
+  background: var(--surface-3);
+  color: var(--accent-hover);
+}
+
+:root[data-theme="dark"] .week-day-title-btn:hover {
+  color: var(--accent);
+}
+
+.week-meetings-strip {
+  display: grid;
+  gap: .32rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-meeting-card {
+  width: 100%;
+  display: grid;
+  gap: .16rem;
+  padding: .42rem .55rem;
+  border-radius: .65rem;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface);
+  text-align: start;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.week-meeting-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.week-meeting-card.control-done,
+.week-meeting-card.control-skipped {
+  opacity: .65;
+}
+
+.week-meeting-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem;
+}
+
+.week-meeting-time {
+  font-size: .68rem;
+  font-weight: 700;
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme="dark"] .week-meeting-time {
+  color: var(--accent);
+}
+
+.week-meeting-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  color: var(--muted);
+}
+
+.meeting-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.meeting-state-dot.is-attending {
+  background: var(--accent);
+}
+
+.meeting-state-dot.is-prepared {
+  background: var(--blue);
+}
+
+.meeting-state-dot.is-done {
+  background: var(--success);
+}
+
+.meeting-state-dot.is-skipped {
+  background: var(--border-strong);
+}
+
+.week-meeting-title {
+  font-size: .77rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-task-stack {
+  display: grid;
+  gap: .45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-task-card {
+  display: grid;
+  gap: .34rem;
+  min-width: 0;
+  padding: .55rem .62rem;
+  border: 1px solid var(--border);
+  border-radius: .78rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast), opacity var(--transition-fast);
+}
+
+body.is-task-dragging,
+body.is-task-dragging * {
+  cursor: grabbing !important;
+  touch-action: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+
+.week-drag-ghost {
+  position: fixed;
+  z-index: 90;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  max-width: 16rem;
+  padding: .45rem .72rem;
+  border-radius: .75rem;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: .8rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
+.week-drag-ghost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-calendars-section {
+  display: grid;
+  gap: .85rem;
+}
+
+.week-task-card:hover {
+  position: relative;
+  z-index: 10;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+}
+
+.week-task-card.is-dragging {
+  opacity: .42;
+  cursor: grabbing;
+}
+
+.week-task-card.drop-before {
+  box-shadow: 0 -2px 0 0 var(--accent), var(--shadow-hover);
+}
+
+.week-task-card.drop-after {
+  box-shadow: 0 2px 0 0 var(--accent), var(--shadow-hover);
+}
+
+.week-task-card.is-in-progress {
+  border-inline-start: 3px solid var(--accent);
+}
+
+.week-task-card.is-done {
+  background: var(--done-row-bg);
+  border-color: color-mix(in srgb, var(--success) 38%, var(--border));
+  opacity: .78;
+}
+
+.week-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: .38rem;
+  min-width: 0;
+}
+
+.week-drag-grip {
+  color: var(--muted);
+  opacity: .35;
+  display: inline-grid;
+  place-items: center;
+  margin-top: .22rem;
+  flex-shrink: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.week-task-card:hover .week-drag-grip {
+  opacity: .85;
+}
+
+.week-status-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: .36rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+}
+
+.week-status-dot.is-in-progress {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.week-status-dot.is-done {
+  border-color: var(--success);
+  background: var(--success);
+}
+
+.week-rank-num {
+  font-size: .68rem;
+  font-weight: 700;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: .16rem;
+  flex-shrink: 0;
+  opacity: .6;
+}
+
+.week-task-title-btn {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  justify-content: flex-start;
+  font-size: .81rem;
+  line-height: 1.4;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+
+.week-task-title {
+  flex: 1;
+  min-width: 0;
+  word-break: normal;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.week-task-card.is-done .week-task-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.week-card-meta {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding-inline-start: 1.65rem;
+}
+
+.week-empty {
+  font-size: .76rem;
+  text-align: center;
+  margin-top: 1rem;
+  opacity: .75;
+}
+
+.calendar-meeting-pill {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.24rem 0.44rem;
+  border-radius: 0.45rem;
+  font-size: 0.72rem;
+  text-align: start;
+  background: color-mix(in srgb, var(--meeting-accent, var(--accent)) 12%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--meeting-accent, var(--accent)) 28%, transparent);
+  border-inline-start: 4px solid var(--meeting-accent, var(--accent));
+  color: var(--text-strong);
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  overflow: hidden;
+}
+
+.calendar-meeting-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--meeting-accent, var(--accent));
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--meeting-accent, var(--accent)) 25%, transparent);
+}
+
+.calendar-meeting-leading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.24rem;
+  flex-shrink: 0;
+  font-size: 0.64rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-strong);
+  background: color-mix(in srgb, var(--meeting-accent, var(--accent)) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--meeting-accent, var(--accent)) 32%, transparent);
+  padding: 0.08rem 0.36rem;
+  border-radius: var(--radius-xs);
+  line-height: 1.15;
+}
+
+.calendar-meeting-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: color-mix(in srgb, var(--meeting-accent, var(--accent)) 82%, var(--text-strong));
+}
+
+.calendar-meeting-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 0.72rem;
+  color: var(--text-strong);
+}
+
+.calendar-meeting-pill.control-done {
+  opacity: 0.65;
+  background: var(--surface-2);
+  border-color: var(--border);
+  border-inline-start-color: var(--border-strong);
+}
+
+.calendar-meeting-pill.control-done .calendar-meeting-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.calendar-meeting-pill.control-done .calendar-meeting-leading,
+.calendar-meeting-pill.control-skipped .calendar-meeting-leading {
+  background: var(--border-strong);
+  color: var(--text-strong);
+}
+
+.calendar-meeting-pill.control-skipped {
+  opacity: 0.55;
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.calendar-meeting-pill.control-skipped .calendar-meeting-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.calendar-conn-swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+.calendar-btn-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 550;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  transition: all var(--transition-fast);
+}
+
+.calendar-btn-action.is-overdue {
+  border-color: var(--warning-border);
+  color: var(--high-text);
+}
+
+.calendar-btn-action:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.calendar-tool-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.calendar-tool-btn:hover {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text-strong);
+}
+
+.calendar-tool-btn.btn-danger-hover:hover {
+  color: var(--critical);
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+/* Base Global Modal Card Styles */
+.modal-card,
+.calendar-modal-card {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--shadow-lg);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  animation: modalPopIn 0.2s var(--ease-out) both;
+}
+
+.calendar-modal-card {
+  width: min(42rem, 95vw);
+}
+
+.modal-header,
+.calendar-modal-card .modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.4rem;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface));
+  flex-shrink: 0;
+}
+
+.modal-title-with-icon,
+.calendar-modal-card .modal-title-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.modal-icon-badge,
+.calendar-modal-card .modal-icon-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.modal-header h3,
+.calendar-modal-card .modal-header h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.modal-subtitle,
+.calendar-modal-card .modal-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.modal-close-btn,
+.calendar-modal-card .modal-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.modal-close-btn:hover,
+.calendar-modal-card .modal-close-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  color: var(--text-strong);
+}
+
+.calendar-modal-body {
+  padding: 1.35rem 1.4rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  scrollbar-width: thin;
+}
+
+.calendar-modal-footer {
+  padding: 0.95rem 1.4rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.btn-modal-cancel {
+  min-height: 2.65rem;
+  padding: 0.55rem 1.15rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 550;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.btn-modal-cancel:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.calendar-modal-footer .btn-primary {
+  min-height: 2.65rem;
+  padding: 0.55rem 1.35rem;
+  border-radius: 0.75rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+/* Field stack: label above, full width inputs */
+.field-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.42rem;
+  width: 100%;
+}
+
+.field-stack>span {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  display: block;
+  text-align: start;
+}
+
+.field-stack input,
+.field-stack select,
+.field-stack textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.88rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.field-stack input:hover,
+.field-stack select:hover {
+  border-color: var(--border-strong, #3b4556);
+}
+
+.field-stack input:focus,
+.field-stack select:focus {
+  outline: none;
+  border-color: var(--accent, var(--accent));
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.calendar-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+/* Provider Selector Cards in Modal */
+.calendar-provider-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+@media (max-width: 600px) {
+  .calendar-provider-selector {
+    grid-template-columns: 1fr;
+  }
+}
+
+.calendar-provider-card {
+  border: 1.5px solid var(--border);
+  border-radius: 0.95rem;
+  padding: 0.85rem 0.95rem;
+  cursor: pointer;
+  background: var(--surface-2);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  text-align: start;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.calendar-provider-card:hover {
+  border-color: var(--border-strong, #3b4556);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.calendar-provider-card.is-selected {
+  border-color: var(--accent, var(--accent));
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent, var(--accent));
+}
+
+.calendar-provider-radio {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong, #475569);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+  transition: all 0.15s ease;
+}
+
+.calendar-provider-card.is-selected .calendar-provider-radio {
+  border-color: var(--accent, var(--accent));
+}
+
+.calendar-provider-radio-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent, var(--accent));
+  display: none;
+}
+
+.calendar-provider-card.is-selected .calendar-provider-radio-dot {
+  display: block;
+}
+
+.calendar-provider-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  flex: 1;
+}
+
+.calendar-provider-title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.calendar-provider-name {
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--text-strong);
+}
+
+.calendar-rec-badge {
+  font-size: 0.68rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent, var(--accent));
+  font-weight: 600;
+}
+
+.calendar-provider-desc {
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Helper / Info Box */
+.calendar-help-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 0.85rem;
+  padding: 0.75rem 0.95rem;
+  line-height: 1.55;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.calendar-help-box-icon {
+  color: var(--accent, var(--accent));
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Password Wrap */
+.calendar-password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.calendar-password-input-wrap input {
+  width: 100%;
+  padding-inline-end: 2.5rem;
+}
+
+.password-toggle-btn {
+  position: absolute;
+  inset-inline-end: 0.65rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.password-toggle-btn:hover {
+  color: var(--text-strong);
+  background: var(--surface-2);
+}
+
+/* Active Toggle Row */
+.calendar-active-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.calendar-active-toggle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.calendar-active-toggle-title {
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: var(--text-strong);
+}
+
+.calendar-active-toggle-desc {
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.calendar-active-checkbox {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Color Picker Row */
+.calendar-color-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.calendar-color-row span {
+  font-size: 0.84rem;
+  font-weight: 550;
+  color: var(--text-strong);
+}
+
+.calendar-color-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.calendar-color-dot {
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.calendar-color-dot:hover {
+  transform: scale(1.15);
+}
+
+.calendar-color-dot.is-selected {
+  border-color: var(--text-strong);
+  transform: scale(1.2);
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+/* ==========================================================================
+   Calendar Event Drawer (Modal Drawer)
+   ========================================================================== */
+
+.meeting-drawer-panel {
+  position: relative;
+  width: min(36.5rem, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  border-inline-start: 1px solid var(--border);
+  border-start-start-radius: 1.25rem;
+  border-end-start-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg, 0 20px 45px -12px rgba(0, 0, 0, 0.7));
+  animation: drawerSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(var(--drawer-slide-from, 100%));
+    opacity: 0.7;
+  }
+
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+:root[dir="rtl"] {
+  --drawer-slide-from: -100%;
+}
+
+.meeting-drawer-header {
+  flex-shrink: 0;
+  padding: 1rem 1.35rem 0.85rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.meeting-drawer-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
+.meeting-conn-name {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.meeting-allday-chip {
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.meeting-drawer-h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 750;
+  line-height: 1.35;
+  color: var(--text-strong);
+  letter-spacing: -0.015em;
+  word-break: break-word;
+}
+
+.meeting-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  flex-shrink: 0;
+  padding: 0;
+}
+
+.meeting-drawer-close:hover {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text-strong);
+}
+
+:root[data-theme="dark"] .meeting-drawer-close {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+:root[data-theme="dark"] .meeting-drawer-close:hover {
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text-strong);
+}
+
+.meeting-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem 1.35rem 1.5rem;
+  display: grid;
+  gap: 0.85rem;
+  align-content: start;
+  background: var(--bg);
+  scrollbar-width: thin;
+}
+
+/* Card 1: Overview (Time, Video CTA, Location, Organizer) */
+.meeting-overview-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.meeting-overview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.meeting-overview-time-group {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.meeting-time-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.65rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+:root[data-theme="dark"] .meeting-time-icon-wrap {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.meeting-time-details {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.meeting-time-text {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-strong);
+}
+
+.meeting-duration-chip {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.meeting-join-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.35);
+  transition: all 0.15s ease;
+}
+
+.meeting-join-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.45);
+}
+
+.meeting-overview-secondary {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.meeting-sec-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--text);
+  min-width: 0;
+}
+
+.meeting-sec-icon {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.meeting-sec-label {
+  color: var(--muted);
+  font-size: 0.76rem;
+  flex-shrink: 0;
+}
+
+.meeting-sec-val {
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Card 2: Description & Agenda */
+.meeting-desc-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.meeting-desc-text {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.65rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+/* Card 3: Attendance Status Controls */
+.meeting-status-card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.meeting-status-current-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.meeting-status-current-badge.status-attending {
+  border-color: var(--blue-border);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.meeting-status-current-badge.status-prepared {
+  border-color: var(--purple-border);
+  background: var(--purple-soft);
+  color: var(--purple-text);
+}
+
+.meeting-status-current-badge.status-done {
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.meeting-status-current-badge.status-skipped {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.meeting-status-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.meeting-status-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.meeting-status-toggle-btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-strong);
+}
+
+.meeting-status-toggle-btn.active {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-strong);
+}
+
+.meeting-status-toggle-btn.status-planned.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.meeting-status-toggle-btn.status-attending.active {
+  border-color: var(--blue);
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.meeting-status-toggle-btn.status-prepared.active {
+  border-color: var(--purple);
+  background: var(--purple-soft);
+  color: var(--purple-text);
+}
+
+.meeting-status-toggle-btn.status-done.active {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.meeting-status-toggle-btn.status-skipped.active {
+  border-color: var(--muted);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* Card 4: Prep Notes */
+.meeting-notes-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.meeting-notes-input-box {
+  width: 100%;
+}
+
+.meeting-notes-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 5.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  resize: vertical;
+  unicode-bidi: plaintext;
+  text-align: start;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.meeting-notes-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+  background: var(--surface);
+}
+
+/* Sticky Drawer Footer */
+.meeting-drawer-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.85rem 1.35rem 1rem;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.meeting-footer-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.45rem;
+  padding: 0.45rem 0.95rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-strong);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.meeting-footer-btn-secondary:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+.meeting-footer-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.45rem;
+  padding: 0.45rem 1.25rem;
+  border-radius: 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+
+/* ---------- Day groups: one quiet chip per kind, opened as a popover ---------- */
+.calendar-day-groups {
+  display: grid;
+  gap: .22rem;
+  min-width: 0;
+}
+
+.calendar-group-chip {
+  display: flex;
+  align-items: center;
+  gap: .32rem;
+  width: 100%;
+  min-width: 0;
+  padding: .2rem .42rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: .7rem;
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+/* Global button styles centre content; group chips read start-aligned. */
+:root .calendar-day-groups .calendar-group-chip {
+  justify-content: flex-start;
+}
+
+.calendar-group-chip:hover,
+.calendar-group-chip.is-open {
+  border-color: var(--border-strong);
+  background: var(--row-hover-bg);
+}
+
+.calendar-group-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.calendar-group-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.calendar-group-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-group-chip.is-meetings {
+  border-inline-start: 3px solid var(--meeting-accent, var(--accent));
+}
+
+.calendar-group-chip.is-meetings .calendar-group-icon {
+  color: color-mix(in srgb, var(--meeting-accent, var(--accent)) 84%, var(--text-strong));
+}
+
+/* Input (created) is neutral; output (done) is green. Neither may read as a
+   meeting (calendar colour) or a deadline (red). */
+.calendar-group-chip.is-input {
+  border-inline-start: 3px solid var(--border-strong);
+}
+
+.calendar-group-chip.is-input .calendar-group-icon {
+  color: var(--muted);
+}
+
+.calendar-group-chip.is-output {
+  border-inline-start: 3px solid var(--success);
+  color: var(--success-text);
+}
+
+.calendar-group-chip.is-output .calendar-group-icon {
+  color: var(--success);
+}
+
+.calendar-group-chip.is-deadlines {
+  border-inline-start: 3px solid var(--critical);
+  color: var(--danger-text);
+}
+
+.calendar-group-chip.is-deadlines .calendar-group-icon {
+  color: var(--critical);
+}
+
+/* Popover listing one group's items */
+.calendar-group-popover {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  max-height: min(60vh, 26rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-elevated, var(--surface));
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.calendar-group-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.calendar-group-popover-heading {
+  display: grid;
+  gap: .05rem;
+  min-width: 0;
+}
+
+.calendar-group-popover-heading strong {
+  font-size: .8rem;
+  color: var(--text-strong);
+}
+
+.calendar-group-popover-heading span {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.calendar-group-popover-close {
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 0;
+  background: transparent;
+}
+
+.calendar-group-popover-list {
+  display: grid;
+  gap: .3rem;
+  padding: var(--space-2);
+  overflow-y: auto;
+}
+
+.calendar-group-popover-list .calendar-task-pill {
+  font-size: .76rem;
+  padding: .36rem .55rem;
+}

@@ -1,0 +1,350 @@
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("fonts/plus-jakarta-sans-latin.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f6f6f3, #111214);
+  --ink: light-dark(#232326, #e2e4e9);
+  --quiet: light-dark(#5b5b61, #a3a8b2);
+  --line: light-dark(#dcdcd6, #2c2e33);
+  --teal: light-dark(#0f766e, #2dd4bf);
+  --on-teal: light-dark(#ffffff, #08201d);
+  /* The layer: the one dark surface of the page. */
+  --layer: light-dark(#0b3b38, #0d2f2d);
+  --on-layer: #eaf5f3;
+  /* Where the layer starts, measured from the left edge of the content. */
+  --split: 40%;
+  --page: min(70rem, 100% - 2.5rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+figure {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(2.5rem, 1.4rem + 4.6vw, 4.75rem);
+  line-height: 1.04;
+}
+
+h2 {
+  font-size: clamp(1.6rem, 1.2rem + 1.5vw, 2.25rem);
+  line-height: 1.18;
+}
+
+h3 {
+  font-size: 1.0625rem;
+}
+
+a {
+  color: var(--teal);
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.wrap {
+  width: var(--page);
+  margin-inline: auto;
+}
+
+.skip {
+  position: absolute;
+  left: -100vw;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 1.25rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.top nav {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.hero {
+  display: grid;
+  gap: 2rem 3rem;
+  padding-block: clamp(2.5rem, 7vw, 6rem) clamp(2.5rem, 5vw, 4rem);
+}
+
+.hero-side {
+  max-width: 34rem;
+  font-size: 1.1875rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  margin-top: 1.5rem;
+  font-size: 1.0625rem;
+}
+
+.button {
+  display: inline-block;
+  padding: 0.7rem 1.25rem;
+  border-radius: 0.5rem;
+  background: var(--teal);
+  color: var(--on-teal);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button:hover {
+  text-decoration: underline;
+}
+
+/* One surface runs behind the screenshot and becomes the right column below:
+   what the tracker does not show. */
+.layer {
+  position: relative;
+  isolation: isolate;
+}
+
+.layer::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: clamp(3rem, 9vw, 8rem) 0 0;
+  background: var(--layer);
+}
+
+.ledger {
+  padding-block: clamp(2.5rem, 6vw, 4.5rem);
+  color: var(--on-layer);
+}
+
+.ledger h2 span {
+  display: block;
+}
+
+.ledger dl {
+  margin-top: 1.5rem;
+}
+
+.ledger dl > div {
+  padding-block: 1.25rem;
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+}
+
+.ledger dt {
+  opacity: 0.8;
+}
+
+.ledger dd {
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.source {
+  font-size: 0.9375rem;
+  opacity: 0.85;
+}
+
+.feature {
+  display: grid;
+  gap: 1.75rem 3rem;
+  padding-top: clamp(4rem, 9vw, 7.5rem);
+}
+
+.feature p {
+  margin-top: 0.9rem;
+  color: var(--quiet);
+  max-width: 34rem;
+}
+
+.shot img,
+.feature img {
+  border-radius: 0.7rem;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1.5rem 3rem -1.5rem rgb(0 0 0 / 0.35);
+}
+
+.facts,
+.download {
+  padding-top: clamp(4rem, 9vw, 7.5rem);
+}
+
+.columns {
+  display: grid;
+  gap: 2rem 3rem;
+  margin-top: 2rem;
+}
+
+.columns p {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+}
+
+.download {
+  display: grid;
+  gap: 2.5rem 3rem;
+  align-items: end;
+  padding-bottom: clamp(4rem, 9vw, 7.5rem);
+}
+
+.download p {
+  margin-top: 1rem;
+  max-width: 34rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 0.75rem;
+  color: var(--quiet);
+  text-align: start;
+}
+
+th,
+td {
+  padding: 0.8rem 1rem 0.8rem 0;
+  border-top: 1px solid var(--line);
+  text-align: start;
+  vertical-align: baseline;
+}
+
+th {
+  font-weight: 600;
+}
+
+footer {
+  border-top: 1px solid var(--line);
+  padding-block: 2rem 3rem;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+footer p + p {
+  margin-top: 0.5rem;
+}
+
+@media (min-width: 52rem) {
+  .hero-side {
+    margin-inline-start: var(--split);
+    padding-inline-start: 2.5rem;
+    max-width: none;
+  }
+
+  .layer::before {
+    inset-inline-start: calc((100% - min(70rem, 100% - 2.5rem)) / 2 + min(70rem, 100% - 2.5rem) * 0.4);
+  }
+
+  .ledger {
+    color: inherit;
+  }
+
+  .ledger h2,
+  .ledger dl > div {
+    display: grid;
+    grid-template-columns: var(--split) 1fr;
+  }
+
+  .ledger h2 span:last-child,
+  .ledger dd,
+  .source {
+    padding-inline-start: 2.5rem;
+    color: var(--on-layer);
+  }
+
+  .ledger h2 span:first-child,
+  .ledger dt {
+    padding-inline-end: 2rem;
+  }
+
+  .ledger dl > div {
+    padding-block: 0;
+    border-top: 0;
+  }
+
+  .ledger dt,
+  .ledger dd {
+    margin: 0;
+    padding-block: 1.25rem;
+    border-top: 1px solid var(--line);
+    opacity: 1;
+  }
+
+  .ledger dd {
+    border-color: rgb(255 255 255 / 0.16);
+  }
+
+  .source {
+    margin-inline-start: var(--split);
+  }
+
+  .feature {
+    grid-template-columns: 17rem 1fr;
+    align-items: start;
+  }
+
+  .columns {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .download {
+    grid-template-columns: 1fr 1fr;
+  }
+}

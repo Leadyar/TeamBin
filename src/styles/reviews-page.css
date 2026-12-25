@@ -1,0 +1,381 @@
+/*
+ * Reviews page. Header, card, rail, icon buttons and filter drawer come from
+ * the Home styles in today-minimal.css via .daily-stage.task-board-stage; this
+ * file adds the stage groups and the compact review rows.
+ */
+
+:root .reviews-stage .rv-dot-rejected {
+  background: var(--danger);
+}
+
+/* ---------- Filter drawer ---------- */
+:root .reviews-stage .rv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:root .reviews-stage .rv-search {
+  display: inline-flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-h);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--muted);
+}
+
+:root .reviews-stage .rv-search:focus-within {
+  border-color: var(--accent-border);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+:root .reviews-stage .rv-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+}
+
+:root .reviews-stage .rv-showing {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Groups ---------- */
+:root .reviews-stage .rv-panel {
+  padding-block-end: var(--space-2);
+}
+
+:root .reviews-stage .rv-group + .rv-group {
+  border-block-start: 1px solid var(--border-soft);
+}
+
+:root .reviews-stage .rv-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+:root .reviews-stage .rv-group.is-ready_for_deploy .rv-group-head {
+  color: var(--accent);
+}
+
+:root .reviews-stage .rv-group-count {
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .reviews-stage .rv-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 var(--space-2);
+  list-style: none;
+}
+
+/* ---------- Row ---------- */
+:root .reviews-stage .rv-row {
+  display: grid;
+  grid-template-columns: 3px 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+:root .reviews-stage .rv-row:hover,
+:root .reviews-stage .rv-row:focus-within {
+  background: var(--row-hover-bg);
+}
+
+:root .reviews-stage .rv-row-bar {
+  align-self: stretch;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+:root .reviews-stage .rv-row.priority-critical .rv-row-bar { background: var(--critical); }
+:root .reviews-stage .rv-row.priority-high .rv-row-bar { background: var(--high); }
+:root .reviews-stage .rv-row.priority-medium .rv-row-bar { background: var(--priority-medium); }
+
+:root .reviews-stage .rv-row-owner {
+  display: inline-flex;
+  margin-block-start: 2px;
+}
+
+:root .reviews-stage .rv-row-owner-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+:root .reviews-stage .rv-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+:root .reviews-stage .rv-row-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+:root .reviews-stage .rv-row-title {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: 1.45;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+:root .reviews-stage .rv-row-title:hover {
+  color: var(--accent);
+}
+
+:root .reviews-stage .rv-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+:root .reviews-stage .rv-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .reviews-stage .rv-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+:root .reviews-stage .rv-meta-age {
+  color: var(--muted);
+  opacity: 0.8;
+}
+
+:root .reviews-stage .rv-label-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+:root .reviews-stage .rv-jira {
+  color: var(--text);
+  font-weight: var(--weight-medium);
+}
+
+/* ---------- Verdict buttons ---------- */
+:root .reviews-stage .rv-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+:root .reviews-stage .rv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 28px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .reviews-stage .rv-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+:root .reviews-stage .rv-btn.is-approve:not(:disabled):hover,
+:root .reviews-stage .rv-btn.is-approve.is-active {
+  border-color: transparent;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+:root .reviews-stage .rv-btn.is-reject:not(:disabled):hover,
+:root .reviews-stage .rv-btn.is-reject.is-active {
+  border-color: transparent;
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+:root .reviews-stage .rv-btn.is-approve.is-solid:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+:root .reviews-stage .rv-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+:root .reviews-stage .rv-icon-btn.is-placeholder {
+  visibility: hidden;
+}
+
+:root .reviews-stage .rv-icon-btn:hover,
+:root .reviews-stage .rv-icon-btn.is-active {
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
+
+/* ---------- Inline note ---------- */
+:root .reviews-stage .rv-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+:root .reviews-stage .rv-note-input {
+  width: 100%;
+  min-height: 3.5rem;
+  resize: vertical;
+  font-size: var(--text-sm);
+}
+
+:root .reviews-stage .rv-note-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+:root .reviews-stage .rv-score {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .reviews-stage .rv-score-pip {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+:root .reviews-stage .rv-score-pip.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: var(--weight-semibold);
+}
+
+:root .reviews-stage .rv-note-btns {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+/* ---------- Quiet verdict buttons ----------
+   Icon-only until a verdict is set: the active one shows its label so the
+   row's state stays readable. Dimmed at rest with a mouse, full on row
+   hover or keyboard focus; touch screens keep them at full strength. */
+:root .reviews-stage .rv-btn:not(.is-active) {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+:root .reviews-stage .rv-btn:not(.is-active) .rv-btn-label {
+  display: none;
+}
+
+@media (hover: hover) {
+  :root .reviews-stage .rv-row .rv-row-actions {
+    opacity: 0.55;
+    transition: opacity var(--transition-fast);
+  }
+
+  :root .reviews-stage .rv-row:hover .rv-row-actions,
+  :root .reviews-stage .rv-row:focus-within .rv-row-actions,
+  :root .reviews-stage .rv-row-actions:has(.is-active) {
+    opacity: 1;
+  }
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 720px) {
+  :root .reviews-stage .rv-row {
+    grid-template-columns: 3px 28px minmax(0, 1fr);
+  }
+
+  :root .reviews-stage .rv-row-actions {
+    grid-column: 3;
+    flex-wrap: wrap;
+  }
+}

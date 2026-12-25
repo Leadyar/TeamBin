@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.team_bin" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/teambin_bg_dark</item>
+    </style>
+    <color name="teambin_bg_dark">#FF111214</color>
+</resources>

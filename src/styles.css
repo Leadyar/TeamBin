@@ -1,0 +1,65 @@
+/* ==========================================================================
+   TeamBin Unified Stylesheet Orchestrator
+   Decomposed into modular domain stylesheets under src/styles/
+   ========================================================================== */
+
+/* Design Tokens & Typography */
+@import "./styles/tokens.css";
+
+/* Reset, Root & Global HTML */
+@import "./styles/base.css";
+
+/* App Shell & Core Navigation */
+@import "./styles/shell.css";
+
+/* Reusable UI Components, Bento Cards & Buttons */
+@import "./styles/components.css";
+
+/* Shared Modals, Overlays & Danger Zones */
+@import "./styles/modals.css";
+
+/* Pickers, Editors & Syntax Highlighting */
+@import "./styles/pickers.css";
+
+/* Feature Views */
+@import "./styles/today.css";
+@import "./styles/tasks.css";
+@import "./styles/calendar.css";
+@import "./styles/followups.css";
+@import "./styles/history.css";
+@import "./styles/jira.css";
+@import "./styles/team.css";
+@import "./styles/analytics.css";
+@import "./styles/evidence.css";
+@import "./styles/drawer.css";
+@import "./styles/widget.css";
+@import "./styles/sync.css";
+@import "./styles/notifications.css";
+
+/* Minimal design layer (Today screen first; see docs/design/ui-guidelines.md) */
+@import "./styles/today-minimal.css";
+
+@import "./styles/mobile.css";
+
+/* Jira Data Center page: scoped layer, after mobile.css (see the file header) */
+@import "./styles/jira-page.css";
+@import "./styles/notifications-center.css";
+@import "./styles/sync-hub.css";
+@import "./styles/settings-page.css";
+@import "./styles/more-menu.css";
+@import "./styles/team-page.css";
+@import "./styles/labels-page.css";
+@import "./styles/templates-page.css";
+@import "./styles/meetings-page.css";
+@import "./styles/workspace-page.css";
+@import "./styles/archive-page.css";
+@import "./styles/followups-page.css";
+@import "./styles/reviews-page.css";
+@import "./styles/jira-board.css";
+@import "./styles/calendars-page.css";
+@import "./styles/schedule-page.css";
+@import "./styles/mail-page.css";
+@import "./styles/search-palette.css";
+@import "./styles/task-detail.css";
+@import "./styles/documents.css";
+@import "./styles/page-frame.css";

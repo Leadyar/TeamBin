@@ -1,0 +1,19 @@
+name: Feature Request
+description: Propose an improvement to TeamBin's Tech Lead workflow
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Workflow Problem
+      description: What daily follow-up, evidence, KPI, or reporting bottleneck are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the UX or local-first capability you would like to see.
+    validations:
+      required: true
+

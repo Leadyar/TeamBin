@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Leadyar/TeamBin/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue.
+  - name: Troubleshooting
+    url: https://github.com/Leadyar/TeamBin/blob/master/docs/getting-started/troubleshooting.md
+    about: First-start warnings, sync, calendars, and other known problems.
+  - name: Contributing guide
+    url: https://github.com/Leadyar/TeamBin/blob/master/CONTRIBUTING.md
+    about: How to set up, the rules, and how to open your first pull request.
