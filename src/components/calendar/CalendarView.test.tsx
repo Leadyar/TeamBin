@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { groupTasksByDay, stepCalendarMonth } from "./CalendarView";
+import { CalendarView, groupTasksByDay, stepCalendarMonth } from "./CalendarView";
 import {
   CalendarMobileView,
   resolveInitialSelectedCalendarDay,
 } from "./CalendarMobileView";
 import type { TaskInstance, TaskTemplate } from "../../lib/tauri";
+import type { CalendarEvent } from "../../lib/tauri/calendars";
 
 describe("stepCalendarMonth", () => {
   it("increments month correctly within the same year", () => {
@@ -27,6 +28,44 @@ describe("stepCalendarMonth", () => {
 
   it("rolls back to previous year when stepping backward from month 1", () => {
     expect(stepCalendarMonth(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
+  });
+});
+
+const meeting = {
+  id: "ev-1",
+  connectionId: "c-1",
+  title: "Weekly sync",
+  startsAt: "2026-11-10T09:00:00Z",
+  endsAt: "2026-11-10T10:00:00Z",
+  allDay: 0,
+  controlStatus: "planned",
+  meetingUrl: null,
+  location: null,
+} as CalendarEvent;
+const cancelledMeeting: CalendarEvent = {
+  ...meeting,
+  id: "ev-2",
+  title: "Cancelled planning",
+  controlStatus: "skipped",
+};
+
+describe("CalendarView", () => {
+  it("counts cancelled meetings apart from the live ones", () => {
+    const markup = renderToStaticMarkup(
+      createElement(CalendarView, {
+        workspaceTimezone: "UTC",
+        tasks: [],
+        templates: [],
+        calendarEvents: [meeting, cancelledMeeting],
+        year: 2026,
+        month: 11,
+        showNonWorkingDays: true,
+        onSelectTask: () => undefined,
+      }),
+    );
+
+    expect(markup.match(/calendar-group-chip is-meetings/g)).toHaveLength(1);
+    expect(markup.match(/calendar-group-chip is-cancelled/g)).toHaveLength(1);
   });
 });
 
@@ -134,6 +173,7 @@ describe("CalendarMobileView", () => {
         doneByDate: new Map(),
         deadlinesByDate: new Map(),
         eventsByDate: new Map(),
+        cancelledByDate: new Map([["2026-11-30", [cancelledMeeting]]]),
         templateMap,
         connectionColorMap: new Map(),
         primaryMeetingColor: "#0d9488",
@@ -150,6 +190,9 @@ describe("CalendarMobileView", () => {
     expect(markup).toContain("mobile-cal-matrix-card");
     expect(markup).toContain("mobile-cal-agenda");
     expect(markup).toContain("Check promotion based on inventory");
+    expect(markup).toContain("mobile-cal-dot is-cancelled");
+    expect(markup).not.toContain("mobile-cal-dot is-meeting");
+    expect(markup).toContain("control-skipped");
   });
 });
 

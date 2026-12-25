@@ -166,7 +166,9 @@ export function ScheduleView({
   const todayMeetings = useMemo(
     () =>
       activeCalendarEvents.filter(
-        (event) => dateKeyInTimezone(event.startsAt, workspaceTimezone) === todayKey,
+        (event) =>
+          event.controlStatus !== "skipped" &&
+          dateKeyInTimezone(event.startsAt, workspaceTimezone) === todayKey,
       ).length,
     [activeCalendarEvents, todayKey, workspaceTimezone],
   );

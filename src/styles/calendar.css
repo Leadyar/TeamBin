@@ -1567,6 +1567,12 @@ body.is-task-dragging * {
   color: color-mix(in srgb, var(--meeting-accent, var(--accent)) 84%, var(--text-strong));
 }
 
+/* Cancelled meetings stay visible but never read as a live meeting. */
+.calendar-group-chip.is-cancelled {
+  border-style: dashed;
+  color: var(--muted);
+}
+
 /* Input (created) is neutral; output (done) is green. Neither may read as a
    meeting (calendar colour) or a deadline (red). */
 .calendar-group-chip.is-input {

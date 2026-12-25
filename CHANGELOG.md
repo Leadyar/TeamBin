@@ -18,6 +18,8 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 - Cancelling one meeting of a series no longer leaves it in place (iCal links), and
   no longer removes the whole series (IMAP).
 - The Meetings page does not suggest notes for cancelled meetings.
+- The calendar shows cancelled meetings apart from the others, and no longer counts
+  them as meetings of the day.
 - Paired devices need this version, too: sync waits until both have it.
 
 ## [0.1.0-beta.3]

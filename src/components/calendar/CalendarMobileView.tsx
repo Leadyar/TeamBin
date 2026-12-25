@@ -36,7 +36,9 @@ export interface CalendarMobileViewProps {
   /** Output: tasks completed on each day. */
   doneByDate: Map<string, TaskInstance[]>;
   deadlinesByDate: Map<string, TaskInstance[]>;
+  /** Live meetings; cancelled ones are in `cancelledByDate`. */
   eventsByDate: Map<string, CalendarEvent[]>;
+  cancelledByDate: Map<string, CalendarEvent[]>;
   /** Saved workspace holidays: day key to holiday name. */
   holidaysByDate?: Map<string, string>;
   templateMap: Map<string, TaskTemplate>;
@@ -91,6 +93,7 @@ export function CalendarMobileView({
   doneByDate,
   deadlinesByDate,
   eventsByDate,
+  cancelledByDate,
   holidaysByDate,
   templateMap,
   connectionColorMap,
@@ -145,17 +148,50 @@ export function CalendarMobileView({
   }, [jiraLinks]);
 
   const selectedEvents = eventsByDate.get(selectedDayKey) ?? [];
+  const selectedCancelled = cancelledByDate.get(selectedDayKey) ?? [];
   const selectedCreated = createdByDate.get(selectedDayKey) ?? [];
   const selectedDone = doneByDate.get(selectedDayKey) ?? [];
   const selectedDeadlines = deadlinesByDate.get(selectedDayKey) ?? [];
   const agendaSummary = [
     selectedEvents.length > 0 && t(($) => $.schedule.agendaMeetings, { count: selectedEvents.length }),
+    selectedCancelled.length > 0 &&
+      t(($) => $.today.cancelledMeetings, { count: selectedCancelled.length }),
     selectedCreated.length > 0 && t(($) => $.schedule.agendaInput, { count: selectedCreated.length }),
     selectedDone.length > 0 && t(($) => $.schedule.agendaOutput, { count: selectedDone.length }),
     selectedDeadlines.length > 0 &&
       t(($) => $.schedule.agendaDeadlines, { count: selectedDeadlines.length }),
   ].filter(Boolean) as string[];
   const hasAnyAgendaItem = agendaSummary.length > 0;
+
+  const renderMeetingItem = (ev: CalendarEvent) => {
+    const accent = connectionColorMap.get(ev.connectionId) ?? primaryMeetingColor;
+    const timeLabel = Boolean(ev.allDay)
+      ? t(($) => $.common.allDay)
+      : formatTimeInTimezone(ev.startsAt, workspaceTimezone, locale);
+
+    return (
+      <button
+        key={ev.id}
+        type="button"
+        className={`mobile-cal-agenda-item is-meeting control-${ev.controlStatus}`}
+        style={{ borderInlineStartColor: accent }}
+        onClick={() => onSelectCalendarEvent?.(ev)}
+      >
+        <span className="mobile-cal-item-leading" style={{ color: accent }}>
+          {ev.meetingUrl ? <VideoIcon size={14} /> : <ClockIcon size={14} />}
+        </span>
+        <span className="mobile-cal-item-body">
+          <bdi className="mobile-cal-item-title" dir="auto">
+            {ev.title}
+          </bdi>
+          <small className="mobile-cal-item-meta">
+            {timeLabel}
+            {ev.location ? ` · ${ev.location}` : ""}
+          </small>
+        </span>
+      </button>
+    );
+  };
 
   const renderTaskItem = (task: TaskInstance, section: "in" | "out") => {
               const title = templateMap.get(task.templateId)?.name ?? t(($) => $.taskRow.fallbackTask);
@@ -252,6 +288,7 @@ export function CalendarMobileView({
             const dayDone = doneByDate.get(cell.dateKey) ?? [];
             const dayDeadlines = deadlinesByDate.get(cell.dateKey) ?? [];
             const dayEvents = eventsByDate.get(cell.dateKey) ?? [];
+            const dayCancelled = cancelledByDate.get(cell.dateKey) ?? [];
             const cellWeekday = new Date(`${cell.dateKey}T12:00:00Z`).getUTCDay();
             const isNonWorking =
               workingHoursConfig.enabled && !workingHoursConfig.workingDays.includes(cellWeekday);
@@ -293,6 +330,7 @@ export function CalendarMobileView({
                       style={{ backgroundColor: eventAccent }}
                     />
                   )}
+                  {dayCancelled.length > 0 && <span className="mobile-cal-dot is-cancelled" />}
                   {dayCreated.length > 0 && <span className="mobile-cal-dot is-input" />}
                   {dayDone.length > 0 && <span className="mobile-cal-dot is-done" />}
                   {dayDeadlines.length > 0 && <span className="mobile-cal-dot is-deadline" />}
@@ -345,35 +383,14 @@ export function CalendarMobileView({
 
         {hasAnyAgendaItem ? (
           <div className="mobile-cal-agenda-list">
-            {selectedEvents.map((ev) => {
-              const accent = connectionColorMap.get(ev.connectionId) ?? primaryMeetingColor;
-              const timeLabel = Boolean(ev.allDay)
-                ? t(($) => $.common.allDay)
-                : formatTimeInTimezone(ev.startsAt, workspaceTimezone, locale);
+            {selectedEvents.map(renderMeetingItem)}
 
-              return (
-                <button
-                  key={ev.id}
-                  type="button"
-                  className={`mobile-cal-agenda-item is-meeting control-${ev.controlStatus}`}
-                  style={{ borderInlineStartColor: accent }}
-                  onClick={() => onSelectCalendarEvent?.(ev)}
-                >
-                  <span className="mobile-cal-item-leading" style={{ color: accent }}>
-                    {ev.meetingUrl ? <VideoIcon size={14} /> : <ClockIcon size={14} />}
-                  </span>
-                  <span className="mobile-cal-item-body">
-                    <bdi className="mobile-cal-item-title" dir="auto">
-                      {ev.title}
-                    </bdi>
-                    <small className="mobile-cal-item-meta">
-                      {timeLabel}
-                      {ev.location ? ` · ${ev.location}` : ""}
-                    </small>
-                  </span>
-                </button>
-              );
-            })}
+            {selectedCancelled.length > 0 && (
+              <p className="mobile-cal-agenda-section">
+                {t(($) => $.today.cancelledMeetings, { count: selectedCancelled.length })}
+              </p>
+            )}
+            {selectedCancelled.map(renderMeetingItem)}
 
             {selectedCreated.length > 0 && (
               <p className="mobile-cal-agenda-section">{t(($) => $.schedule.inputHint)}</p>

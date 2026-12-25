@@ -51,7 +51,8 @@ Credentials are stored in the credential vault and referenced by
 - Auto-sync runs from the frontend at a user-chosen interval (minutes).
 - Each event has a `control_status` the user can set from the UI:
   `planned`, `attending`, `prepared`, `done`, or `skipped`. `done` and
-  `skipped` cancel the meeting reminder.
+  `skipped` cancel the meeting reminder. The calendar and Today show `skipped`
+  meetings as cancelled, apart from the live ones and outside their count.
 - `calendar_event_create_task` turns a meeting into a TeamBin task.
 - Errors are classified as invalid source, unauthorized, firewall/VPN blocked,
   remote HTTP status, request failure, or parse failure.

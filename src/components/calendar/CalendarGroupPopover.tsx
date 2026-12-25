@@ -9,7 +9,7 @@ const ANCHOR_GAP = 6;
 
 export interface CalendarGroupPopoverProps {
   anchor: HTMLElement;
-  kind: "meetings" | "input" | "output" | "deadlines";
+  kind: "meetings" | "cancelled" | "input" | "output" | "deadlines";
   title: string;
   dateLabel: string;
   onClose: () => void;

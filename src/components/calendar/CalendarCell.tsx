@@ -20,7 +20,7 @@ import {
 } from "../shared/Icons";
 import { CalendarGroupPopover } from "./CalendarGroupPopover";
 
-type GroupKind = "meetings" | "input" | "output" | "deadlines";
+type GroupKind = "meetings" | "cancelled" | "input" | "output" | "deadlines";
 
 export interface DayCellData {
   day: number;
@@ -38,7 +38,9 @@ export interface CalendarCellProps {
   /** Output: tasks completed on this day. */
   dayDone: TaskInstance[];
   dayDeadlines: TaskInstance[];
+  /** Live meetings; cancelled ones are in `dayCancelled`. */
   dayEvents: CalendarEvent[];
+  dayCancelled: CalendarEvent[];
   templateMap: Map<string, TaskTemplate>;
   connectionColorMap: Map<string, string>;
   jiraLinks: TaskJiraLink[];
@@ -60,6 +62,7 @@ export function CalendarCell({
   dayDone,
   dayDeadlines,
   dayEvents,
+  dayCancelled,
   templateMap,
   connectionColorMap,
   jiraLinks,
@@ -101,6 +104,10 @@ export function CalendarCell({
       style: { "--meeting-accent": firstMeetingAccent } as CSSProperties,
     });
   }
+  if (dayCancelled.length > 0) {
+    const label = t(($) => $.today.cancelledMeetings, { count: dayCancelled.length });
+    groups.push({ kind: "cancelled", label, tone: "", title: label, icon: <XIcon size={11} /> });
+  }
   if (dayCreated.length > 0) {
     const label = t(($) => $.schedule.agendaInput, { count: dayCreated.length });
     groups.push({
@@ -132,7 +139,7 @@ export function CalendarCell({
   };
 
   const renderGroupItems = (kind: GroupKind) => {
-    if (kind === "meetings") return dayEvents.map((ev) => {
+    if (kind === "meetings" || kind === "cancelled") return (kind === "meetings" ? dayEvents : dayCancelled).map((ev) => {
           const accent = connectionColorMap.get(ev.connectionId) ?? "#0d9488";
           const timeLabel = Boolean(ev.allDay)
             ? t(($) => $.common.allDay)

@@ -787,6 +787,10 @@
     flex-shrink: 0;
   }
 
+  .mobile-cal-dot.is-cancelled {
+    border: 1px solid var(--muted);
+  }
+
   .mobile-cal-dot.is-input {
     background: var(--muted);
   }
@@ -907,11 +911,13 @@
     border-inline-start: 3px solid var(--high);
   }
 
-  .mobile-cal-agenda-item.status-completed {
+  .mobile-cal-agenda-item.status-completed,
+  .mobile-cal-agenda-item.control-skipped {
     opacity: 0.78;
   }
 
-  .mobile-cal-agenda-item.status-completed .mobile-cal-item-title {
+  .mobile-cal-agenda-item.status-completed .mobile-cal-item-title,
+  .mobile-cal-agenda-item.control-skipped .mobile-cal-item-title {
     text-decoration: line-through;
     color: var(--muted);
   }

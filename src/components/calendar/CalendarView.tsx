@@ -277,16 +277,19 @@ export function CalendarView({
     [tasks, workspaceTimezone],
   );
 
-  const eventsByDate = useMemo(() => {
-    const map = new Map<string, CalendarEvent[]>();
+  // Cancelled ("skipped") meetings are grouped apart, so they never count as live ones.
+  const { eventsByDate, cancelledByDate } = useMemo(() => {
+    const live = new Map<string, CalendarEvent[]>();
+    const cancelled = new Map<string, CalendarEvent[]>();
     for (const ev of calendarEvents) {
       if (disabledConnectionIds.has(ev.connectionId)) continue;
+      const map = ev.controlStatus === "skipped" ? cancelled : live;
       const key = dateKeyInTimezone(ev.startsAt, workspaceTimezone);
       const list = map.get(key) ?? [];
       list.push(ev);
       map.set(key, list);
     }
-    return map;
+    return { eventsByDate: live, cancelledByDate: cancelled };
   }, [calendarEvents, disabledConnectionIds, workspaceTimezone]);
 
   const { cells, startWeekday, monthLabel } = useMemo(() => {
@@ -398,6 +401,7 @@ export function CalendarView({
           doneByDate={doneByDate}
           deadlinesByDate={deadlinesByDate}
           eventsByDate={eventsByDate}
+          cancelledByDate={cancelledByDate}
           holidaysByDate={holidaysByDate}
           templateMap={templateMap}
           connectionColorMap={connectionColorMap}
@@ -431,6 +435,7 @@ export function CalendarView({
               const dayDone = doneByDate.get(cell.dateKey) ?? [];
               const dayDeadlines = deadlinesByDate.get(cell.dateKey) ?? [];
               const dayEvents = eventsByDate.get(cell.dateKey) ?? [];
+              const dayCancelled = cancelledByDate.get(cell.dateKey) ?? [];
               const cellWeekday = new Date(`${cell.dateKey}T12:00:00Z`).getUTCDay();
               const isNonWorkingDay =
                 workingHoursConfig.enabled && !workingHoursConfig.workingDays.includes(cellWeekday);
@@ -446,6 +451,7 @@ export function CalendarView({
                   dayDone={dayDone}
                   dayDeadlines={dayDeadlines}
                   dayEvents={dayEvents}
+                  dayCancelled={dayCancelled}
                   templateMap={templateMap}
                   connectionColorMap={connectionColorMap}
                   jiraLinks={jiraLinks}

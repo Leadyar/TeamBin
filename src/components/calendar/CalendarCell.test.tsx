@@ -46,6 +46,7 @@ function render(overrides: Partial<CalendarCellProps>): string {
       dayDone: [],
       dayDeadlines: [],
       dayEvents: [],
+      dayCancelled: [],
       templateMap: new Map(),
       connectionColorMap: new Map(),
       jiraLinks: [],
@@ -80,6 +81,19 @@ describe("CalendarCell", () => {
     expect(markup).toContain("1 deadline");
     expect(markup).not.toContain("Weekly sync");
     expect(markup).not.toContain("calendar-task-pill");
+  });
+
+  it("shows cancelled meetings in their own chip, apart from the live count", () => {
+    const cancelled = { ...meeting, id: "ev-2", controlStatus: "skipped" } as CalendarEvent;
+
+    const mixed = render({ dayEvents: [meeting], dayCancelled: [cancelled] });
+    expect(mixed).toContain("1 meeting<");
+    expect(mixed).toContain("calendar-group-chip is-cancelled");
+    expect(mixed).toContain("1 cancelled meeting<");
+
+    const onlyCancelled = render({ dayCancelled: [cancelled] });
+    expect(onlyCancelled).toContain("is-cancelled");
+    expect(onlyCancelled).not.toContain("is-meetings");
   });
 
   it("shows input and output separately, each only when it has tasks", () => {
