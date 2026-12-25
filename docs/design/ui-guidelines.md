@@ -47,6 +47,7 @@ Global CSS is orchestrated in cascade order by
 | Feature Sheets | `src/styles/{tasks,today,calendar,followups,team,analytics,history,jira,evidence,drawer,notifications,sync}.css` | Feature-specific layouts consuming Layer 2 semantic tokens |
 | Quick Widget | [`src/styles/widget.css`](../../src/styles/widget.css) | Tray popover / mini widget window chrome (header, meeting glance, sticky tabs); rows come from the Minimal Layer |
 | Minimal Layer | [`src/styles/today-minimal.css`](../../src/styles/today-minimal.css) | Minimal UI rules applied to the Today board (scoped to `.task-board-stage`) |
+| Today Hero | [`src/styles/today-hero.css`](../../src/styles/today-hero.css) | The date, the current and next meeting, and the day ribbon at the top of Today |
 | Mobile | [`src/styles/mobile.css`](../../src/styles/mobile.css) | Narrow-width and Android overrides (`900px`, `768px` breakpoints, safe-area insets) |
 | Task Detail | [`src/styles/task-detail.css`](../../src/styles/task-detail.css) | Loaded last; aligns the task detail modal's surfaces with the page boards (neutral cards, uppercase group labels, quiet segmented controls, tone-strip rows) without changing its layout |
 
@@ -258,6 +259,13 @@ implementation ([`src/styles/today-minimal.css`](../../src/styles/today-minimal.
 migrate other screens to the same rules, then fold the shared parts into
 `components.css`.
 
+One region is bold on purpose: the hero at the top of Today
+([`src/styles/today-hero.css`](../../src/styles/today-hero.css)). It is a solid
+Pine panel (or the darkened workspace colour) in both themes, with Marigold for
+the current time and the current meeting. It sets the semantic tokens again for
+text on Pine, so shared controls inside it need no extra rules. Do not copy it to
+other screens: it stands out because everything around it is quiet.
+
 1. **One panel per region, nothing boxed inside it.** Each independent
    region of a screen (the task board, the agenda) is one panel: `--panel-bg`,
    1px `--panel-border`, `--panel-radius`, `--panel-shadow`, sitting on the
@@ -287,7 +295,8 @@ migrate other screens to the same rules, then fold the shared parts into
 7. **Small, fixed type scale.** Use `--text-2xs` … `--text-xl` and
    `--weight-*` only; no more than three sizes inside a component. Page
    title `--text-xl`/bold, section title `--text-sm`/semibold, row title
-   `--text-base`/semibold, meta `--text-xs`/regular.
+   `--text-base`/semibold, meta `--text-xs`/regular. `--text-2xl` is for
+   the date in the Today hero only.
 8. **Shared control heights.** Controls in one row share `--control-h-sm`
    (28px ghost), `--control-h` (36px default), or `--control-h-lg` (44px tabs
    and touch targets).

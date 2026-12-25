@@ -260,47 +260,6 @@
   color: var(--muted);
 }
 
-.today-timeline-live-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.16rem 0.6rem;
-  border-radius: 999px;
-  background: var(--success-soft);
-  border: 1px solid var(--success-border);
-  color: var(--success-text);
-  font-size: 0.72rem;
-  font-weight: 600;
-  max-width: 360px;
-  min-width: 0;
-  flex-shrink: 1;
-}
-
-.today-badge-status-text {
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.today-badge-sep {
-  opacity: 0.65;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-.today-badge-event-title {
-  display: inline-block;
-  max-width: 140px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 650;
-  color: var(--text-strong);
-  vertical-align: middle;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
 /* This dot and the paused-sync dot stay still on purpose: an endless box-shadow
    animation repaints every frame and kept about a quarter of a core busy. */
 .timeline-live-dot {
@@ -310,61 +269,6 @@
   background: var(--success);
   box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.35);
   flex-shrink: 0;
-}
-
-.today-timeline-next-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.16rem 0.55rem;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 0.72rem;
-  max-width: 360px;
-  min-width: 0;
-  flex-shrink: 1;
-}
-
-.today-next-badge-time {
-  font-weight: 700;
-  color: var(--text-strong);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.today-timeline-remaining-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.06rem 0.42rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 0.68rem;
-  font-weight: 600;
-  color: var(--accent);
-  margin-inline-start: 0.25rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.today-timeline-remaining-tag.live {
-  background: var(--success-soft);
-  border-color: rgba(34, 197, 94, 0.3);
-  color: var(--success);
-}
-
-:root[data-theme="dark"] .today-timeline-remaining-tag {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
-  color: var(--accent);
-}
-
-:root[data-theme="dark"] .today-timeline-remaining-tag.live {
-  background: var(--success-soft);
-  border-color: var(--success-border);
-  color: var(--success-text);
 }
 
 .today-timeline-actions-column,
@@ -1586,8 +1490,6 @@
   color: var(--text-strong);
 }
 
-
-
 /* Calendar Legend */
 .calendar-legend-bar {
   display: flex;
@@ -1654,8 +1556,6 @@
   align-items: center;
   color: var(--high-text);
 }
-
-
 
 .calendar-task-pill {
   display: flex;

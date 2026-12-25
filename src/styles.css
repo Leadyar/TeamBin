@@ -38,6 +38,7 @@
 
 /* Minimal design layer (Today screen first; see docs/design/ui-guidelines.md) */
 @import "./styles/today-minimal.css";
+@import "./styles/today-hero.css";
 
 @import "./styles/mobile.css";
 

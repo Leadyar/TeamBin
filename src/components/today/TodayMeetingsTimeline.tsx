@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { type CalendarConnection, type CalendarEvent } from "../../lib/tauri/calendars";
-import { formatTimeInTimezone } from "../../lib/format";
 import {
+  filterActiveConnectionEvents,
   filterTodayEvents,
-  findActiveMeeting,
   findNextUpcomingMeeting,
-  formatMeetingTimeRemaining,
-  formatTimeToMeeting,
 } from "../../lib/timeline";
 import { intlLocale, useI18n } from "../../lib/i18n";
-import { CalendarIcon, ChevronDownIcon, ChevronUpIcon, ClockIcon } from "../shared/Icons";
+import { CalendarIcon, ChevronDownIcon, ChevronUpIcon } from "../shared/Icons";
 import { TodayMeetingChip } from "./TodayMeetingChip";
 import { TodayTimelineSyncBar } from "./TodayTimelineSyncBar";
 import { useCalendarSync } from "./useCalendarSync";
@@ -110,27 +107,9 @@ export function TodayMeetingsTimeline({
     [connections],
   );
 
-  const disabledConnectionIds = useMemo(() => {
-    const ids = new Set<string>();
-    for (const c of connections) {
-      if (c.isActive !== 1) ids.add(c.id);
-    }
-    return ids;
-  }, [connections]);
-
-  const activeEvents = useMemo(
-    () => events.filter((ev) => !disabledConnectionIds.has(ev.connectionId)),
-    [events, disabledConnectionIds],
-  );
-
   const todayEvents = useMemo(
-    () => filterTodayEvents(activeEvents, workspaceTimezone, todayKey),
-    [activeEvents, workspaceTimezone, todayKey],
-  );
-
-  const activeEvent = useMemo(
-    () => findActiveMeeting(todayEvents, now),
-    [todayEvents, now],
+    () => filterTodayEvents(filterActiveConnectionEvents(events, connections), workspaceTimezone, todayKey),
+    [events, connections, workspaceTimezone, todayKey],
   );
 
   const nextUpcomingEvent = useMemo(
@@ -228,43 +207,6 @@ export function TodayMeetingsTimeline({
           <span className="today-timeline-count-badge">
             {t(($) => $.today.meetingsCount, { count: todayEvents.length })}
           </span>
-
-          {activeEvent && (
-            <div
-              className="today-timeline-live-badge"
-              title={`${activeEvent.title} (${formatMeetingTimeRemaining(activeEvent.endsAt, now, locale)})`}
-            >
-              <span className="timeline-live-dot" aria-hidden="true" />
-              <span className="today-badge-status-text">{t(($) => $.today.nowOngoingBadge)}</span>
-              <span className="today-badge-sep" aria-hidden="true">·</span>
-              <bdi className="today-badge-event-title" title={activeEvent.title} dir="auto">
-                {activeEvent.title}
-              </bdi>
-              <span className="today-timeline-remaining-tag live">
-                {formatMeetingTimeRemaining(activeEvent.endsAt, now, locale)}
-              </span>
-            </div>
-          )}
-
-          {nextUpcomingEvent && (
-            <div
-              className="today-timeline-next-badge"
-              title={`${nextUpcomingEvent.title} (${formatTimeToMeeting(nextUpcomingEvent.startsAt, now, locale)})`}
-            >
-              <ClockIcon size={12} />
-              <span className="today-badge-status-text">{t(($) => $.today.nextMeetingBadge)}</span>
-              <span className="today-badge-sep" aria-hidden="true">·</span>
-              <bdi className="today-badge-event-title" title={nextUpcomingEvent.title} dir="auto">
-                {nextUpcomingEvent.title}
-              </bdi>
-              <span className="today-next-badge-time">
-                {formatTimeInTimezone(nextUpcomingEvent.startsAt, workspaceTimezone, locale)}
-              </span>
-              <span className="today-timeline-remaining-tag">
-                {formatTimeToMeeting(nextUpcomingEvent.startsAt, now, locale)}
-              </span>
-            </div>
-          )}
         </div>
 
         {syncActionsNode}

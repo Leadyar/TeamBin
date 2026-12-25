@@ -81,15 +81,6 @@
   gap: var(--space-2);
 }
 
-:root .daily-stage.task-board-stage .task-board-date-top {
-  justify-content: flex-start;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-regular);
-  font-variant-numeric: tabular-nums;
-}
-
 :root .daily-stage.task-board-stage .task-board-actions {
   gap: var(--space-2);
 }
@@ -389,26 +380,6 @@
   font-size: var(--text-xs);
   font-weight: var(--weight-regular);
   font-variant-numeric: tabular-nums;
-}
-
-/* "Now" / "next" summary drops to its own line under the title */
-:root .daily-stage.task-board-stage .today-timeline-live-badge,
-:root .daily-stage.task-board-stage .today-timeline-next-badge {
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  row-gap: var(--space-1);
-  min-width: 0;
-  max-width: 100%;
-  padding-block: var(--space-1);
-  /* A pill radius turns into a lozenge once the summary wraps */
-  border-radius: var(--radius-lg);
-}
-
-/* In the narrow column the title gives way before anything else */
-:root .daily-stage.task-board-stage .today-timeline-live-badge .today-badge-event-title,
-:root .daily-stage.task-board-stage .today-timeline-next-badge .today-badge-event-title {
-  flex: 0 1 auto;
-  max-width: 100%;
 }
 
 :root .daily-stage.task-board-stage .today-empty-notice,

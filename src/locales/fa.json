@@ -664,6 +664,8 @@
     "createNewTaskBtn": "کار جدید",
     "meetingsTimelineTitle": "جلسات امروز",
     "noMeetingsToday": "امروز جلسه‌ای در تقویم ثبت نشده است.",
+    "noMoreMeetingsToday": "امروز جلسه دیگری ندارید.",
+    "dayRibbonAria": "جلسات امروز در طول روز کاری",
     "meetingsCount_one": "{{count}} جلسه",
     "meetingsCount_other": "{{count}} جلسه",
     "nowOngoingBadge": "در حال برگزاری",

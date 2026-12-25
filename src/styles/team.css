@@ -1456,11 +1456,6 @@
   flex: 0 0 auto;
 }
 
-.task-board-date-top {
-  justify-content: flex-end;
-  font-weight: 500;
-}
-
 .task-board-actions {
   display: inline-flex;
   align-items: center;

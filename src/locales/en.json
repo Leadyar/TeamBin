@@ -664,6 +664,8 @@
     "createNewTaskBtn": "New Task (N)",
     "meetingsTimelineTitle": "Today's Meetings",
     "noMeetingsToday": "No meetings scheduled for today.",
+    "noMoreMeetingsToday": "No more meetings today.",
+    "dayRibbonAria": "Today's meetings across the working day",
     "meetingsCount_one": "{{count}} meeting",
     "meetingsCount_other": "{{count}} meetings",
     "nowOngoingBadge": "Happening now",
