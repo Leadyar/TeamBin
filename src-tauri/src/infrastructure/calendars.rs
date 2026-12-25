@@ -64,6 +64,16 @@ pub struct ParsedCalendarEvent {
     pub organizer: Option<String>,
     pub is_recurring: bool,
     pub attendees: Option<String>,
+    /// The calendar still lists the event, but as cancelled.
+    pub cancelled: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct CalendarFetch {
+    pub events: Vec<ParsedCalendarEvent>,
+    /// The answer holds every event of the window, so an event that is missing from it is no
+    /// longer in the calendar. False for a cut-off answer, and for invitations read from mail.
+    pub complete: bool,
 }
 
 pub trait CalendarClient: Send + Sync {
@@ -74,7 +84,7 @@ pub trait CalendarClient: Send + Sync {
         token: Option<&'a str>,
         time_min_utc: &'a str,
         time_max_utc: &'a str,
-    ) -> BoxFuture<'a, Result<Vec<ParsedCalendarEvent>, CalendarSyncError>>;
+    ) -> BoxFuture<'a, Result<CalendarFetch, CalendarSyncError>>;
 }
 
 pub struct HttpCalendarClient {
@@ -321,12 +331,9 @@ pub fn parse_ews_calendar_events(
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "(No title)".to_owned());
 
-        let is_cancelled = extract_xml_tag(item_xml, "IsCancelled")
+        let cancelled = extract_xml_tag(item_xml, "IsCancelled")
             .map(|s| s.eq_ignore_ascii_case("true") || s == "1")
             .unwrap_or(false);
-        if is_cancelled {
-            continue;
-        }
 
         let starts_at = match extract_xml_tag(item_xml, "Start")
             .as_deref()
@@ -413,6 +420,7 @@ pub fn parse_ews_calendar_events(
             organizer,
             is_recurring,
             attendees: attendees_json,
+            cancelled,
         });
     }
 
@@ -616,13 +624,13 @@ impl CalendarClient for HttpCalendarClient {
         token: Option<&'a str>,
         time_min_utc: &'a str,
         time_max_utc: &'a str,
-    ) -> BoxFuture<'a, Result<Vec<ParsedCalendarEvent>, CalendarSyncError>> {
+    ) -> BoxFuture<'a, Result<CalendarFetch, CalendarSyncError>> {
         Box::pin(async move {
             let source = normalize_calendar_source(provider, calendar_url)?;
             match provider {
                 "ics" | "caldav" => {
                     if source == "local://ics" {
-                        return Ok(Vec::new());
+                        return Ok(CalendarFetch::default());
                     }
                     let base_url = if let Some(rest) = source.strip_prefix("webcal://") {
                         format!("https://{rest}")
@@ -709,7 +717,10 @@ impl CalendarClient for HttpCalendarClient {
                     let win_end = DateTime::parse_from_rfc3339(time_max_utc)
                         .ok()
                         .map(|d| d.with_timezone(&Utc));
-                    Ok(parse_ics_events_within_window(&body, win_start, win_end))
+                    Ok(CalendarFetch {
+                        events: parse_ics_events_within_window(&body, win_start, win_end),
+                        complete: body.contains("END:VCALENDAR"),
+                    })
                 }
                 "exchange" => {
                     let (username, password) = parse_auth_credentials(token)?;
@@ -767,7 +778,11 @@ impl CalendarClient for HttpCalendarClient {
                         }
                     }
                     let body = result?;
-                    parse_ews_calendar_events(&body)
+                    Ok(CalendarFetch {
+                        events: parse_ews_calendar_events(&body)?,
+                        complete: ews_error_reason(&body).is_none()
+                            && !body.contains("IncludesLastItemInRange=\"false\""),
+                    })
                 }
                 "activesync" => {
                     let (username, password) = parse_auth_credentials(token)?;
@@ -789,14 +804,18 @@ impl CalendarClient for HttpCalendarClient {
                 "imap" => {
                     let (username, password) = parse_auth_credentials(token)?;
                     let address = super::imap_calendar::parse_imap_address(&source)?;
-                    super::imap_calendar::fetch_imap_invitations(
+                    let events = super::imap_calendar::fetch_imap_invitations(
                         &address,
                         &username,
                         &password,
                         time_min_utc,
                         time_max_utc,
                     )
-                    .await
+                    .await?;
+                    Ok(CalendarFetch {
+                        events,
+                        complete: false,
+                    })
                 }
                 "google" => {
                     let secret = token
@@ -825,7 +844,10 @@ impl CalendarClient for HttpCalendarClient {
                         .send()
                         .await?;
                     let body = read_bearer_response(resp).await?;
-                    parse_google_calendar_events(&body)
+                    Ok(CalendarFetch {
+                        events: parse_google_calendar_events(&body)?,
+                        complete: !body.contains("\"nextPageToken\""),
+                    })
                 }
                 "outlook" => {
                     let secret = token
@@ -850,7 +872,10 @@ impl CalendarClient for HttpCalendarClient {
                         .send()
                         .await?;
                     let body = read_bearer_response(resp).await?;
-                    parse_outlook_calendar_events(&body)
+                    Ok(CalendarFetch {
+                        events: parse_outlook_calendar_events(&body)?,
+                        complete: !body.contains("\"@odata.nextLink\""),
+                    })
                 }
                 _ => Err(CalendarSyncError::InvalidSource),
             }
@@ -1107,6 +1132,7 @@ struct RawParsedIcsEvent {
     exdates: HashSet<String>,
     is_recurring: bool,
     attendees: Option<String>,
+    cancelled: bool,
 }
 
 fn expand_rrule(
@@ -1128,6 +1154,7 @@ fn expand_rrule(
             organizer: raw_ev.organizer.clone(),
             is_recurring: true,
             attendees: raw_ev.attendees.clone(),
+            cancelled: raw_ev.cancelled,
         }];
     };
     let start_dt = start_dt.with_timezone(&Utc);
@@ -1158,6 +1185,7 @@ fn expand_rrule(
         organizer: raw_ev.organizer.clone(),
         is_recurring: true,
         attendees: raw_ev.attendees.clone(),
+        cancelled: raw_ev.cancelled,
     };
 
     let mut push_if_in_window = |occ_dt: DateTime<Utc>| {
@@ -1435,15 +1463,6 @@ pub fn parse_ics_events_within_window(
         if trimmed == "END:VEVENT" {
             if in_event {
                 in_event = false;
-                if is_cancelled {
-                    starts_at = None;
-                    ends_at = None;
-                    rrule = None;
-                    recurrence_id = None;
-                    exdates.clear();
-                    attendees.clear();
-                    continue;
-                }
                 if let Some((start_iso, all_day)) = starts_at.take() {
                     idx += 1;
                     let end_iso = ends_at
@@ -1496,6 +1515,7 @@ pub fn parse_ics_events_within_window(
                         exdates: std::mem::take(&mut exdates),
                         is_recurring,
                         attendees: attendees_json,
+                        cancelled: is_cancelled,
                     });
                     attendees.clear();
                 }
@@ -1611,6 +1631,7 @@ pub fn parse_ics_events_within_window(
             organizer: raw_ev.organizer,
             is_recurring: raw_ev.is_recurring,
             attendees: raw_ev.attendees,
+            cancelled: raw_ev.cancelled,
         };
         events_map.insert(ev.external_uid.clone(), ev);
     }
@@ -1704,9 +1725,7 @@ pub fn parse_google_calendar_events(
         serde_json::from_str(json_body).map_err(|e| CalendarSyncError::Parse(e.to_string()))?;
     let mut events = Vec::new();
     for item in payload.items {
-        if item.status.as_deref() == Some("cancelled") {
-            continue;
-        }
+        let cancelled = item.status.as_deref() == Some("cancelled");
         let Some((starts_at, all_day)) = parse_google_time(item.start.as_ref()) else {
             continue;
         };
@@ -1757,6 +1776,7 @@ pub fn parse_google_calendar_events(
             organizer,
             is_recurring,
             attendees,
+            cancelled,
         });
     }
     Ok(events)
@@ -1849,9 +1869,7 @@ pub fn parse_outlook_calendar_events(
         serde_json::from_str(json_body).map_err(|e| CalendarSyncError::Parse(e.to_string()))?;
     let mut events = Vec::new();
     for item in payload.value {
-        if item.is_cancelled == Some(true) {
-            continue;
-        }
+        let cancelled = item.is_cancelled == Some(true);
         let Some(starts_at) = parse_outlook_time(item.start.as_ref()) else {
             continue;
         };
@@ -1911,6 +1929,7 @@ pub fn parse_outlook_calendar_events(
             organizer,
             is_recurring,
             attendees,
+            cancelled,
         });
     }
     Ok(events)
@@ -2230,11 +2249,34 @@ END:VCALENDAR\r\n";
     }
 
     #[test]
-    fn skips_cancelled_ics_events_with_status_cancelled() {
+    fn marks_cancelled_ics_events() {
         let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Active Meeting\r\nDTSTART:20261101T090000Z\r\nDTEND:20261101T100000Z\r\nUID:active-uid\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Cancelled Meeting\r\nDTSTART:20261101T110000Z\r\nDTEND:20261101T120000Z\r\nUID:cancelled-uid\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR";
 
         let events = parse_ics_events(ics);
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].title, "Active Meeting");
+        let state: Vec<_> = events
+            .iter()
+            .map(|e| (e.external_uid.as_str(), e.cancelled))
+            .collect();
+        assert_eq!(state, [("active-uid", false), ("cancelled-uid", true)]);
+    }
+
+    #[test]
+    fn a_cancelled_occurrence_replaces_the_plain_one_of_its_series() {
+        let ics = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Standup\r\nDTSTART:20261101T090000Z\r\nDTEND:20261101T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nUID:standup\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Standup\r\nRECURRENCE-ID:20261102T090000Z\r\nDTSTART:20261102T090000Z\r\nDTEND:20261102T100000Z\r\nUID:standup\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR";
+
+        let cancelled: Vec<bool> = parse_ics_events(ics).iter().map(|e| e.cancelled).collect();
+        assert_eq!(cancelled, [false, true, false]);
+    }
+
+    #[test]
+    fn marks_cancelled_events_of_exchange_google_and_outlook() {
+        let ews = r#"<m:FindItemResponseMessage ResponseClass="Success"><t:CalendarItem><t:ItemId Id="gone"/><t:Subject>Canceled: Planning</t:Subject><t:Start>2026-11-14T09:00:00Z</t:Start><t:End>2026-11-14T10:00:00Z</t:End><t:IsCancelled>true</t:IsCancelled></t:CalendarItem></m:FindItemResponseMessage>"#;
+        assert!(parse_ews_calendar_events(ews).unwrap()[0].cancelled);
+
+        let google = r#"{"items":[{"id":"gone","status":"cancelled","start":{"dateTime":"2026-11-14T09:00:00Z"}}]}"#;
+        assert!(parse_google_calendar_events(google).unwrap()[0].cancelled);
+
+        let outlook = r#"{"value":[{"id":"gone","isCancelled":true,"start":{"dateTime":"2026-11-14T09:00:00"}}]}"#;
+        assert!(parse_outlook_calendar_events(outlook).unwrap()[0].cancelled);
     }
 }

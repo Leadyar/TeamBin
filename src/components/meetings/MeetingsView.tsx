@@ -236,7 +236,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
   const notedEvents = new Set(notes.map((note) => note.calendarEventId).filter(Boolean));
   const now = Date.now();
   const recentEvents = calendarEvents
-    .filter((event) => !event.allDay && !notedEvents.has(event.id))
+    .filter((event) => !event.allDay && event.controlStatus !== "skipped" && !notedEvents.has(event.id))
     .filter((event) => {
       const start = new Date(event.startsAt).getTime();
       return start > now - 7 * DAY && start < now + 2 * DAY;

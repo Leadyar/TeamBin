@@ -39,8 +39,17 @@ Credentials are stored in the credential vault and referenced by
 - `calendar_connection_sync` fetches events within a time window and upserts
   them by `(connection, external_uid)`. Recurring instances are flagged
   `is_recurring`; attendees and organizer are stored when available.
+- A meeting that the calendar cancelled moves to `skipped`, and
+  `calendar_events.cancelled_at` records that sync did it. It counts as cancelled
+  when the calendar marks it so, or when it has not ended yet and is missing from
+  a complete answer. A cut-off answer never cancels by absence, and neither does
+  IMAP, which only reads invitations.
+- If the calendar lists the meeting again, it goes back to `planned`. Sync does
+  not touch `done`, a meeting the user skipped, or one the user reopened after
+  the calendar cancelled it. Meetings that only came from an imported file
+  (`is_imported`) are never cancelled by absence.
 - Auto-sync runs from the frontend at a user-chosen interval (minutes).
-- Each event has a `control_status` the user sets from the UI:
+- Each event has a `control_status` the user can set from the UI:
   `planned`, `attending`, `prepared`, `done`, or `skipped`. `done` and
   `skipped` cancel the meeting reminder.
 - `calendar_event_create_task` turns a meeting into a TeamBin task.
@@ -50,6 +59,7 @@ Credentials are stored in the credential vault and referenced by
 ## Tests
 
 ICS and EWS parsing have fixture tests in
-`src-tauri/src/infrastructure/calendars.rs`; UI behavior is covered by
+`src-tauri/src/infrastructure/calendars.rs`; what a sync does to stored meetings
+is covered by `src-tauri/src/tests/calendars.rs`; UI behavior is covered by
 `CalendarView.test.tsx`, `TodayMeetingsTimeline.test.tsx`, and
 `TodayTimelineSyncBar.test.tsx`.

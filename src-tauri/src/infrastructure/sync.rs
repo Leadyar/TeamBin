@@ -1309,8 +1309,15 @@ async fn resolve_calendar_event_conflict(
     else {
         return Ok(CalendarEventConflict::None);
     };
-    let local: Option<(String, String, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT id, control_status, notes, linked_task_id FROM calendar_events
+    type LocalMeeting = (
+        String,
+        String,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    );
+    let local: Option<LocalMeeting> = sqlx::query_as(
+        "SELECT id, control_status, cancelled_at, notes, linked_task_id FROM calendar_events
          WHERE connection_id = ? AND external_uid = ? AND id <> ?",
     )
     .bind(connection_id)
@@ -1318,7 +1325,7 @@ async fn resolve_calendar_event_conflict(
     .bind(incoming_id)
     .fetch_optional(&mut *conn)
     .await?;
-    let Some((local_id, control_status, notes, linked_task_id)) = local else {
+    let Some((local_id, control_status, cancelled_at, notes, linked_task_id)) = local else {
         return Ok(CalendarEventConflict::None);
     };
 
@@ -1340,6 +1347,7 @@ async fn resolve_calendar_event_conflict(
         && incoming.get("control_status").and_then(Value::as_str) == Some("planned")
     {
         merged.insert("control_status".into(), Value::from(control_status));
+        merged.insert("cancelled_at".into(), Value::from(cancelled_at));
         changed = true;
     }
     if let Some(notes) = notes.filter(|_| is_unset("notes")) {

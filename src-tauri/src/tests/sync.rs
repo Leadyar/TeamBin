@@ -1104,6 +1104,10 @@ async fn duplicated_calendar_meetings_converge_and_keep_meeting_state() {
     seed_calendar(&pool_b, "evt-a", "planned").await;
     tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     seed_calendar(&pool_a, "evt-z", "done").await;
+    sqlx::query("UPDATE calendar_events SET cancelled_at = '2026-12-08T00:00:00Z'")
+        .execute(&pool_a)
+        .await
+        .unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(5)).await;
 
     // Used to fail the whole batch on UNIQUE(connection_id, external_uid).
@@ -1114,6 +1118,14 @@ async fn duplicated_calendar_meetings_converge_and_keep_meeting_state() {
     let expected = vec![("evt-a".to_string(), "done".to_string())];
     assert_eq!(meetings(&pool_a).await, expected);
     assert_eq!(meetings(&pool_b).await, expected);
+    for pool in [&pool_a, &pool_b] {
+        let cancelled_at: Option<String> =
+            sqlx::query_scalar("SELECT cancelled_at FROM calendar_events")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(cancelled_at.as_deref(), Some("2026-12-08T00:00:00Z"));
+    }
 }
 
 // ---------------------------------------------------------------------------

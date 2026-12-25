@@ -8,6 +8,18 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Cancelled meetings follow the calendar (2026-12-25)
+
+- A meeting that was cancelled or removed in your calendar is now marked as
+  skipped at the next sync, and its reminder is cancelled. Before, it stayed as
+  planned. If the calendar restores the meeting, it becomes planned again.
+- Your own choice stays: sync does not change a meeting you marked as done or
+  skipped, or one you reopened after it was cancelled.
+- Cancelling one meeting of a series no longer leaves it in place (iCal links), and
+  no longer removes the whole series (IMAP).
+- The Meetings page does not suggest notes for cancelled meetings.
+- Paired devices need this version, too: sync waits until both have it.
+
 ## [0.1.0-beta.3]
 
 The first release under the name TeamBin.

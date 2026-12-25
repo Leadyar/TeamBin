@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { act, createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Person, Workspace } from "../../lib/tauri";
+import type { CalendarEvent } from "../../lib/tauri/calendars";
 import { button, click, mount, unmount } from "../../testing";
 import { MeetingsView, type MeetingsRequest } from "./MeetingsView";
 
@@ -20,13 +21,14 @@ const note = (id: string, personId: string, heldAt: string) => ({
   notes: "",
 });
 const NO_TASKS: [] = [];
+const NO_EVENTS: [] = [];
 const people = [
   { id: "ali", displayName: "Ali Rezaei", teamId: null },
   { id: "sara", displayName: "Sara Nouri", teamId: null },
 ] as unknown as Person[];
 
 /** Clears the request once it is handled, as the app does. */
-function Harness({ initial }: { initial: MeetingsRequest | null }) {
+function Harness({ initial, events = NO_EVENTS }: { initial: MeetingsRequest | null; events?: CalendarEvent[] }) {
   const [request, setRequest] = useState(initial);
   return createElement(MeetingsView, {
     workspace: { id: "ws", name: "Platform", timezone: "UTC" } as Workspace,
@@ -34,7 +36,7 @@ function Harness({ initial }: { initial: MeetingsRequest | null }) {
     people,
     teams: [],
     myTeamId: null,
-    calendarEvents: [],
+    calendarEvents: events,
     taskNames: {},
     tasks: NO_TASKS,
     request,
@@ -79,4 +81,15 @@ describe("the brief of a new 1:1 starts at the previous 1:1", () => {
     });
     expect(brief()).toContain(SARA_LAST);
   });
+});
+
+it("does not suggest notes for a meeting that was cancelled", async () => {
+  const event = (title: string, controlStatus: string) =>
+    ({ id: title, title, controlStatus, allDay: 0, startsAt: new Date().toISOString() }) as CalendarEvent;
+  await mount(
+    createElement(Harness, { initial: null, events: [event("Planning", "planned"), event("Retro", "skipped")] }),
+  );
+  await click(button("Meeting notes"));
+  expect(document.body.textContent).toContain("Planning");
+  expect(document.body.textContent).not.toContain("Retro");
 });

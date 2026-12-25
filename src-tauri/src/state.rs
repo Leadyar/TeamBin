@@ -344,7 +344,7 @@ mod tests {
 
         // As recorded by the 31 steps that the baseline replaced.
         sqlx::raw_sql(
-            "UPDATE _sqlx_migrations SET checksum = x'31';
+            "UPDATE _sqlx_migrations SET checksum = x'31' WHERE version = 31;
              INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
              VALUES (1, 'initial schema', 1, x'01', 0), (30, 'document references', 1, x'30', 0);
              INSERT INTO workspaces (id, name, timezone, created_at)

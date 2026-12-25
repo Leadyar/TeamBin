@@ -2,7 +2,7 @@
 //!
 //! IMAP has no calendar of its own. Invitations arrive as messages carrying a
 //! `text/calendar` part, so this scans recent mail for such parts and feeds them to
-//! the ICS parser. `METHOD:CANCEL` messages remove the matching events.
+//! the ICS parser. `METHOD:CANCEL` messages mark the matching events as cancelled.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -331,9 +331,7 @@ where
         };
         for ics in extract_calendar_parts(raw) {
             if ics.to_ascii_uppercase().contains("METHOD:CANCEL") {
-                for cancelled in ics_uids(&ics) {
-                    events.retain(|key, _| !key.starts_with(&cancelled));
-                }
+                apply_cancellation(&mut events, &ics, window_start, window_end);
                 continue;
             }
             for event in parse_ics_events_within_window(&ics, window_start, window_end) {
@@ -346,6 +344,33 @@ where
     let mut result: Vec<ParsedCalendarEvent> = events.into_values().collect();
     result.sort_by(|a, b| a.starts_at.cmp(&b.starts_at));
     Ok(result)
+}
+
+/// Marks what a `METHOD:CANCEL` message names: one occurrence when it has a `RECURRENCE-ID`,
+/// otherwise the meeting with all its occurrences. The message may leave out the times.
+fn apply_cancellation(
+    events: &mut HashMap<String, ParsedCalendarEvent>,
+    ics: &str,
+    window_start: Option<DateTime<Utc>>,
+    window_end: Option<DateTime<Utc>>,
+) {
+    for mut event in parse_ics_events_within_window(ics, window_start, window_end) {
+        event.cancelled = true;
+        events.insert(event.external_uid.clone(), event);
+    }
+    if ics.to_ascii_uppercase().contains("RECURRENCE-ID") {
+        return;
+    }
+    for uid in ics_uids(ics) {
+        for (key, event) in events.iter_mut() {
+            if key
+                .strip_prefix(&uid)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('_'))
+            {
+                event.cancelled = true;
+            }
+        }
+    }
 }
 
 /// Calendar bodies from a raw RFC 822 message, including nested multipart messages.
@@ -436,5 +461,33 @@ mod tests {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].title, "Planning");
         assert_eq!(ics_uids(&parts[0]), vec!["abc-1"]);
+    }
+
+    #[test]
+    fn a_cancellation_marks_one_occurrence_or_the_whole_meeting() {
+        let invitation = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:daily\r\nDTSTART:20261201T090000Z\r\nDTEND:20261201T100000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:daily-2\r\nDTSTART:20261205T090000Z\r\nDTEND:20261205T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR";
+        let mut events: HashMap<String, ParsedCalendarEvent> =
+            parse_ics_events_within_window(invitation, None, None)
+                .into_iter()
+                .map(|event| (event.external_uid.clone(), event))
+                .collect();
+        let cancelled = |events: &HashMap<String, ParsedCalendarEvent>| {
+            let mut keys: Vec<String> = events
+                .values()
+                .filter(|event| event.cancelled)
+                .map(|event| event.external_uid.clone())
+                .collect();
+            keys.sort();
+            keys
+        };
+
+        let one = "BEGIN:VCALENDAR\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:daily\r\nRECURRENCE-ID:20261202T090000Z\r\nDTSTART:20261202T090000Z\r\nDTEND:20261202T100000Z\r\nEND:VEVENT\r\nEND:VCALENDAR";
+        apply_cancellation(&mut events, one, None, None);
+        assert_eq!(cancelled(&events), ["daily_2026-12-02T09:00:00+00:00"]);
+
+        let all = "BEGIN:VCALENDAR\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:daily\r\nEND:VEVENT\r\nEND:VCALENDAR";
+        apply_cancellation(&mut events, all, None, None);
+        assert_eq!(cancelled(&events).len(), 3);
+        assert!(!events["daily-2"].cancelled);
     }
 }

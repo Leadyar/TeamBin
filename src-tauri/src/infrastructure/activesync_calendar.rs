@@ -26,7 +26,7 @@ use reqwest::Client;
 
 use super::calendars::{
     describe_auth_challenge, extract_error_reason, extract_meeting_url, looks_like_firewall_block,
-    url_encode_component, CalendarSyncError, ParsedCalendarEvent,
+    url_encode_component, CalendarFetch, CalendarSyncError, ParsedCalendarEvent,
 };
 use super::wbxml::{
     self, airsync, airsyncbase, calendar, folder, provision, settings, Element, Tag,
@@ -86,7 +86,7 @@ pub async fn fetch_activesync_events(
     account: &ActiveSyncAccount<'_>,
     time_min_utc: &str,
     time_max_utc: &str,
-) -> Result<Vec<ParsedCalendarEvent>, CalendarSyncError> {
+) -> Result<CalendarFetch, CalendarSyncError> {
     let now = Utc::now();
     let window_start = parse_rfc3339(time_min_utc).unwrap_or(now - Duration::days(45));
     let window_end = parse_rfc3339(time_max_utc).unwrap_or(now + Duration::days(90));
@@ -94,8 +94,14 @@ pub async fn fetch_activesync_events(
     session.negotiate_version().await?;
     let folder_id = session.calendar_folder_id().await?;
     let filter = session.filter_type(now, window_start);
-    let items = session.calendar_items(&folder_id, filter).await?;
-    Ok(items_to_events(&items, window_start, window_end))
+    let (items, complete) = session
+        .folder_items(&folder_id, filter, BODY_TRUNCATION_BYTES)
+        .await?;
+    let items: Vec<Element> = items.into_iter().map(|item| item.data).collect();
+    Ok(CalendarFetch {
+        events: items_to_events(&items, window_start, window_end),
+        complete,
+    })
 }
 
 struct HttpReply {
@@ -568,23 +574,14 @@ impl<'a> Session<'a> {
         }
     }
 
-    async fn calendar_items(
-        &mut self,
-        folder_id: &str,
-        filter: u8,
-    ) -> Result<Vec<Element>, CalendarSyncError> {
-        self.folder_items(folder_id, filter, BODY_TRUNCATION_BYTES)
-            .await
-            .map(|items| items.into_iter().map(|item| item.data).collect())
-    }
-
-    /// All items of a folder, paging from a fresh sync key. Restarts once on a stale key.
+    /// The items of a folder, paging from a fresh sync key, and whether that was all of them.
+    /// Restarts once on a stale key.
     pub(crate) async fn folder_items(
         &mut self,
         folder_id: &str,
         filter: u8,
         body_bytes: &str,
-    ) -> Result<Vec<SyncedItem>, CalendarSyncError> {
+    ) -> Result<(Vec<SyncedItem>, bool), CalendarSyncError> {
         let mut restarted = false;
         'restart: loop {
             let first = self
@@ -602,10 +599,12 @@ impl<'a> Session<'a> {
                 Err(code) => return Err(CalendarSyncError::ActiveSync(status_text("Sync", code))),
             };
             let mut items = Vec::new();
+            let mut complete = false;
             for _ in 0..MAX_SYNC_PAGES {
                 let request = sync_request(folder_id, &sync_key, Some((filter, body_bytes)));
                 // An empty answer means there is nothing (more) to send.
                 let Some(root) = self.command("Sync", &request, airsync::STATUS).await? else {
+                    complete = true;
                     break;
                 };
                 let collection = match collection_of(&root, folder_id) {
@@ -636,10 +635,11 @@ impl<'a> Session<'a> {
                     }
                 }
                 if collection.child(airsync::MORE_AVAILABLE).is_none() {
+                    complete = true;
                     break;
                 }
             }
-            return Ok(items);
+            return Ok((items, complete));
         }
     }
 }
@@ -1047,9 +1047,6 @@ fn item_events(
         .filter(|end| *end >= start)
         .unwrap_or(start);
     let details = read_details(data, None);
-    if details.cancelled {
-        return Vec::new();
-    }
     let zone = Zone::of(data);
     let uid = base_uid(data, &details.title, start, end);
     let Some(rule) = data.child(calendar::RECURRENCE).and_then(Recurrence::parse) else {
@@ -1129,6 +1126,7 @@ fn make_event(
         organizer: details.organizer.clone(),
         is_recurring,
         attendees: details.attendees.clone(),
+        cancelled: details.cancelled,
     }
 }
 
@@ -1225,9 +1223,6 @@ impl Series<'_> {
             return None;
         }
         let details = read_details(exception, Some(self.details));
-        if details.cancelled {
-            return None;
-        }
         let start = exception
             .text_of(calendar::START_TIME)
             .as_deref()
@@ -1796,7 +1791,7 @@ mod tests {
     }
 
     #[test]
-    fn cancelled_meetings_and_events_outside_the_window_are_skipped() {
+    fn cancelled_meetings_are_marked_and_events_outside_the_window_are_skipped() {
         let cancelled = item(&[
             (calendar::START_TIME, "20261216T053000Z"),
             (calendar::END_TIME, "20261216T063000Z"),
@@ -1813,7 +1808,11 @@ mod tests {
             utc("2026-12-01T00:00:00Z"),
             utc("2027-01-01T00:00:00Z"),
         );
-        assert!(events.is_empty(), "{events:?}");
+        let state: Vec<_> = events
+            .iter()
+            .map(|e| (e.external_uid.as_str(), e.cancelled))
+            .collect();
+        assert_eq!(state, [("gone", true)]);
     }
 
     #[test]
@@ -2360,7 +2359,7 @@ mod tests {
         .await;
 
         let http = Client::new();
-        let events = fetch_activesync_events(
+        let fetch = fetch_activesync_events(
             &http,
             &account(&endpoint),
             &(Utc::now() - Duration::days(45)).to_rfc3339(),
@@ -2368,8 +2367,13 @@ mod tests {
         )
         .await
         .unwrap();
+        assert!(fetch.complete);
         assert_eq!(
-            events.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(),
+            fetch
+                .events
+                .iter()
+                .map(|e| e.title.as_str())
+                .collect::<Vec<_>>(),
             vec!["First", "Second"]
         );
 
@@ -2557,7 +2561,7 @@ mod tests {
         })
         .await;
 
-        let events = fetch_activesync_events(
+        let fetch = fetch_activesync_events(
             &Client::new(),
             &account(&endpoint),
             &(Utc::now() - Duration::days(45)).to_rfc3339(),
@@ -2565,8 +2569,13 @@ mod tests {
         )
         .await
         .unwrap();
+        assert!(fetch.complete);
         assert_eq!(
-            events.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(),
+            fetch
+                .events
+                .iter()
+                .map(|e| e.title.as_str())
+                .collect::<Vec<_>>(),
             vec!["Standup"]
         );
 

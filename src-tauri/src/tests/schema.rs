@@ -108,7 +108,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(applied_count, 1);
+    assert_eq!(applied_count, 2);
 
     let max_version: i64 = sqlx::query_scalar(
         "SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1",
@@ -116,7 +116,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(max_version, 31);
+    assert_eq!(max_version, 32);
 
     let sync_device_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sync_device_state'",
@@ -307,6 +307,46 @@ async fn analytics_settings_hold_one_row_per_workspace_and_follow_its_deletion()
         .await
         .unwrap();
     assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn upgrading_from_the_baseline_keeps_meetings_and_their_status() {
+    let temp_dir = TempDirGuard::new("test-upgrade-from-baseline");
+    let pool = crate::state::open_sqlite_migration_pool(&temp_dir.0.join("test.sqlite3"))
+        .await
+        .unwrap();
+    let baseline = sqlx::migrate::Migrator {
+        migrations: MIGRATOR
+            .iter()
+            .filter(|m| m.version <= 31)
+            .cloned()
+            .collect(),
+        ..sqlx::migrate::Migrator::DEFAULT
+    };
+    baseline.run(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO workspaces (id, name, timezone, created_at)
+         VALUES ('w', 'Alpha', 'UTC', '2026-12-01T00:00:00Z');
+         INSERT INTO calendar_connections (id, workspace_id, name, provider, calendar_url, created_at)
+         VALUES ('c', 'w', 'Work', 'ics', 'https://example.com/cal.ics', '2026-12-01T00:00:00Z');
+         INSERT INTO calendar_events
+             (id, workspace_id, connection_id, external_uid, title, starts_at, ends_at,
+              control_status, created_at)
+         VALUES ('e', 'w', 'c', 'uid', 'Standup', '2026-12-09T09:00:00Z', '2026-12-09T09:15:00Z',
+                 'attending', '2026-12-01T00:00:00Z');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    crate::state::run_migrations(&pool).await.unwrap();
+
+    let event: (String, Option<String>, i64) =
+        sqlx::query_as("SELECT control_status, cancelled_at, is_imported FROM calendar_events")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(event, ("attending".to_owned(), None, 0));
 }
 
 /// Beta users have these migrations applied. An edit would never reach their

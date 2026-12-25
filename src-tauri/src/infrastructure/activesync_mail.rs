@@ -85,7 +85,7 @@ pub async fn fetch_inbox(
     let mut session = Session::new(http, account);
     session.negotiate_version().await?;
     let folder_id = session.find_folder(INBOX_FOLDER_TYPE, "inbox").await?;
-    let items = session
+    let (items, _) = session
         .folder_items(&folder_id, email_filter(days), PREVIEW_BODY_BYTES)
         .await?;
     let mut messages: Vec<MailMessage> = items

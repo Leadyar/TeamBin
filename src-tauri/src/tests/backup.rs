@@ -256,9 +256,12 @@ async fn a_backup_this_build_cannot_open_is_refused_before_a_restore() {
     .unwrap_err();
     assert!(newer.to_string().contains("newer version"), "{newer}");
 
-    let too_old = validate_backup_after("UPDATE _sqlx_migrations SET version = 30;")
-        .await
-        .unwrap_err();
+    let too_old = validate_backup_after(
+        "DELETE FROM _sqlx_migrations WHERE version > 31;
+         UPDATE _sqlx_migrations SET version = 30;",
+    )
+    .await
+    .unwrap_err();
     assert!(
         too_old.to_string().contains("before the first beta"),
         "{too_old}"

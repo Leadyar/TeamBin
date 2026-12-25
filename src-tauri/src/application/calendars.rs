@@ -1,6 +1,7 @@
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use sqlx::SqlitePool;
+use std::collections::HashSet;
 use uuid::Uuid;
 
 use crate::application::operations::quick_create_task;
@@ -404,11 +405,73 @@ fn calendar_event_id(connection_id: &str, external_uid: &str) -> String {
     Uuid::from_bytes(bytes).to_string()
 }
 
+/// Where parsed events come from.
+enum EventSource {
+    /// An `.ics` file the user imported.
+    File,
+    /// A calendar sync. `complete_until` is the end of the window when the answer holds every
+    /// event up to it; upcoming meetings that are missing from it then count as cancelled.
+    Calendar {
+        complete_until: Option<DateTime<Utc>>,
+    },
+}
+
+/// Moves a meeting that the calendar cancelled to `skipped`. A meeting the user already closed
+/// stays as it is, and so does one the user reopened after the calendar cancelled it.
+async fn cancel_event(
+    conn: &mut sqlx::SqliteConnection,
+    connection_id: &str,
+    external_uid: &str,
+    now: &str,
+) -> Result<i64, AppError> {
+    let result = sqlx::query(
+        "UPDATE calendar_events
+         SET control_status = 'skipped', cancelled_at = ?, updated_at = ?
+         WHERE connection_id = ? AND external_uid = ? AND cancelled_at IS NULL
+           AND control_status IN ('planned', 'attending', 'prepared')",
+    )
+    .bind(now)
+    .bind(now)
+    .bind(connection_id)
+    .bind(external_uid)
+    .execute(conn)
+    .await?;
+    Ok(result.rows_affected() as i64)
+}
+
+/// Synced meetings that have not ended, start before `window_end`, and are not in `listed`.
+/// Past meetings are left alone: many calendars stop listing them after a while.
+async fn unlisted_upcoming_events(
+    conn: &mut sqlx::SqliteConnection,
+    connection_id: &str,
+    listed: &HashSet<String>,
+    now: DateTime<Utc>,
+    window_end: DateTime<Utc>,
+) -> Result<Vec<String>, AppError> {
+    let stored: Vec<(String, String, String)> = sqlx::query_as(
+        "SELECT external_uid, starts_at, ends_at FROM calendar_events
+         WHERE connection_id = ? AND cancelled_at IS NULL AND is_imported = 0",
+    )
+    .bind(connection_id)
+    .fetch_all(conn)
+    .await?;
+    Ok(stored
+        .into_iter()
+        .filter(|(uid, starts_at, ends_at)| {
+            !listed.contains(uid)
+                && parse_due_at(ends_at).is_ok_and(|end| end > now)
+                && parse_due_at(starts_at).is_ok_and(|start| start < window_end)
+        })
+        .map(|(uid, _, _)| uid)
+        .collect())
+}
+
 async fn upsert_parsed_events(
     pool: &SqlitePool,
     workspace_id: &str,
     connection_id: &str,
     parsed: Vec<ParsedCalendarEvent>,
+    source: EventSource,
 ) -> Result<CalendarSyncResult, AppError> {
     let now = Utc::now().to_rfc3339();
     let mut imported_count = 0i64;
@@ -426,7 +489,25 @@ async fn upsert_parsed_events(
         }
     }
 
+    if let EventSource::Calendar {
+        complete_until: Some(window_end),
+    } = source
+    {
+        let listed = parsed.iter().map(|ev| ev.external_uid.clone()).collect();
+        for uid in unlisted_upcoming_events(&mut tx, connection_id, &listed, Utc::now(), window_end)
+            .await?
+        {
+            updated_count += cancel_event(&mut tx, connection_id, &uid, &now).await?;
+        }
+    }
+
+    let is_imported = matches!(source, EventSource::File);
     for ev in parsed {
+        if ev.cancelled {
+            updated_count += cancel_event(&mut tx, connection_id, &ev.external_uid, &now).await?;
+            continue;
+        }
+
         let existing: Option<(String,)> = sqlx::query_as(
             "SELECT id FROM calendar_events WHERE connection_id = ? AND external_uid = ?",
         )
@@ -448,8 +529,8 @@ async fn upsert_parsed_events(
         sqlx::query(
             "INSERT INTO calendar_events
              (id, workspace_id, connection_id, external_uid, title, description, location,
-              meeting_url, starts_at, ends_at, all_day, organizer, control_status, is_recurring, attendees, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?)
+              meeting_url, starts_at, ends_at, all_day, organizer, control_status, is_recurring, attendees, is_imported, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?, ?)
              ON CONFLICT(connection_id, external_uid) DO UPDATE SET
                title = excluded.title,
                description = excluded.description,
@@ -461,8 +542,16 @@ async fn upsert_parsed_events(
                organizer = excluded.organizer,
                is_recurring = excluded.is_recurring,
                attendees = excluded.attendees,
+               control_status = CASE
+                 WHEN calendar_events.cancelled_at IS NOT NULL
+                  AND calendar_events.control_status = 'skipped' THEN 'planned'
+                 ELSE calendar_events.control_status END,
+               cancelled_at = NULL,
+               is_imported = MIN(calendar_events.is_imported, excluded.is_imported),
                updated_at = excluded.updated_at
-             WHERE calendar_events.title IS NOT excluded.title
+             WHERE calendar_events.cancelled_at IS NOT NULL
+                OR calendar_events.is_imported > excluded.is_imported
+                OR calendar_events.title IS NOT excluded.title
                 OR calendar_events.description IS NOT excluded.description
                 OR calendar_events.location IS NOT excluded.location
                 OR calendar_events.meeting_url IS NOT excluded.meeting_url
@@ -487,6 +576,7 @@ async fn upsert_parsed_events(
         .bind(&ev.organizer)
         .bind(if ev.is_recurring { 1i64 } else { 0i64 })
         .bind(&ev.attendees)
+        .bind(is_imported)
         .bind(&now)
         .bind(&now)
         .execute(&mut *tx)
@@ -570,10 +660,11 @@ pub async fn calendar_connection_sync_with_client(
     };
 
     let now = Utc::now();
+    let window_end = now + Duration::days(90);
     let time_min = (now - Duration::days(45)).to_rfc3339();
-    let time_max = (now + Duration::days(90)).to_rfc3339();
+    let time_max = window_end.to_rfc3339();
 
-    let events = client
+    let fetch = client
         .fetch_events(
             &provider,
             &calendar_url,
@@ -584,7 +675,16 @@ pub async fn calendar_connection_sync_with_client(
         .await
         .map_err(|err| AppError::InvalidInput(err.to_string()))?;
 
-    upsert_parsed_events(pool, &input.workspace_id, &input.connection_id, events).await
+    upsert_parsed_events(
+        pool,
+        &input.workspace_id,
+        &input.connection_id,
+        fetch.events,
+        EventSource::Calendar {
+            complete_until: fetch.complete.then_some(window_end),
+        },
+    )
+    .await
 }
 
 pub async fn calendar_connection_sync(
@@ -643,7 +743,7 @@ pub async fn calendar_connection_test_with_client(
         },
     };
     let now = Utc::now();
-    let events = client
+    let fetch = client
         .fetch_events(
             &provider,
             &source,
@@ -654,7 +754,7 @@ pub async fn calendar_connection_test_with_client(
         .await
         .map_err(|err| AppError::InvalidInput(err.to_string()))?;
     Ok(CalendarTestResult {
-        event_count: events.len(),
+        event_count: fetch.events.iter().filter(|ev| !ev.cancelled).count(),
         endpoint: source,
     })
 }
@@ -747,7 +847,14 @@ pub async fn calendar_import_ics(
             "no valid VEVENT entries found in ICS data".to_owned(),
         ));
     }
-    upsert_parsed_events(pool, &input.workspace_id, &input.connection_id, parsed).await
+    upsert_parsed_events(
+        pool,
+        &input.workspace_id,
+        &input.connection_id,
+        parsed,
+        EventSource::File,
+    )
+    .await
 }
 
 pub async fn calendar_event_list(
