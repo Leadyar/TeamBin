@@ -171,6 +171,7 @@
   --text-md: 1rem;       /* 16px - section titles */
   --text-lg: 1.25rem;    /* 20px - sub-page titles */
   --text-xl: 1.5rem;     /* 24px - page titles */
+  --text-2xl: 2rem;      /* 32px - the date in the Today hero only */
 
   --weight-regular: 400;
   --weight-medium: 500;

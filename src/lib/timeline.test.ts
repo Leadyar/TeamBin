@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildDayRibbon,
+  filterActiveConnectionEvents,
   filterTodayEvents,
   findActiveMeeting,
   findNextUpcomingMeeting,
@@ -386,7 +388,68 @@ describe("findActiveMeeting & findNextUpcomingMeeting", () => {
   });
 });
 
+describe("buildDayRibbon", () => {
+  const tz = "Asia/Tehran"; // +03:30
+  const todayKey = "2026-11-14";
+  const hours = { enabled: true, startHour: "09:00", endHour: "19:00", workingDays: [6] };
+  // 14:00 in Tehran: half of a 09:00-19:00 day
+  const now = new Date("2026-11-14T10:30:00Z");
+  const build = (events: CalendarEvent[], config = hours, at = now) =>
+    buildDayRibbon(events, config, tz, todayKey, at);
 
+  it("places meetings and the current time on the working hours of the workspace", () => {
+    // 10:00-11:00 in Tehran
+    const ribbon = build([sampleEvent("1", "2026-11-14T06:30:00Z", "2026-11-14T07:30:00Z")]);
+    expect(ribbon).toMatchObject({ startHour: 9, endHour: 19, laneCount: 1, elapsedPercent: 50, isNowInside: true });
+    expect(ribbon.meetings[0]).toMatchObject({ startPercent: 10, widthPercent: 10, lane: 0 });
+  });
 
+  it("gives overlapping meetings their own lanes and reuses a lane once it is free", () => {
+    const ribbon = build([
+      sampleEvent("a", "2026-11-14T06:30:00Z", "2026-11-14T07:30:00Z"),
+      sampleEvent("b", "2026-11-14T07:00:00Z", "2026-11-14T08:00:00Z"),
+      sampleEvent("c", "2026-11-14T07:30:00Z", "2026-11-14T08:30:00Z"),
+    ]);
+    expect(ribbon.meetings.map((m) => m.lane)).toEqual([0, 1, 0]);
+    expect(ribbon.laneCount).toBe(2);
+  });
 
+  it("grows by whole hours for a meeting outside working hours and stops at midnight", () => {
+    // 07:30 in Tehran, and 23:00 until 01:00 the next day
+    const ribbon = build([
+      sampleEvent("early", "2026-11-14T04:00:00Z", "2026-11-14T04:30:00Z"),
+      sampleEvent("late", "2026-11-14T19:30:00Z", "2026-11-14T21:30:00Z"),
+    ]);
+    expect(ribbon).toMatchObject({ startHour: 7, endHour: 24 });
+    const late = ribbon.meetings[1];
+    expect(late.startPercent + late.widthPercent).toBeCloseTo(100);
+  });
 
+  it("leaves out all-day and skipped events", () => {
+    const base = sampleEvent("1", "2026-11-14T06:30:00Z", "2026-11-14T07:30:00Z");
+    expect(build([{ ...base, allDay: 1 }, { ...base, controlStatus: "skipped" }]).meetings).toEqual([]);
+  });
+
+  it("has no current time before the day starts or after it ends", () => {
+    expect(build([], hours, new Date("2026-11-14T02:00:00Z"))).toMatchObject({ elapsedPercent: 0, isNowInside: false });
+    expect(build([], hours, new Date("2026-11-14T18:00:00Z"))).toMatchObject({ elapsedPercent: 100, isNowInside: false });
+  });
+
+  it("shows the whole day for an overnight shift", () => {
+    expect(build([], { ...hours, startHour: "22:00", endHour: "06:00" })).toMatchObject({ startHour: 0, endHour: 24 });
+  });
+});
+
+describe("filterActiveConnectionEvents", () => {
+  it("drops events of a switched-off calendar only", () => {
+    const events = [
+      sampleEvent("on", "2026-11-14T06:30:00Z", "2026-11-14T07:30:00Z"),
+      { ...sampleEvent("off", "2026-11-14T06:30:00Z", "2026-11-14T07:30:00Z"), connectionId: "conn-2" },
+    ];
+    const connections = [
+      { id: "conn-1", isActive: 1 },
+      { id: "conn-2", isActive: 0 },
+    ] as CalendarConnection[];
+    expect(filterActiveConnectionEvents(events, connections).map((e) => e.id)).toEqual(["on"]);
+  });
+});

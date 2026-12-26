@@ -14,6 +14,15 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
   of a new task opens on that team. **Show other people** below the list adds
   everyone else, and search always covers everyone. The tray and widget do the same.
 
+### The day at a glance on Today (2026-12-26)
+
+- Today opens with the date and a ribbon of your working hours. Meetings are drawn
+  to scale, overlapping meetings are stacked, and a marker shows the current time.
+  Select a meeting to open it.
+- The current meeting, with its **Join call** button, and the next one are above the
+  ribbon. They are no longer repeated in the header of the meetings card.
+- The ribbon uses the colour of the workspace, and shows when a calendar is connected.
+
 ### Cancelled meetings follow the calendar (2026-12-25)
 
 - A meeting that was cancelled or removed in your calendar is now marked as

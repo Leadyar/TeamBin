@@ -14,7 +14,7 @@ import {
 } from "../../lib/tauri";
 import { type CalendarConnection, type CalendarEvent } from "../../lib/tauri/calendars";
 import { type JiraConnection, type TaskJiraLink } from "../../lib/tauri/jira";
-import { formatDayHeading, formatTodayHeaderDate } from "../../lib/format";
+import { formatDayHeading } from "../../lib/format";
 import { analyzeTaskDeadline, isUrgentDeadline } from "../../lib/deadline";
 import { compareTasksByPriority, mergeReorderedSubset } from "../../lib/taskOrder";
 import { countTaskBoardFilters, isTaskInBoardFilter, type TaskBoardFilter } from "../../lib/taskBoard";
@@ -41,6 +41,7 @@ import { importanceRank } from "../shared/Badges";
 import { GripVerticalIcon } from "../shared/Icons";
 import { CreateTaskModal } from "../tasks/CreateTaskModal";
 import { TodayMeetingsTimeline } from "./TodayMeetingsTimeline";
+import { TodayHero } from "./TodayHero";
 import { TodayLeadBrief } from "./TodayLeadBrief";
 import { TodaySyncPill } from "./TodaySyncPill";
 import type { FollowUpStats } from "../../lib/followups";
@@ -617,24 +618,16 @@ export function TodayView({
 
   return (
     <section className="daily-stage task-board-stage" aria-labelledby="today-heading">
-      <header className="task-board-header">
-        <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            <span className="task-board-eyebrow-separator" aria-hidden="true">·</span>
-            <span className="task-board-workspace-name">{workspaceName}</span>
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="today-heading">{t(($) => $.today.currentActiveTitle)}</h1>
-          </div>
-          <p className="task-board-subtitle task-board-date-top">
-            {formatTodayHeaderDate(todayKey, locale, calendarSystem)}
-          </p>
-        </div>
-
-        <div className="task-board-header-end">
-
+      <TodayHero
+        workspaceName={workspaceName}
+        workspaceTimezone={workspaceTimezone}
+        todayKey={todayKey}
+        events={calendarEvents}
+        connections={calendarConnections}
+        workingHours={workingHoursConfig}
+        now={now}
+        onSelectEvent={(event) => setSelectedMeetingId(event.id)}
+        actions={
           <TodaySyncPill
             workspaceTimezone={workspaceTimezone}
             sources={[
@@ -675,8 +668,8 @@ export function TodayView({
                 : []),
             ]}
           />
-        </div>
-      </header>
+        }
+      />
 
       {/* Two-column home: the task board is the main card, today's
           agenda sits beside it (stacks above it on narrow screens). */}

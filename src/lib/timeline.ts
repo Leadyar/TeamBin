@@ -5,6 +5,8 @@ import {
 } from "./format";
 import type { CalendarConnection, CalendarEvent } from "./tauri/calendars";
 import { getTranslator } from "./i18n";
+import { cachedDateTimeFormat } from "./intlCache";
+import { timeStringToMinutes, type WorkingHoursConfig } from "./workingHours";
 
 export function filterTodayEvents(
   events: CalendarEvent[],
@@ -18,6 +20,107 @@ export function filterTodayEvents(
       return startKey === todayKey || (startKey <= todayKey && endKey >= todayKey);
     })
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
+
+/** Leaves out the events of calendars that are switched off. */
+export function filterActiveConnectionEvents(
+  events: CalendarEvent[],
+  connections: CalendarConnection[],
+): CalendarEvent[] {
+  const disabledIds = new Set(connections.filter((c) => c.isActive !== 1).map((c) => c.id));
+  return events.filter((ev) => !disabledIds.has(ev.connectionId));
+}
+
+const DAY_MINUTES = 24 * 60;
+
+/** Minutes since midnight of `dayKey`; a time on another day is clamped to that day's edge. */
+function minutesOnDay(isoUtc: string, timezone: string, dayKey: string): number {
+  const key = dateKeyInTimezone(isoUtc, timezone);
+  if (key < dayKey) return 0;
+  if (key > dayKey) return DAY_MINUTES;
+  const time = new Date(isoUtc);
+  try {
+    const parts = cachedDateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "numeric",
+      hourCycle: "h23",
+      timeZone: timezone,
+    }).formatToParts(time);
+    const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+    return part("hour") * 60 + part("minute");
+  } catch {
+    // Unknown time zone: use the device time, as isWithinWorkingHours does.
+    return (time.getHours() || 0) * 60 + (time.getMinutes() || 0);
+  }
+}
+
+export type DayRibbonMeeting = {
+  event: CalendarEvent;
+  /** Offsets along the ribbon, 0 to 100. */
+  startPercent: number;
+  widthPercent: number;
+  lane: number;
+};
+
+export type DayRibbon = {
+  startHour: number;
+  endHour: number;
+  laneCount: number;
+  meetings: DayRibbonMeeting[];
+  /** How much of the ribbon has passed, 0 to 100. */
+  elapsedPercent: number;
+  /** False before the ribbon starts and after it ends. */
+  isNowInside: boolean;
+};
+
+/**
+ * Lays out one day's meetings on the working hours. The ribbon grows by whole
+ * hours to fit a meeting outside them, and overlapping meetings get their own
+ * lanes. All-day and skipped events take no time of the day, so they are left out.
+ */
+export function buildDayRibbon(
+  todayEvents: CalendarEvent[],
+  workingHours: WorkingHoursConfig,
+  timezone: string,
+  todayKey: string,
+  now: Date,
+): DayRibbon {
+  const timed = todayEvents
+    .filter((ev) => !ev.allDay && ev.controlStatus !== "skipped")
+    .map((event) => ({
+      event,
+      start: minutesOnDay(event.startsAt, timezone, todayKey),
+      end: minutesOnDay(event.endsAt, timezone, todayKey),
+    }))
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+
+  const workStart = timeStringToMinutes(workingHours.startHour);
+  const workEnd = timeStringToMinutes(workingHours.endHour);
+  // An overnight shift does not fit in one day: show the whole day.
+  const [baseStart, baseEnd] = workStart < workEnd ? [workStart, workEnd] : [0, DAY_MINUTES];
+  const startHour = Math.floor(Math.min(baseStart, ...timed.map((m) => m.start)) / 60);
+  const endHour = Math.ceil(Math.max(baseEnd, ...timed.map((m) => m.end)) / 60);
+  const origin = startHour * 60;
+  const span = (endHour - startHour) * 60;
+  const percent = (minutes: number) => ((minutes - origin) / span) * 100;
+
+  const laneEnds: number[] = [];
+  const meetings = timed.map(({ event, start, end }) => {
+    const free = laneEnds.findIndex((laneEnd) => laneEnd <= start);
+    const lane = free === -1 ? laneEnds.length : free;
+    laneEnds[lane] = end;
+    return { event, startPercent: percent(start), widthPercent: ((end - start) / span) * 100, lane };
+  });
+
+  const nowPercent = percent(minutesOnDay(now.toISOString(), timezone, todayKey));
+  return {
+    startHour,
+    endHour,
+    laneCount: Math.max(1, laneEnds.length),
+    meetings,
+    elapsedPercent: Math.min(100, Math.max(0, nowPercent)),
+    isNowInside: nowPercent >= 0 && nowPercent < 100,
+  };
 }
 
 export function isMeetingExcludedFromActive(status: string): boolean {
