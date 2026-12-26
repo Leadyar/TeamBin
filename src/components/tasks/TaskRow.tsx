@@ -40,7 +40,8 @@ import { useTaskSignals } from "../../lib/taskSignals";
 import { getPersonDisplayName } from "../../lib/people";
 
 export type TaskRowDragState = {
-  isDragging: boolean;
+  /** From `dragRowStyle`; set only while this row is dragged. */
+  dragStyle: CSSProperties | undefined;
   dropPosition: "before" | "after" | null;
   rank?: number;
   suppressClickRef?: RefObject<boolean>;
@@ -236,12 +237,13 @@ export function TaskRow({
             ? `has-deadline deadline-${deadlineInfo.urgency}`
             : ""
         } ${dragState ? "is-sortable" : ""} ${
-          dragState?.isDragging ? "is-dragging" : ""
+          dragState?.dragStyle ? "is-dragging" : ""
         } ${dragState?.dropPosition ? `drop-${dragState.dropPosition}` : ""} ${
           menuOpen ? "is-menu-open" : ""
         }`}
         style={{
           borderInlineStartColor: priorityColor,
+          ...dragState?.dragStyle,
         }}
       >
         {labels.length > 0 && (

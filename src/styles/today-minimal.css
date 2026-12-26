@@ -1020,9 +1020,21 @@
   opacity: .6;
 }
 
-:root :is(.daily-stage.task-board-stage, .widget-shell) .task-sketch-card.is-dragging {
-  transform: none;
+/* The dragged row follows the pointer; its position is set inline. It is
+   see-through, so the drop position under it stays visible. */
+:root :is(.daily-stage.task-board-stage, .widget-shell) :is(.task-sketch-card, .task-label-group-item).is-dragging {
+  z-index: 1000;
+  border-radius: var(--radius-lg);
+  outline: 1px solid var(--workspace-color-border, var(--accent));
+  background: var(--surface);
   box-shadow: var(--shadow-md);
+  opacity: .65;
+  pointer-events: none;
+  transition: none;
+}
+
+:root :is(.daily-stage.task-board-stage, .widget-shell) .is-dragging .task-drag-grip {
+  opacity: 1;
 }
 
 :root :is(.daily-stage.task-board-stage, .widget-shell) .task-sketch-card.drop-before {
@@ -1034,7 +1046,7 @@
 }
 
 /* The last row of the card needs no divider */
-:root :is(.daily-stage.task-board-stage, .widget-shell) :is(.lead-task-list, .widget-task-list) > .task-sketch-card:last-child,
+:root :is(.daily-stage.task-board-stage, .widget-shell) :is(.lead-task-list, .widget-task-list) > .task-sketch-card:last-child:not(.is-dragging),
 :root :is(.daily-stage.task-board-stage, .widget-shell) :is(.lead-task-list, .widget-task-list) > .task-label-group-item:last-child .task-sketch-card:last-child,
 :root :is(.daily-stage.task-board-stage, .widget-shell) :is(.lead-task-list, .widget-task-list) > .task-label-group-item.is-collapsed:last-child .task-label-group-header {
   box-shadow: none;

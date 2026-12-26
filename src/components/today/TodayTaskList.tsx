@@ -13,7 +13,7 @@ import type { TaskBoardFilter } from "../../lib/taskBoard";
 import { formatDayHeading } from "../../lib/format";
 import { useI18n, type CalendarSystem } from "../../lib/i18n";
 import { groupTasksByStatusAndLabel, type GroupedTaskListItem } from "../../lib/taskGrouping";
-import type { usePointerListReorder } from "../../lib/usePointerListReorder";
+import { dragRowStyle, type usePointerListReorder } from "../../lib/usePointerListReorder";
 import { PlusIcon } from "../shared/Icons";
 import { TaskRow } from "../tasks/TaskRow";
 import { TaskLabelGroup } from "./TaskLabelGroup";
@@ -194,9 +194,7 @@ export function TodayTaskList({
                         canDragTopLevel
                           ? {
                               rank: index + 1,
-                              isDragging:
-                                Boolean(boardReorder.dragSession?.active) &&
-                                boardReorder.dragSession?.taskId === item.groupKey,
+                              dragStyle: dragRowStyle(boardReorder.dragSession, item.groupKey),
                               dropPosition:
                                 boardReorder.dragSession?.active &&
                                 boardReorder.dropTarget?.overTaskId === item.groupKey
@@ -276,9 +274,7 @@ export function TodayTaskList({
                       canDrag
                         ? {
                             rank: index + 1,
-                            isDragging:
-                              Boolean(boardReorder.dragSession?.active) &&
-                              boardReorder.dragSession?.taskId === task.id,
+                            dragStyle: dragRowStyle(boardReorder.dragSession, task.id),
                             dropPosition:
                               boardReorder.dragSession?.active &&
                               boardReorder.dropTarget?.overTaskId === task.id

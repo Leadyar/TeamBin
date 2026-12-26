@@ -38,7 +38,6 @@ import {
   type WorkingHoursConfig,
 } from "../../lib/workingHours";
 import { importanceRank } from "../shared/Badges";
-import { GripVerticalIcon } from "../shared/Icons";
 import { CreateTaskModal } from "../tasks/CreateTaskModal";
 import { TodayMeetingsTimeline } from "./TodayMeetingsTimeline";
 import { TodayHero } from "./TodayHero";
@@ -614,7 +613,6 @@ export function TodayView({
     focusStage(stageOptions[wrappedIndex].id);
   }
 
-  const activeDragGhost = boardReorder.dragSession?.active ? boardReorder.dragSession : null;
 
   return (
     <section className="daily-stage task-board-stage" aria-labelledby="today-heading">
@@ -771,25 +769,6 @@ export function TodayView({
           />
         </div>
       </div>
-
-      {activeDragGhost && (
-        <div
-          className="lead-drag-ghost"
-          style={{
-            left: 0,
-            top: 0,
-            width: activeDragGhost.width,
-            transform: `translate3d(${activeDragGhost.x - activeDragGhost.offsetX}px, ${activeDragGhost.y - activeDragGhost.offsetY}px, 0)`,
-          }}
-          aria-hidden="true"
-        >
-          <GripVerticalIcon size={12} />
-          <span>
-            <strong>{activeDragGhost.title}</strong>
-            <small>{t(($) => $.schedule.dragHint)}</small>
-          </span>
-        </div>
-      )}
 
       {internalCreateOpen && (
         <CreateTaskModal

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
 import { computeReorderedIds } from "./taskOrder";
 
 export type ListDragSession = {
@@ -20,6 +27,21 @@ export type ListDropTarget = {
   overTaskId: string;
   position: "before" | "after";
 };
+
+/**
+ * Lifts the dragged row out of the list and keeps it under the pointer. The row itself
+ * moves, not a copy, so it looks the same in every layout. Undefined for every other row.
+ */
+export function dragRowStyle(session: ListDragSession | null, rowId: string): CSSProperties | undefined {
+  if (!session?.active || session.taskId !== rowId) return undefined;
+  return {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    width: session.width,
+    transform: `translate3d(${session.x - session.offsetX}px, ${session.y - session.offsetY}px, 0)`,
+  };
+}
 
 type UsePointerListReorderOptions = {
   containerRef: RefObject<HTMLUListElement | null>;
@@ -156,6 +178,8 @@ export function usePointerListReorder({
       if (!curr || curr.active) return;
 
       document.body.classList.add("is-task-dragging");
+      // The drop placeholder takes the space the dragged row left.
+      containerRef.current?.style.setProperty("--task-drag-height", `${curr.height}px`);
       window.getSelection()?.removeAllRanges();
       try {
         const captureEl = sourceElementRef.current;

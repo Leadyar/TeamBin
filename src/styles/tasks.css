@@ -4289,14 +4289,13 @@
   gap: 4px;
 }
 
-/* High-clarity pointer reorder feedback for the home task list. The source card
-   stays in the list as a low-opacity anchor while the placeholder shows the
-   exact insertion point and the fixed ghost follows the pointer. */
+/* High-clarity pointer reorder feedback for the home task list. The dragged
+   row follows the pointer (see today-minimal.css), and the placeholder takes
+   its height at the exact insertion point. */
 .task-reorder-placeholder {
   display: grid;
   place-items: center;
-  height: 2.2rem;
-  min-height: 2.2rem;
+  height: var(--task-drag-height, 2.2rem);
   box-sizing: border-box;
   border: 1.5px dashed var(--workspace-color-border, var(--accent));
   border-radius: .75rem;
@@ -4317,76 +4316,7 @@
 }
 
 .is-widget-placeholder {
-  height: 1.9rem;
-  min-height: 1.9rem;
   border-radius: .65rem;
-}
-
-.lead-drag-ghost {
-  position: fixed;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  box-sizing: border-box;
-  min-width: 0;
-  max-width: none;
-  padding: .72rem .9rem;
-  border: 1px solid var(--workspace-color-border, var(--accent));
-  border-radius: 1rem;
-  background: color-mix(in srgb, var(--surface) 94%, var(--workspace-color-soft, var(--accent-soft)) 6%);
-  color: var(--text-strong);
-  box-shadow: 0 18px 42px rgba(15, 23, 42, .2), 0 5px 14px rgba(15, 23, 42, .12);
-  opacity: .98;
-  pointer-events: none;
-  transform-origin: center;
-  will-change: transform;
-}
-
-:root[data-theme="dark"] .lead-drag-ghost {
-  box-shadow: 0 22px 48px rgba(0, 0, 0, .52), 0 6px 16px rgba(0, 0, 0, .3);
-}
-
-.lead-drag-ghost>svg {
-  flex: 0 0 auto;
-  color: var(--workspace-color-deep, var(--accent));
-}
-
-.lead-drag-ghost>span {
-  display: grid;
-  min-width: 0;
-  gap: .16rem;
-}
-
-.lead-drag-ghost strong {
-  overflow: hidden;
-  font-size: .8rem;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lead-drag-ghost small {
-  color: var(--muted);
-  font-size: .68rem;
-  line-height: 1.25;
-}
-
-.task-sketch-card.is-dragging {
-  height: 0 !important;
-  min-height: 0 !important;
-  margin: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  border-width: 0 !important;
-  overflow: hidden !important;
-  opacity: 0 !important;
-  box-shadow: none !important;
-  pointer-events: none !important;
-}
-
-.task-sketch-card.is-dragging * {
-  visibility: hidden;
 }
 
 .task-sketch-card.drop-before,

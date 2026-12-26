@@ -1,4 +1,4 @@
-import { Fragment, useRef, type RefObject } from "react";
+import { Fragment, useRef, type CSSProperties, type RefObject } from "react";
 import type {
   Evidence,
   Observation,
@@ -10,13 +10,14 @@ import type {
 } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import type { TaskGroupItem } from "../../lib/taskGrouping";
-import { usePointerListReorder } from "../../lib/usePointerListReorder";
+import { dragRowStyle, usePointerListReorder } from "../../lib/usePointerListReorder";
 import { ChevronDownIcon, GripVerticalIcon } from "../shared/Icons";
 import { TaskRow } from "../tasks/TaskRow";
 
 export type GroupDragState = {
   rank: number;
-  isDragging: boolean;
+  /** From `dragRowStyle`; set only while this group is dragged. */
+  dragStyle: CSSProperties | undefined;
   dropPosition: "before" | "after" | null;
   suppressClickRef: RefObject<boolean>;
   onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
@@ -102,10 +103,10 @@ export function TaskLabelGroup({
       onPointerDown={groupDragState?.onPointerDown}
       className={`task-label-group-item ${isOpen ? "is-expanded" : "is-collapsed"} ${
         groupDragState ? "is-sortable" : ""
-      } ${groupDragState?.isDragging ? "is-dragging" : ""} ${
+      } ${groupDragState?.dragStyle ? "is-dragging" : ""} ${
         groupDragState?.dropPosition ? `drop-${groupDragState.dropPosition}` : ""
       }`}
-      style={{ "--group-label-color": group.labelColor } as React.CSSProperties}
+      style={{ "--group-label-color": group.labelColor, ...groupDragState?.dragStyle } as CSSProperties}
     >
       <div className="task-label-group-header">
         {groupDragState && (
@@ -215,9 +216,7 @@ export function TaskLabelGroup({
                     canDragInside
                       ? {
                           rank: index + 1,
-                          isDragging:
-                            Boolean(internalReorder.dragSession?.active) &&
-                            internalReorder.dragSession?.taskId === task.id,
+                          dragStyle: dragRowStyle(internalReorder.dragSession, task.id),
                           dropPosition:
                             internalReorder.dragSession?.active &&
                             internalReorder.dropTarget?.overTaskId === task.id

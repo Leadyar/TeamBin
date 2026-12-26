@@ -51,7 +51,6 @@ import { compareTasksByPriority, mergeReorderedSubset } from "../../lib/taskOrde
 import { countTaskBoardFilters, isTaskInBoardFilter } from "../../lib/taskBoard";
 import { usePointerListReorder } from "../../lib/usePointerListReorder";
 import { CreateTaskModal } from "../tasks/CreateTaskModal";
-import { GripVerticalIcon } from "../shared/Icons";
 import { intlLocale, useI18n } from "../../lib/i18n";
 import { WidgetHeader, type WidgetMode } from "./WidgetHeader";
 import { WidgetMeetingBanner } from "./WidgetMeetingBanner";
@@ -547,22 +546,6 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
         onEvidenceCreated={(ev) => setEvidence((curr) => [ev, ...curr])}
         onOpenCreateModal={() => setIsCreateModalOpen(true)}
       />
-
-      {dragSession?.active && (
-        <div
-          className="lead-drag-ghost"
-          style={{
-            left: 0,
-            top: 0,
-            width: dragSession.width,
-            transform: `translate3d(${dragSession.x - dragSession.offsetX}px, ${dragSession.y - dragSession.offsetY}px, 0)`,
-          }}
-          aria-hidden="true"
-        >
-          <GripVerticalIcon size={12} />
-          <span>{dragSession.title}</span>
-        </div>
-      )}
 
       {isCreateModalOpen && workspace && (
         <CreateTaskModal

@@ -10,6 +10,7 @@ import type {
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { useI18n } from "../../lib/i18n";
 import { groupTasksByStatusAndLabel } from "../../lib/taskGrouping";
+import { dragRowStyle } from "../../lib/usePointerListReorder";
 import { ChevronDownIcon, GripVerticalIcon, PlusIcon } from "../shared/Icons";
 import { TaskRow } from "../tasks/TaskRow";
 
@@ -91,7 +92,7 @@ export function WidgetTaskList({
             Boolean(dragSession?.active) &&
             dropTarget?.overTaskId === item.groupKey &&
             dropTarget.position === "after";
-          const isDragging = Boolean(dragSession?.active) && dragSession?.taskId === item.groupKey;
+          const dragStyle = dragRowStyle(dragSession, item.groupKey);
 
           return (
             <Fragment key={item.groupKey}>
@@ -107,12 +108,12 @@ export function WidgetTaskList({
                 data-reorder-task-id={canDrag ? item.groupKey : undefined}
                 className={`task-label-group-item ${isOpen ? "is-expanded" : "is-collapsed"} ${
                   canDrag ? "is-sortable" : ""
-                } ${isDragging ? "is-dragging" : ""} ${
+                } ${dragStyle ? "is-dragging" : ""} ${
                   dragSession?.active && dropTarget?.overTaskId === item.groupKey
                     ? `drop-${dropTarget.position}`
                     : ""
                 }`}
-                style={{ "--group-label-color": item.labelColor } as React.CSSProperties}
+                style={{ "--group-label-color": item.labelColor, ...dragStyle } as React.CSSProperties}
               >
                 <div className="task-label-group-header">
                   {canDrag && (
@@ -241,7 +242,7 @@ export function WidgetTaskList({
                 canDrag
                   ? {
                       rank: idx + 1,
-                      isDragging: Boolean(dragSession?.active) && dragSession?.taskId === task.id,
+                      dragStyle: dragRowStyle(dragSession, task.id),
                       suppressClickRef,
                       dropPosition:
                         dragSession?.active && dropTarget?.overTaskId === task.id

@@ -8,6 +8,13 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Clearer dragging in the task list (2026-12-26)
+
+- A task you drag to reorder is see-through now, so you can see where it will land.
+  It keeps its look while it moves, with the assigned people in the same place, and
+  the drop position is as high as the task. Dragging a task inside a label group
+  works the same way; before, the task disappeared until you dropped it.
+
 ### New tasks start with your team (2026-12-26)
 
 - When a default team is set in **Settings → General → My team**, the assignee list
