@@ -8,6 +8,12 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### The TeamBin logo in notifications (2026-12-26)
+
+- Notifications on Windows and Linux show the TeamBin logo, and on Windows also
+  the name of the app. On Android, the status bar shows the logo instead of a bell.
+- On macOS, the development build shows the logo, too.
+
 ### Clearer dragging in the task list (2026-12-26)
 
 - A task you drag to reorder is see-through now, so you can see where it will land.

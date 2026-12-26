@@ -49,6 +49,23 @@ SQLite, synced between paired devices, and delivered once per device.
    pending open target that the UI reads with
    `notification_consume_pending_open`.
 
+## App icon
+
+Every OS finds the TeamBin icon in its own way:
+
+- **macOS** takes the name and the icon from the app bundle that sends the
+  notification. `tauri dev` runs a bare binary, so `src-tauri/src/main.rs` wraps
+  it in `target/debug/TeamBin.app`, with the icon.
+- **Windows** takes them from the app ID, `com.teambin.desktop`. The installer
+  puts it on the Start menu shortcut, and each notification registers its name
+  and icon under `HKCU\Software\Classes\AppUserModelId`, so it also works
+  without the installer.
+- **Linux** gets the icon as a file path in `notify-send --icon`.
+- **Android** shows `ic_notification` (one colour) in the status bar and the
+  launcher icon in the notification.
+
+For Windows and Linux, the app writes `notification-icon.png` to its cache folder.
+
 ## Localization
 
 Stored `title` and `body` are always English (the canonical locale), rendered

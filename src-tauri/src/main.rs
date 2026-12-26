@@ -19,7 +19,9 @@ fn ensure_macos_bundle() {
                 let macos_dir = contents_dir.join("MacOS");
                 let bundle_exe = macos_dir.join("team_bin");
 
+                let resources_dir = contents_dir.join("Resources");
                 let _ = std::fs::create_dir_all(&macos_dir);
+                let _ = std::fs::create_dir_all(&resources_dir);
                 let info_plist = r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -38,11 +40,31 @@ fn ensure_macos_bundle() {
     <string>0.1.0</string>
     <key>CFBundleExecutable</key>
     <string>team_bin</string>
+    <key>CFBundleIconFile</key>
+    <string>icon</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
 </plist>"#;
-                let _ = std::fs::write(contents_dir.join("Info.plist"), info_plist);
+                // macOS takes the icon of a notification from the bundle that sends it.
+                let icon: &[u8] = include_bytes!("../icons/icon.icns");
+                let files = [
+                    (contents_dir.join("Info.plist"), info_plist.as_bytes()),
+                    (resources_dir.join("icon.icns"), icon),
+                ];
+                let mut changed = false;
+                for (path, content) in files {
+                    if std::fs::read(&path).ok().as_deref() != Some(content) {
+                        let _ = std::fs::write(&path, content);
+                        changed = true;
+                    }
+                }
+                if changed {
+                    // macOS keeps the old icon until the date of the bundle folder changes.
+                    if let Ok(dir) = std::fs::File::open(&bundle_dir) {
+                        let _ = dir.set_modified(std::time::SystemTime::now());
+                    }
+                }
 
                 if !bundle_exe.exists() {
                     let _ = std::os::unix::fs::symlink(&current_exe, &bundle_exe);

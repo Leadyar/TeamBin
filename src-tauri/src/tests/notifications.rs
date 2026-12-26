@@ -1058,27 +1058,42 @@ fn test_notification_input_and_command_builder_handle_defaults_and_custom_text()
     assert_eq!(input.body.as_deref(), Some("Body line"));
     assert_eq!(input.subtitle.as_deref(), Some("Sub"));
 
-    #[cfg(not(target_os = "android"))]
+    // macOS uses the notification plugin instead of a command.
+    #[cfg(not(any(target_os = "android", target_os = "macos")))]
     {
+        let icon = std::path::Path::new("notification-icon.png");
         let cmd = crate::infrastructure::notifications::build_desktop_notification_command(
             "TeamBin Test Notification",
             "",
             "Settings Test",
+            "com.teambin.desktop",
+            Some(icon),
         )
         .expect("desktop notification command should be built on desktop targets");
         // Windows passes the text to PowerShell via env vars (avoids script injection);
-        // macOS/Linux pass it as process arguments.
+        // Linux passes it as process arguments.
         #[cfg(windows)]
-        assert!(cmd.get_envs().any(|(key, value)| {
-            key == "TP_NOTIF_TITLE" && value.is_some_and(|v| v == "TeamBin Test Notification")
-        }));
+        for (name, expected) in [
+            ("TP_NOTIF_TITLE", "TeamBin Test Notification"),
+            ("TP_NOTIF_APP_ID", "com.teambin.desktop"),
+            ("TP_NOTIF_ICON", "notification-icon.png"),
+        ] {
+            assert!(cmd
+                .get_envs()
+                .any(|(key, value)| key == name && value.is_some_and(|v| v == expected)));
+        }
         #[cfg(not(windows))]
         {
             let args: Vec<String> = cmd
                 .get_args()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            assert!(args.iter().any(|arg| arg == "TeamBin Test Notification"));
+            assert!(args
+                .iter()
+                .any(|arg| arg.ends_with("TeamBin Test Notification")));
+            assert!(args
+                .windows(2)
+                .any(|pair| pair == ["--icon", "notification-icon.png"]));
         }
     }
 }

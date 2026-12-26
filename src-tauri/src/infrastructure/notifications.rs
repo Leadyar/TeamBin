@@ -3,6 +3,8 @@ use crate::domain::notifications::PLATFORM_ANDROID;
 #[cfg(not(target_os = "android"))]
 use crate::domain::notifications::PLATFORM_DESKTOP;
 use crate::domain::notifications::{AppNotification, NotificationPlatformStatus};
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Runtime};
 
 pub fn current_notification_platform() -> &'static str {
@@ -190,9 +192,13 @@ pub fn send_test_os_notification<R: Runtime>(
 
         #[cfg(not(target_os = "macos"))]
         {
-            // Only the macOS notification plugin needs the app handle.
-            let _ = app;
-            let Some(mut cmd) = build_desktop_notification_command(title, body, subtitle) else {
+            let Some(mut cmd) = build_desktop_notification_command(
+                title,
+                body,
+                subtitle,
+                &app.config().identifier,
+                notification_icon(app).as_deref(),
+            ) else {
                 return Err("OS notifications are not supported on this platform".to_owned());
             };
             let output = cmd
@@ -229,40 +235,44 @@ fn send_desktop_os_banner<R: Runtime>(app: &AppHandle<R>, title: &str, body: &st
 
     #[cfg(not(target_os = "macos"))]
     {
-        // Only the macOS notification plugin needs the app handle.
-        let _ = app;
-        if let Some(mut cmd) = build_desktop_notification_command(title, body, subtitle) {
+        if let Some(mut cmd) = build_desktop_notification_command(
+            title,
+            body,
+            subtitle,
+            &app.config().identifier,
+            notification_icon(app).as_deref(),
+        ) {
             let _ = cmd.spawn();
         }
     }
 }
 
-#[cfg(not(target_os = "android"))]
-#[allow(dead_code)]
+/// The app icon as a file, because the notification services of Linux and Windows take a path.
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
+fn notification_icon<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    use tauri::Manager;
+
+    let content: &[u8] = include_bytes!("../../icons/128x128.png");
+    let dir = app.path().app_cache_dir().ok()?;
+    let path = dir.join("notification-icon.png");
+    if std::fs::read(&path).ok().as_deref() != Some(content) {
+        std::fs::create_dir_all(&dir).ok()?;
+        std::fs::write(&path, content).ok()?;
+    }
+    Some(path)
+}
+
+/// Linux and Windows. macOS uses the notification plugin and takes the icon from the app bundle.
+#[cfg(not(any(target_os = "android", target_os = "macos")))]
+#[cfg_attr(target_os = "linux", allow(unused_variables))]
 pub fn build_desktop_notification_command(
     title: &str,
     body: &str,
     subtitle: &str,
+    app_id: &str,
+    icon: Option<&Path>,
 ) -> Option<std::process::Command> {
     let body_arg = if body.trim().is_empty() { title } else { body };
-
-    #[cfg(target_os = "macos")]
-    {
-        let mut cmd = std::process::Command::new("osascript");
-        cmd.args([
-            "-e",
-            "on run argv",
-            "-e",
-            "display notification (item 2 of argv) with title (item 1 of argv) subtitle (item 3 of argv) sound name \"default\"",
-            "-e",
-            "end run",
-            "--",
-            title,
-            body_arg,
-            subtitle,
-        ]);
-        return Some(cmd);
-    }
 
     #[cfg(target_os = "linux")]
     {
@@ -272,13 +282,23 @@ pub fn build_desktop_notification_command(
             format!("{subtitle}: {title}")
         };
         let mut cmd = std::process::Command::new("notify-send");
-        cmd.arg("--app-name=TeamBin").arg(summary).arg(body_arg);
+        cmd.arg("--app-name=TeamBin");
+        if let Some(icon) = icon {
+            cmd.arg("--icon").arg(icon);
+        }
+        cmd.arg("--").arg(summary).arg(body_arg);
         return Some(cmd);
     }
 
     #[cfg(target_os = "windows")]
     {
+        // Windows takes the name and the icon from the registered app ID. The installer
+        // puts the same ID on the Start menu shortcut.
         let script = r#"
+$key = "HKCU:\Software\Classes\AppUserModelId\$env:TP_NOTIF_APP_ID"
+if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+Set-ItemProperty -Path $key -Name DisplayName -Value 'TeamBin'
+if ($env:TP_NOTIF_ICON) { Set-ItemProperty -Path $key -Name IconUri -Value $env:TP_NOTIF_ICON }
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null
 $t = [System.Security.SecurityElement]::Escape($env:TP_NOTIF_TITLE)
@@ -288,7 +308,7 @@ $xmlStr = "<toast><visual><binding template='ToastGeneric'><text>$t</text><text>
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml($xmlStr)
 $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('TeamBin').Show($toast)
+[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($env:TP_NOTIF_APP_ID).Show($toast)
 "#;
         let mut cmd = std::process::Command::new("powershell.exe");
         cmd.args([
@@ -301,7 +321,9 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($xml)
         ])
         .env("TP_NOTIF_TITLE", title)
         .env("TP_NOTIF_SUBTITLE", subtitle)
-        .env("TP_NOTIF_BODY", body_arg);
+        .env("TP_NOTIF_BODY", body_arg)
+        .env("TP_NOTIF_APP_ID", app_id)
+        .env("TP_NOTIF_ICON", icon.unwrap_or(Path::new("")));
         return Some(cmd);
     }
 
