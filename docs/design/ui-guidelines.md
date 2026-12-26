@@ -354,6 +354,7 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
     corner dot. Its popover lists the members (profile on click, away and
     "1:1 due" marks) and links to Team and 1:1s. Team, 1:1s, and both reports
     open on My team; a choice on a screen is local and doesn't change it.
+    The assignee menu of a new task lists My team first and the rest on demand.
   - The bar is a size container (`container: topbar`), so its breakpoints
     follow its own width. At 820px and below (phones) the nav moves to a
     full-width second row.

@@ -1380,6 +1380,23 @@
   color: var(--accent-hover);
 }
 
+.assignee-picker-others {
+  width: 100%;
+  padding: .4rem .45rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: .76rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.assignee-picker-others:hover {
+  color: var(--accent-hover);
+}
+
 .assignee-picker-option-check {
   margin-inline-start: auto;
   color: var(--accent);

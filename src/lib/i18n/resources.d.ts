@@ -581,8 +581,10 @@ export default interface Resources {
     "assigneePicker": {
       "clearSelection": "Unassign",
       "noResults": "No people match your search.",
+      "onlyMyTeam": "Show only my team",
       "searchLabel": "Search people",
-      "searchPlaceholder": "Search people..."
+      "searchPlaceholder": "Search people...",
+      "showOthers": "Show {{count, number(useGrouping: false)}} other person" | "Show {{count, number(useGrouping: false)}} other people"
     },
     "availability": {
       "add": "Add",
@@ -3348,7 +3350,7 @@ export default interface Resources {
       "modePassphrase": "Passphrase",
       "modePlain": "Plain",
       "myTeam": {
-        "desc": "The team you lead. The Team page, 1:1s, and reports open on it, and the top bar gets a team button with quick links to each member's profile. Your other devices use it too.",
+        "desc": "The team you lead. The Team page, 1:1s, reports, and the assignee list of a new task open on it, and the top bar gets a team button with quick links to each member's profile. Your other devices use it too.",
         "hint": "You can still pick another team on each screen.",
         "label": "Default team",
         "noTeams": "Add teams on the Team page to choose one.",

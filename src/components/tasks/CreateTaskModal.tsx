@@ -55,6 +55,8 @@ export type CreateTaskModalProps = {
   workspaceTimezone?: string;
   people: Person[];
   teams?: Team[];
+  /** My team (Settings → General); the assignee list opens on it. */
+  myTeamId?: string | null;
   taskTemplates?: TaskTemplate[];
   checklistTemplates?: ChecklistTemplate[];
   defaultDateKey: string;
@@ -95,6 +97,7 @@ export function CreateTaskModal({
   workspaceTimezone,
   people,
   teams = [],
+  myTeamId,
   taskTemplates: _taskTemplates = [],
   checklistTemplates = [],
   defaultDateKey,
@@ -710,6 +713,7 @@ export function CreateTaskModal({
                   <AssigneePicker
                     people={people}
                     teams={teams}
+                    myTeamId={myTeamId}
                     value={selectedAssigneeIds}
                     onChange={setSelectedAssigneeIds}
                     label={t(($) => $.createTaskModal.noAssignee)}

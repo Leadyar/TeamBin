@@ -8,6 +8,12 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### New tasks start with your team (2026-12-26)
+
+- When a default team is set in **Settings → General → My team**, the assignee list
+  of a new task opens on that team. **Show other people** below the list adds
+  everyone else, and search always covers everyone. The tray and widget do the same.
+
 ### Cancelled meetings follow the calendar (2026-12-25)
 
 - A meeting that was cancelled or removed in your calendar is now marked as

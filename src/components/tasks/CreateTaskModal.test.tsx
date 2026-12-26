@@ -1,12 +1,16 @@
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CreateTaskModal } from "./CreateTaskModal";
 import { CreateTaskJiraSection } from "./CreateTaskJiraSection";
 import { CreateTaskTimingSection } from "./CreateTaskTimingSection";
 import { LinkPickerForm } from "../shared/LinkPickerForm";
-import type { Person } from "../../lib/tauri";
+import type { Person, Team } from "../../lib/tauri";
+import { button, click, mount, unmount } from "../../testing";
 import type { JiraIssueForTask, JiraIssueRecord } from "../../lib/tauri/jira";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []) }));
 
 const samplePerson: Person = {
   id: "p-1",
@@ -61,6 +65,29 @@ const loadedJiraIssue: JiraIssueForTask = {
 };
 
 describe("CreateTaskModal", () => {
+  afterEach(unmount);
+
+  it("opens the assignee list on my team", async () => {
+    await mount(
+      createElement(CreateTaskModal, {
+        workspaceId: "ws-1",
+        people: [samplePerson, { ...samplePerson, id: "p-2", firstName: "Mina", teamId: "t-1" }],
+        teams: [{ id: "t-1", name: "Core" }] as Team[],
+        myTeamId: "t-1",
+        defaultDateKey: "2026-11-28",
+        onClose: () => undefined,
+        onTaskCreated: () => undefined,
+      }),
+    );
+    await click(document.querySelector<HTMLElement>(".assignee-picker-trigger")!);
+
+    const options = () => document.querySelector(".assignee-picker-options")?.textContent;
+    expect(options()).toContain("Mina");
+    expect(options()).not.toContain("Sara");
+    await click(button("Show 1 other person"));
+    expect(options()).toContain("Sara");
+  });
+
   it("renders unified composer, quick schedule presets, 1-click deadline trigger, priority, and status track", () => {
     const markup = renderToStaticMarkup(
       createElement(CreateTaskModal, {

@@ -781,6 +781,7 @@ export default function App() {
                 checklistTemplates={checklistTemplates}
                 people={people}
                 teams={teams}
+                myTeamId={myTeamId}
                 observations={observations}
                 evidence={evidence}
                 jiraLinks={taskJiraLinks}
@@ -1322,6 +1323,7 @@ export default function App() {
           workspaceTimezone={workspaceTimezone}
           people={people}
           teams={teams}
+          myTeamId={myTeamId}
           taskTemplates={taskTemplates}
           checklistTemplates={checklistTemplates}
           taskLabels={taskLabels}

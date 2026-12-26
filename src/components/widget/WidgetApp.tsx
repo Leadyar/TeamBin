@@ -28,6 +28,7 @@ import {
   type Team,
   type Workspace,
 } from "../../lib/tauri";
+import { getWorkspacePreferences } from "../../lib/tauri/preferences";
 import { OPEN_TASK_EVENT, TaskSignalsProvider, type OpenTaskRequest } from "../../lib/taskSignals";
 import {
   listCalendarConnections,
@@ -75,6 +76,7 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [myTeamId, setMyTeamId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [checklistTemplates, setChecklistTemplates] = useState<ChecklistTemplate[]>([]);
   const [tasks, setTasks] = useState<TaskInstance[]>([]);
@@ -132,7 +134,7 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
 
       if (!current) return;
 
-      const [p, tm, tpl, chk, tks, lbls, jlinks, ev, cConns, cEvents, obs, revs] = await Promise.all([
+      const [p, tm, tpl, chk, tks, lbls, jlinks, ev, cConns, cEvents, obs, revs, prefs] = await Promise.all([
         listPeople(current.id),
         listTeams(current.id),
         listTaskTemplates(current.id),
@@ -145,11 +147,13 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
         listCalendarEvents({ workspaceId: current.id }),
         listObservations(current.id),
         listWorkspaceReviews(current.id),
+        getWorkspacePreferences(current.id).catch(() => ({ myTeamId: null })),
       ]);
 
       if (requestId !== latestLoadRef.current) return;
       setPeople(p);
       setTeams(tm);
+      setMyTeamId(prefs.myTeamId);
       setTemplates(tpl);
       setChecklistTemplates(chk);
       setTasks(tks);
@@ -449,6 +453,7 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
             workspaceTimezone={timezone}
             people={people}
             teams={teams}
+            myTeamId={myTeamId}
             taskTemplates={templates}
             checklistTemplates={checklistTemplates}
             taskLabels={taskLabels}
@@ -567,6 +572,7 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
           workspaceTimezone={timezone}
           people={people}
           teams={teams}
+          myTeamId={myTeamId}
           taskTemplates={templates}
           checklistTemplates={checklistTemplates}
           taskLabels={taskLabels}

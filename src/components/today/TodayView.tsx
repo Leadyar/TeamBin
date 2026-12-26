@@ -66,6 +66,7 @@ type TodayViewProps = {
   checklistTemplates: ChecklistTemplate[];
   people: Person[];
   teams?: Team[];
+  myTeamId?: string | null;
   observations: Observation[];
   evidence: Evidence[];
   jiraLinks?: TaskJiraLink[];
@@ -107,6 +108,7 @@ export function TodayView({
   checklistTemplates,
   people,
   teams = [],
+  myTeamId,
   observations,
   evidence,
   jiraLinks = [],
@@ -803,6 +805,7 @@ export function TodayView({
           workspaceTimezone={workspaceTimezone}
           people={people}
           teams={teams}
+          myTeamId={myTeamId}
           taskTemplates={taskTemplates}
           checklistTemplates={checklistTemplates}
           taskLabels={taskLabels}
