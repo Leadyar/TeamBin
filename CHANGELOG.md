@@ -28,7 +28,8 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
   Select a meeting to open it.
 - The current meeting, with its **Join call** button, and the next one are above the
   ribbon. They are no longer repeated in the header of the meetings card.
-- The ribbon uses the colour of the workspace, and shows when a calendar is connected.
+- The section has a light tint of the workspace colour, and the ribbon shows when a
+  calendar is connected.
 
 ### Cancelled meetings follow the calendar (2026-12-25)
 

@@ -259,12 +259,13 @@ implementation ([`src/styles/today-minimal.css`](../../src/styles/today-minimal.
 migrate other screens to the same rules, then fold the shared parts into
 `components.css`.
 
-One region is bold on purpose: the hero at the top of Today
-([`src/styles/today-hero.css`](../../src/styles/today-hero.css)). It is a solid
-Pine panel (or the darkened workspace colour) in both themes, with Marigold for
-the current time and the current meeting. It sets the semantic tokens again for
-text on Pine, so shared controls inside it need no extra rules. Do not copy it to
-other screens: it stands out because everything around it is quiet.
+One region has a colour of its own: the hero at the top of Today
+([`src/styles/today-hero.css`](../../src/styles/today-hero.css)). It is a light
+tint of the workspace colour on the surface, in both themes, with Marigold for
+the current time and the current meeting. `--hero-tint` in that file sets how
+strong the colour is; keep it at 12% or less, so small text stays readable for
+any workspace colour. Do not copy it to other screens: it stands out because
+everything around it is quiet.
 
 1. **One panel per region, nothing boxed inside it.** Each independent
    region of a screen (the task board, the agenda) is one panel: `--panel-bg`,
