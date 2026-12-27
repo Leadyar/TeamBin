@@ -3053,6 +3053,7 @@ export default interface Resources {
       "oneOff": "One-off task"
     },
     "reviewsHub": {
+      "approveBtn": "Approve",
       "approveWithNoteBtn": "Approve with note",
       "assigneeAll": "All assignees",
       "d": "Age {{ageDays, number(useGrouping: false)}}d",
@@ -3071,6 +3072,7 @@ export default interface Resources {
       "noteInputLabel": "Review note",
       "noteInputPlaceholder": "Write your review comment, bug note, or feedback...",
       "noteTriggerTitle": "Reject or approve with note and score",
+      "rejectBtn": "Reject",
       "rejectWithNoteBtn": "Reject with note",
       "resetBtnAria": "Reset to unverified",
       "scoreGroupLabel": "Work quality score (optional)",

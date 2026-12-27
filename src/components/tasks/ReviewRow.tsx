@@ -3,7 +3,7 @@ import type { Person, TaskInstance, Team } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { formatInWorkspaceTimezone } from "../../lib/format";
 import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
-import { AlertIcon, CheckIcon, ClockIcon, EditIcon, JiraIcon, RotateCcwIcon, UserIcon } from "../shared/Icons";
+import { CheckIcon, ClockIcon, EditIcon, JiraIcon, RotateCcwIcon, UserIcon, XIcon } from "../shared/Icons";
 import { PersonAvatar } from "../shared/PersonAvatar";
 import { getPersonDisplayName } from "../../lib/people";
 
@@ -51,6 +51,7 @@ export function ReviewRow({
   const [note, setNote] = useState("");
   const [score, setScore] = useState<number | null>(null);
   const noteId = `review-note-drawer-${task.id}`;
+  const titleId = `review-title-${task.id}`;
 
   useEffect(() => {
     if (!noteOpen) {
@@ -89,7 +90,7 @@ export function ReviewRow({
       <div className="rv-row-main">
         <div className="rv-row-title-line">
           <button type="button" className="rv-row-title" onClick={onInspect}>
-            <bdi dir="auto">{title}</bdi>
+            <bdi id={titleId} dir="auto">{title}</bdi>
           </button>
           {nonObservable && <span className="rv-tag">{t(($) => $.reviewsHub.nonObservableBadge)}</span>}
         </div>
@@ -179,7 +180,7 @@ export function ReviewRow({
                   disabled={busy || !note.trim()}
                   onClick={() => onSubmitNote("rejected", note.trim(), score)}
                 >
-                  <AlertIcon size={12} />
+                  <XIcon size={14} />
                   <span>{t(($) => $.reviewsHub.rejectWithNoteBtn)}</span>
                 </button>
                 <button
@@ -188,7 +189,7 @@ export function ReviewRow({
                   disabled={busy || !note.trim()}
                   onClick={() => onSubmitNote("approved", note.trim(), score)}
                 >
-                  <CheckIcon size={12} />
+                  <CheckIcon size={14} />
                   <span>{t(($) => $.reviewsHub.approveWithNoteBtn)}</span>
                 </button>
               </div>
@@ -203,45 +204,47 @@ export function ReviewRow({
         )}
       </div>
 
-      <div className="rv-row-actions" role="group" aria-label={t(($) => $.drawer.verificationStatus)}>
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={task.verificationStatus === "approved"}
-          className={`rv-btn is-approve ${task.verificationStatus === "approved" ? "is-active" : ""}`}
-          aria-label={t(($) => $.badges.verification.approved)}
-          title={t(($) => $.badges.verification.approved)}
-          onClick={() => onVerdict("approved")}
-        >
-          <CheckIcon size={12} />
-          <span className="rv-btn-label" aria-hidden="true">{t(($) => $.badges.verification.approved)}</span>
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          aria-pressed={task.verificationStatus === "rejected"}
-          className={`rv-btn is-reject ${task.verificationStatus === "rejected" ? "is-active" : ""}`}
-          aria-label={t(($) => $.badges.verification.rejected)}
-          title={t(($) => $.badges.verification.rejected)}
-          onClick={() => onVerdict("rejected")}
-        >
-          <AlertIcon size={12} />
-          <span className="rv-btn-label" aria-hidden="true">{t(($) => $.badges.verification.rejected)}</span>
-        </button>
-        {task.verificationStatus !== "unverified" ? (
+      <div className="rv-row-actions" role="group" aria-labelledby={titleId}>
+        {task.verificationStatus !== "unverified" && (
           <button
             type="button"
-            disabled={busy}
+            aria-disabled={busy}
             className="rv-icon-btn"
             aria-label={t(($) => $.reviewsHub.resetBtnAria)}
             title={t(($) => $.reviewsHub.resetBtnAria)}
             onClick={() => onVerdict("unverified")}
           >
-            <RotateCcwIcon size={13} />
+            <RotateCcwIcon size={14} />
           </button>
-        ) : (
-          <span className="rv-icon-btn is-placeholder" aria-hidden="true" />
         )}
+        <button
+          type="button"
+          aria-disabled={busy}
+          aria-pressed={task.verificationStatus === "approved"}
+          className={`rv-btn is-approve ${task.verificationStatus === "approved" ? "is-active" : ""}`}
+          onClick={() => onVerdict("approved")}
+        >
+          <CheckIcon size={14} />
+          <span>
+            {task.verificationStatus === "approved"
+              ? t(($) => $.reviewsHub.tabApproved)
+              : t(($) => $.reviewsHub.approveBtn)}
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-disabled={busy}
+          aria-pressed={task.verificationStatus === "rejected"}
+          className={`rv-btn is-reject ${task.verificationStatus === "rejected" ? "is-active" : ""}`}
+          onClick={() => onVerdict("rejected")}
+        >
+          <XIcon size={14} />
+          <span>
+            {task.verificationStatus === "rejected"
+              ? t(($) => $.reviewsHub.tabRejected)
+              : t(($) => $.reviewsHub.rejectBtn)}
+          </span>
+        </button>
         <button
           type="button"
           className={`rv-icon-btn ${noteOpen ? "is-active" : ""}`}
@@ -251,7 +254,7 @@ export function ReviewRow({
           title={t(($) => $.reviewsHub.noteTriggerTitle)}
           onClick={onToggleNote}
         >
-          <EditIcon size={13} />
+          <EditIcon size={14} />
         </button>
       </div>
     </li>

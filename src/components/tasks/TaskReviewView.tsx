@@ -195,7 +195,8 @@ export function TaskReviewView({
     }
   }
 
-  function handleQuickVerdict(task: TaskInstance, verdict: TaskInstance["verificationStatus"]) {
+  async function handleQuickVerdict(task: TaskInstance, verdict: TaskInstance["verificationStatus"]) {
+    if (task.verificationStatus === verdict) return;
     return runForTask(task.id, async () => {
       onTaskUpdated(await setTaskVerificationStatus(workspaceId, task.id, verdict));
     });

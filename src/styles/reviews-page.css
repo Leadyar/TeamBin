@@ -227,9 +227,10 @@
 :root .reviews-stage .rv-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-1);
-  height: 28px;
-  padding-inline: var(--space-2);
+  min-height: 30px;
+  padding-inline: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -240,6 +241,12 @@
   cursor: pointer;
 }
 
+/* Keeps the verdicts of all rows in line when a label changes to its state. */
+:root .reviews-stage .rv-row-actions .rv-btn {
+  min-width: 6.25rem;
+}
+
+:root .reviews-stage .rv-row-actions [aria-disabled="true"],
 :root .reviews-stage .rv-btn:disabled {
   opacity: 0.5;
   cursor: default;
@@ -268,18 +275,14 @@
 :root .reviews-stage .rv-icon-btn {
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-}
-
-:root .reviews-stage .rv-icon-btn.is-placeholder {
-  visibility: hidden;
 }
 
 :root .reviews-stage .rv-icon-btn:hover,
@@ -343,36 +346,6 @@
 :root .reviews-stage .rv-note-btns {
   display: inline-flex;
   gap: var(--space-2);
-}
-
-/* ---------- Quiet verdict buttons ----------
-   Icon-only until a verdict is set: the active one shows its label so the
-   row's state stays readable. Dimmed at rest with a mouse, full on row
-   hover or keyboard focus; touch screens keep them at full strength. */
-:root .reviews-stage .rv-row-actions .rv-btn:not(.is-active) {
-  justify-content: center;
-  width: 28px;
-  padding: 0;
-  border-color: transparent;
-  background: transparent;
-  color: var(--muted);
-}
-
-:root .reviews-stage .rv-btn:not(.is-active) .rv-btn-label {
-  display: none;
-}
-
-@media (hover: hover) {
-  :root .reviews-stage .rv-row .rv-row-actions {
-    opacity: 0.55;
-    transition: opacity var(--transition-fast);
-  }
-
-  :root .reviews-stage .rv-row:hover .rv-row-actions,
-  :root .reviews-stage .rv-row:focus-within .rv-row-actions,
-  :root .reviews-stage .rv-row-actions:has(.is-active) {
-    opacity: 1;
-  }
 }
 
 /* ---------- Narrow screens ---------- */
