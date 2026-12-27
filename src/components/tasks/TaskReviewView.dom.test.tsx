@@ -42,17 +42,20 @@ const sampleReview = { id: "r1", workspaceId: "w1", taskInstanceId: "a" } as Rev
 let stored: TaskInstance[];
 let reviews: Review[];
 const onReviewsChanged = vi.fn();
+/** Changes a task from outside the page, as the drawer or a sync does. */
+let changeTask: (id: string, over: Partial<TaskInstance>) => void;
 
 /** Holds the tasks like App does, so a verdict moves the row between tabs. */
 function Host() {
   const [tasks, setTasks] = useState(stored);
+  changeTask = (id, over) => setTasks((curr) => curr.map((item) => (item.id === id ? { ...item, ...over } : item)));
   return createElement(TaskReviewView, {
     workspaceId: "w1",
     workspaceTimezone: "UTC",
+    todayKey: "2026-12-27",
     tasks,
     templates,
     people: [],
-    todayKey: "2026-12-27",
     taskLabels: [],
     jiraLinks: [{ id: "j1", taskInstanceId: "a", issueKey: "TP-1", issueUrl: "https://jira.test/TP-1" } as TaskJiraLink],
     reviews,
@@ -227,5 +230,106 @@ describe("the details of a row", () => {
     await typeInto(noteInput(), "Good");
     await click(button("Approve with note"));
     expect(onReviewsChanged).toHaveBeenCalledOnce();
+  });
+});
+
+describe("undo while other things change", () => {
+  const status = () => document.querySelector("[role=status]")!.textContent;
+  const approve = (name: string) => click(inRow(name, ".rv-row-actions .is-approve"));
+  const rejectWithNote = async (note: string) => {
+    await openNote("Alpha");
+    await typeInto(noteInput(), note);
+    await click(button("Reject with note"));
+  };
+
+  it("is not offered once the task has another verdict", async () => {
+    await open();
+    await approve("Alpha");
+    await act(async () => changeTask("a", { verificationStatus: "rejected" }));
+    expect(status()).toBe("");
+  });
+
+  it("keeps the message of a newer verdict", async () => {
+    await open();
+    await approve("Alpha");
+    let finishUndo = () => {};
+    vi.mocked(api.setTaskVerificationStatus).mockImplementationOnce(
+      () => new Promise((resolve) => (finishUndo = () => resolve(stored[0]))),
+    );
+    await click(button("Undo"));
+    await approve("Beta");
+    await act(async () => finishUndo());
+    expect(row("Alpha")).toBeDefined();
+    expect(status()).toContain("Approved: Beta");
+  });
+
+  it("can be tried again when the review cannot be deleted", async () => {
+    vi.mocked(api.deleteReview).mockRejectedValueOnce(new Error("Database is locked"));
+    await open();
+    await rejectWithNote("Too early");
+    await click(button("Undo"));
+    expect(api.setTaskVerificationStatus).toHaveBeenCalledTimes(1);
+    expect(status()).toContain("Alpha");
+    expect(status()).toContain("Database is locked");
+
+    await click(button("Undo"));
+    await openNote("Alpha");
+    expect(noteInput().value).toBe("Too early");
+  });
+
+  it("still works when the review was already deleted in the drawer", async () => {
+    vi.mocked(api.deleteReview).mockRejectedValueOnce({ code: "not_found", message: "review r1 was not found" });
+    await open();
+    await rejectWithNote("Too early");
+    await click(button("Undo"));
+    expect(row("Alpha")).toBeDefined();
+    expect(document.querySelector("[role=alert]")).toBeNull();
+  });
+
+  it("does not replace a note that was started after the verdict", async () => {
+    await open();
+    await rejectWithNote("Too early");
+    await click(document.querySelector<HTMLElement>("#review-tab-rejected")!);
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Second thought");
+    await click(button("Undo"));
+    await click(document.querySelector<HTMLElement>("#review-tab-unverified")!);
+    expect(noteInput().value).toBe("Second thought");
+  });
+});
+
+describe("errors of several tasks", () => {
+  it("shows each error until that task is tried again", async () => {
+    vi.mocked(api.setTaskVerificationStatus)
+      .mockRejectedValueOnce(new Error("First failure"))
+      .mockRejectedValueOnce(new Error("Second failure"));
+    await open();
+    for (const name of ["Alpha", "Beta", "Gamma"]) await click(inRow(name, ".rv-row-actions .is-approve"));
+    expect(row("Alpha")!.textContent).toContain("First failure");
+    expect(row("Beta")!.textContent).toContain("Second failure");
+  });
+
+  it("names the task of an error whose row is hidden", async () => {
+    vi.mocked(api.setTaskVerificationStatus).mockRejectedValueOnce(new Error("First failure"));
+    await open();
+    await click(inRow("Alpha", ".rv-row-actions .is-approve"));
+    await click(document.querySelector<HTMLElement>("#review-tab-approved")!);
+    expect(document.querySelector("[role=status]")!.textContent).toMatch(/Alpha.*First failure/);
+  });
+});
+
+describe("the focus of an open note", () => {
+  it("goes to the text when the note is opened, not when its row comes back", async () => {
+    await open();
+    await openNote("Alpha");
+    expect(document.activeElement).toBe(noteInput());
+    await click(button("Filters"));
+    const search = document.querySelector<HTMLInputElement>("#reviews-filter-drawer input")!;
+    search.focus();
+    await typeInto(search, "beta");
+    expect(noteInput()).toBeNull();
+    await typeInto(search, "");
+    expect(noteInput()).not.toBeNull();
+    expect(document.activeElement).toBe(search);
   });
 });

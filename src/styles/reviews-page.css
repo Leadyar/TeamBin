@@ -354,6 +354,7 @@
 
 :root .reviews-stage .rv-score {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
   color: var(--muted);
@@ -392,7 +393,8 @@
   z-index: 2;
   inset-block-end: var(--space-4);
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 
 :root .reviews-stage .rv-notice {
@@ -414,6 +416,11 @@
 :root .reviews-stage .rv-notice.is-error {
   border-color: var(--danger-border);
   color: var(--danger-text);
+}
+
+:root .reviews-stage .rv-notice.is-error .rv-notice-text {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 :root .reviews-stage .rv-notice-text {
@@ -446,6 +453,11 @@
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 720px) {
+  /* Five touch-sized scores fit on one line without their label. */
+  :root .reviews-stage .rv-score > span {
+    flex-basis: 100%;
+  }
+
   :root .reviews-stage .rv-row {
     grid-template-columns: 3px 28px minmax(0, 1fr);
   }
@@ -453,10 +465,5 @@
   :root .reviews-stage .rv-row-actions {
     grid-column: 3;
     flex-wrap: wrap;
-  /* Five touch-sized scores fit on one line without their label. */
-  :root .reviews-stage .rv-score > span {
-    flex-basis: 100%;
-  }
-
   }
 }

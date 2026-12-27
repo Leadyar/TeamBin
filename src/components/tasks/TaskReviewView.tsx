@@ -91,7 +91,8 @@ export function TaskReviewView({
   const [noteTaskId, setNoteTaskId] = useState<string | null>(null);
   /** Unsent notes by task, so closing a note or changing the tab does not lose the text. */
   const [drafts, setDrafts] = useState<ReadonlyMap<string, ReviewDraft>>(new Map());
-  const [error, setError] = useState<{ taskId: string; message: string } | null>(null);
+  /** Why the last change of a task failed, by task. */
+  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(new Map());
 
   /** The last verdict, so it can be confirmed and undone after its row has left the tab. */
   const [notice, setNotice] = useState<{
@@ -99,6 +100,13 @@ export function TaskReviewView({
     verdict: TaskInstance["verificationStatus"];
     review: { id: string; draft: ReviewDraft } | null;
   } | null>(null);
+
+  /** Undo restores the status before the verdict, so it is only for a task that still has the verdict. */
+  const currentNotice =
+    notice &&
+    tasks.some((task) => task.id === notice.task.id && task.verificationStatus === notice.verdict)
+      ? notice
+      : null;
 
   /** Tasks to focus after a change, best first: its row may be gone with the focused button. */
   const focusAfterChange = useRef<string[] | null>(null);
@@ -202,15 +210,23 @@ export function TaskReviewView({
     setSortBy("smart");
   }
 
+  function clearError(taskId: string) {
+    setErrors((curr) => {
+      const next = new Map(curr);
+      next.delete(taskId);
+      return next;
+    });
+  }
+
   /** Runs one change of a task: its row is busy meanwhile and shows the error. */
   async function runForTask(taskId: string, change: () => Promise<void>) {
     if (busyTaskIds.has(taskId)) return;
     setBusyTaskIds((curr) => new Set(curr).add(taskId));
-    setError(null);
+    clearError(taskId);
     try {
       await change();
     } catch (reason) {
-      setError({ taskId, message: formatCommandError(reason) });
+      setErrors((curr) => new Map(curr).set(taskId, formatCommandError(reason)));
     } finally {
       setBusyTaskIds((curr) => {
         const next = new Set(curr);
@@ -221,9 +237,12 @@ export function TaskReviewView({
   }
 
   function applyVerdict(updated: TaskInstance) {
-    const ids = groups.flatMap((group) => group.items.map((item) => item.id));
-    const at = ids.indexOf(updated.id);
-    focusAfterChange.current = [updated.id, ...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()];
+    // WebKit does not focus a button on click; then there is no focus to keep.
+    if (document.activeElement !== document.body) {
+      const ids = groups.flatMap((group) => group.items.map((item) => item.id));
+      const at = ids.indexOf(updated.id);
+      focusAfterChange.current = [updated.id, ...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()];
+    }
     onTaskUpdated(updated);
   }
 
@@ -236,17 +255,23 @@ export function TaskReviewView({
   });
 
   function handleUndo() {
-    if (!notice) return;
-    const { task, review } = notice;
+    if (!currentNotice) return;
+    const { task, review } = currentNotice;
     void runForTask(task.id, async () => {
-      const updated = await setTaskVerificationStatus(workspaceId, task.id, task.verificationStatus);
-      setNotice(null);
-      applyVerdict(updated);
       if (review) {
-        await deleteReview(workspaceId, review.id);
-        setDraft(task.id, review.draft);
+        await deleteReview(workspaceId, review.id).catch((reason: unknown) => {
+          // Already deleted in the task drawer: nothing is left to take back.
+          if ((reason as { code?: string } | null)?.code !== "not_found") throw reason;
+        });
+        // Undo can be tried again if the verdict fails below, but the review is gone.
+        setNotice((curr) => (curr?.task.id === task.id ? { ...curr, review: null } : curr));
+        // A note that was started since then is newer than the one that comes back.
+        setDrafts((curr) => (curr.get(task.id)?.note.trim() ? curr : new Map(curr).set(task.id, review.draft)));
         onReviewsChanged?.();
       }
+      const updated = await setTaskVerificationStatus(workspaceId, task.id, task.verificationStatus);
+      setNotice((curr) => (curr?.task.id === task.id ? null : curr));
+      applyVerdict(updated);
     });
   }
 
@@ -372,8 +397,8 @@ export function TaskReviewView({
     ? `${t(($) => $.common.filters)} · ${showingCount}`
     : t(($) => $.common.filters);
 
-  /** An error whose row is not on screen, e.g. after the tab was changed. */
-  const hiddenError = error && !sortedTasks.some((task) => task.id === error.taskId) ? error.message : null;
+  /** Errors whose row is not on screen, e.g. after the tab was changed. */
+  const hiddenErrors = tasks.filter((task) => errors.has(task.id) && !sortedTasks.includes(task));
 
   const summary = t(($) => $.reviewsHub.summary, {
     waiting: numFmt.format(stats.unverified),
@@ -587,7 +612,7 @@ export function TaskReviewView({
                         ageTitle={age.title}
                         workspaceTimezone={workspaceTimezone}
                         busy={busyTaskIds.has(task.id)}
-                        error={error?.taskId === task.id ? error.message : null}
+                        error={errors.get(task.id) ?? null}
                         noteOpen={noteTaskId === task.id}
                         draft={drafts.get(task.id) ?? EMPTY_REVIEW_DRAFT}
                         onDraftChange={(draft) => setDraft(task.id, draft)}
@@ -606,43 +631,44 @@ export function TaskReviewView({
       </div>
 
       <div className="rv-notice-region" role="status">
-        {hiddenError ? (
-          <div className="rv-notice is-error">
-            <span className="rv-notice-text">{hiddenError}</span>
+        {hiddenErrors.map((task) => (
+          <div key={task.id} className="rv-notice is-error">
+            <span className="rv-notice-text">
+              <bdi dir="auto">{titleOf(task)}</bdi>: {errors.get(task.id)}
+            </span>
             <button
               type="button"
               className="rv-icon-btn"
               aria-label={t(($) => $.common.dismissError)}
-              onClick={() => setError(null)}
+              onClick={() => clearError(task.id)}
             >
               <XIcon size={14} />
             </button>
           </div>
-        ) : (
-          notice && (
-            <div className="rv-notice">
-              <span className="rv-notice-text">
-                {t(($) => $.reviewsHub.notice[notice.verdict], { title: titleOf(notice.task) })}
-              </span>
-              <button
-                type="button"
-                className="rv-btn"
-                aria-disabled={busyTaskIds.has(notice.task.id)}
-                onClick={handleUndo}
-              >
-                <RotateCcwIcon size={14} />
-                <span>{t(($) => $.reviewsHub.undoBtn)}</span>
-              </button>
-              <button
-                type="button"
-                className="rv-icon-btn"
-                aria-label={t(($) => $.common.dismissFeedback)}
-                onClick={() => setNotice(null)}
-              >
-                <XIcon size={14} />
-              </button>
-            </div>
-          )
+        ))}
+        {currentNotice && (
+          <div className="rv-notice">
+            <span className="rv-notice-text">
+              {t(($) => $.reviewsHub.notice[currentNotice.verdict], { title: titleOf(currentNotice.task) })}
+            </span>
+            <button
+              type="button"
+              className="rv-btn"
+              aria-disabled={busyTaskIds.has(currentNotice.task.id)}
+              onClick={handleUndo}
+            >
+              <RotateCcwIcon size={14} />
+              <span>{t(($) => $.reviewsHub.undoBtn)}</span>
+            </button>
+            <button
+              type="button"
+              className="rv-icon-btn"
+              aria-label={t(($) => $.common.dismissFeedback)}
+              onClick={() => setNotice(null)}
+            >
+              <XIcon size={14} />
+            </button>
+          </div>
         )}
       </div>
     </section>
