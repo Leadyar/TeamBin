@@ -22,7 +22,7 @@ export interface ReviewRowProps {
   onInspect: () => void;
   onVerdict: (verdict: TaskInstance["verificationStatus"]) => void;
   onToggleNote: () => void;
-  onSubmitNote: (verdict: "approved" | "rejected", note: string, score: number) => void;
+  onSubmitNote: (verdict: "approved" | "rejected", note: string, score: number | null) => void;
 }
 
 /** One task in the review queue as a compact row, in the Home task-row style. */
@@ -46,13 +46,13 @@ export function ReviewRow({
   const { t, locale, calendarSystem } = useI18n();
   const numFmt = useMemo(() => new Intl.NumberFormat(intlLocale(locale), { useGrouping: false }), [locale]);
   const [note, setNote] = useState("");
-  const [score, setScore] = useState(5);
+  const [score, setScore] = useState<number | null>(null);
   const noteId = `review-note-drawer-${task.id}`;
 
   useEffect(() => {
     if (!noteOpen) {
       setNote("");
-      setScore(5);
+      setScore(null);
     }
   }, [noteOpen]);
   const lead = assignees[0] ?? null;
@@ -161,9 +161,9 @@ export function ReviewRow({
                     key={s}
                     type="button"
                     aria-pressed={score === s}
-                    aria-label={t(($) => $.reviewsHub.scorePipAria, { score: s })}
+                    aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(s) })}
                     className={`rv-score-pip ${score === s ? "is-active" : ""}`}
-                    onClick={() => setScore(s)}
+                    onClick={() => setScore((curr) => (curr === s ? null : s))}
                   >
                     {numFmt.format(s)}
                   </button>

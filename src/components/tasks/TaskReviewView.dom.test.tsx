@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { createElement, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../lib/tauri";
+import type { Review, TaskInstance, TaskTemplate } from "../../lib/tauri";
+import { button, click, mount, type as typeInto, unmount } from "../../testing";
+import { TaskReviewView } from "./TaskReviewView";
+
+vi.mock("../../lib/tauri", async (original) => ({
+  ...(await original<typeof import("../../lib/tauri")>()),
+  createReview: vi.fn(),
+  deleteReview: vi.fn(),
+  setTaskVerificationStatus: vi.fn(),
+}));
+
+const template = (id: string, name: string) => ({ id, workspaceId: "w1", name }) as TaskTemplate;
+const templates = [template("a", "Alpha"), template("b", "Beta"), template("c", "Gamma")];
+
+function task(id: string, over: Partial<TaskInstance> = {}): TaskInstance {
+  return {
+    id,
+    workspaceId: "w1",
+    templateId: id,
+    checklistInstanceId: null,
+    assigneeId: null,
+    originalDueAt: "2099-01-01T08:00:00Z",
+    dueAt: "2099-01-01T08:00:00Z",
+    deadlineAt: null,
+    executionStatus: "in_progress",
+    verificationStatus: "unverified",
+    importance: "medium",
+    outcomeVisibility: "observable",
+    sortOrder: 0,
+    createdAt: "2026-06-01T08:00:00Z",
+    ...over,
+  };
+}
+
+const sampleReview = { id: "r1", workspaceId: "w1", taskInstanceId: "a" } as Review;
+let stored: TaskInstance[];
+
+/** Holds the tasks like App does, so a verdict moves the row between tabs. */
+function Host() {
+  const [tasks, setTasks] = useState(stored);
+  return createElement(TaskReviewView, {
+    workspaceId: "w1",
+    workspaceTimezone: "UTC",
+    tasks,
+    templates,
+    people: [],
+    taskLabels: [],
+    jiraLinks: [],
+    onInspectTask: vi.fn(),
+    onTaskUpdated: (updated) => setTasks((curr) => curr.map((item) => (item.id === updated.id ? updated : item))),
+  });
+}
+
+const open = () => mount(createElement(Host));
+const row = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>(".rv-row")].find((node) => node.textContent?.includes(name));
+const inRow = (name: string, selector: string) => row(name)!.querySelector<HTMLElement>(selector)!;
+const noteInput = () => document.querySelector<HTMLTextAreaElement>(".rv-note-input")!;
+const openNote = (name: string) => click(inRow(name, "[aria-controls^=review-note]"));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  stored = [task("a"), task("b"), task("c")];
+  vi.mocked(api.createReview).mockResolvedValue(sampleReview);
+  vi.mocked(api.deleteReview).mockResolvedValue();
+  vi.mocked(api.setTaskVerificationStatus).mockImplementation(async (_workspace, id, status) => ({
+    ...stored.find((item) => item.id === id)!,
+    verificationStatus: status,
+  }));
+});
+afterEach(unmount);
+
+describe("a review with a note", () => {
+  it("saves no score unless one is chosen, and a chosen score can be cleared", async () => {
+    await open();
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Needs a test");
+    await click(button("Score 3 of 5"));
+    expect(button("Score 3 of 5").getAttribute("aria-pressed")).toBe("true");
+    await click(button("Score 3 of 5"));
+    await click(button("Reject with note"));
+
+    expect(api.createReview).toHaveBeenCalledWith("w1", "a", "rejected", "Needs a test", null, {
+      qualityScore: null,
+      issueFlag: true,
+    });
+  });
+});

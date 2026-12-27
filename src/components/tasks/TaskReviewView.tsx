@@ -197,7 +197,7 @@ export function TaskReviewView({
     task: TaskInstance,
     verdict: "approved" | "rejected",
     note: string,
-    score: number,
+    score: number | null,
   ) {
     if (!note || busyTaskId) return;
     setBusyTaskId(task.id);
