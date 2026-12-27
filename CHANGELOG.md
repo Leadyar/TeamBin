@@ -8,6 +8,15 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Follow-up updates (2026-12-27)
+
+- A single update on a follow-up can be deleted. The follow-up and its other
+  updates stay.
+- An open follow-up shows its original message in a tinted block, then its
+  updates as a timeline from oldest to newest, then the outcome.
+- The menu of a follow-up is no longer cut off in the board view, or hidden
+  behind the next rows in the list, so "Delete" is always reachable.
+
 ### The TeamBin logo in notifications (2026-12-26)
 
 - Notifications on Windows and Linux show the TeamBin logo, and on Windows also

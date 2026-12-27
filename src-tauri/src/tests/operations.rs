@@ -1441,6 +1441,34 @@ async fn follow_ups_overview_and_blocker_resolution_work_deterministically() {
             .unwrap();
     assert!(blank_notes.is_none());
 
+    // 7b. Delete one update; the action and its other updates stay
+    let mistake = followups::follow_up_add_update(
+        &pool,
+        crate::domain::types::AddFollowUpUpdateInput {
+            workspace_id: ws.id.clone(),
+            follow_up_action_id: action.id.clone(),
+            author_person_id: None,
+            notes: "Written on the wrong follow-up".to_owned(),
+        },
+    )
+    .await
+    .unwrap();
+    let delete_mistake = || crate::domain::types::DeleteFollowUpUpdateInput {
+        workspace_id: ws.id.clone(),
+        id: mistake.id.clone(),
+    };
+    followups::follow_up_delete_update(&pool, delete_mistake())
+        .await
+        .unwrap();
+    let remaining = followups::follow_up_list_updates(&pool, &ws.id, &action.id)
+        .await
+        .unwrap();
+    assert!(remaining.iter().any(|u| u.id == update.id));
+    assert!(remaining.iter().all(|u| u.id != mistake.id));
+    assert!(followups::follow_up_delete_update(&pool, delete_mistake())
+        .await
+        .is_err());
+
     // 8. Delete follow-up actions
     followups::follow_up_action_delete(
         &pool,

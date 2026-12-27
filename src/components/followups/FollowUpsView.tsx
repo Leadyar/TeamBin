@@ -4,6 +4,7 @@ import type {
   FlaggedBlockerItem,
   FollowUpAction,
   FollowUpActionItem,
+  FollowUpUpdate,
   FollowUpsOverview,
   Person,
   TaskInstance,
@@ -14,6 +15,7 @@ import {
   createFollowUpAction,
   createTaskFromFollowUp,
   deleteFollowUpAction,
+  deleteFollowUpUpdate,
   getFollowUpsOverview,
   resolveFlaggedBlocker,
   setFollowUpActionStatus,
@@ -108,7 +110,9 @@ export function FollowUpsView({
 
   const [addUpdateTarget, setAddUpdateTarget] = useState<FollowUpActionItem | null>(null);
   const [editTarget, setEditTarget] = useState<FollowUpActionItem | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<FollowUpActionItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<
+    { type: "action"; item: FollowUpActionItem } | { type: "update"; update: FollowUpUpdate } | null
+  >(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
@@ -233,7 +237,11 @@ export function FollowUpsView({
     if (!deleteTarget || isDeleting) return;
     setIsDeleting(true);
     try {
-      await deleteFollowUpAction(workspaceId, deleteTarget.id);
+      if (deleteTarget.type === "action") {
+        await deleteFollowUpAction(workspaceId, deleteTarget.item.id);
+      } else {
+        await deleteFollowUpUpdate(workspaceId, deleteTarget.update.id);
+      }
       setDeleteTarget(null);
       await loadData();
     } catch (err) {
@@ -400,7 +408,8 @@ export function FollowUpsView({
       setResolveModalTarget({ type: "action", mode: "resolve", item, defaultCreateTask }),
     onOpenAddUpdateModal: setAddUpdateTarget,
     onOpenEditModal: setEditTarget,
-    onDeleteAction: setDeleteTarget,
+    onDeleteAction: (item: FollowUpActionItem) => setDeleteTarget({ type: "action", item }),
+    onDeleteUpdate: (update: FollowUpUpdate) => setDeleteTarget({ type: "update", update }),
     onSelectTask,
     onOpenCreateTaskModal: handleOpenCreateTaskForAction,
   };
@@ -646,8 +655,12 @@ export function FollowUpsView({
           if (!isDeleting) setDeleteTarget(null);
         }}
         titleId="delete-followup-title"
-        title={t(($) => $.followupsHub.deleteConfirmTitle)}
-        subtitle={deleteTarget?.title}
+        title={
+          deleteTarget?.type === "update"
+            ? t(($) => $.followupsHub.deleteUpdateConfirmTitle)
+            : t(($) => $.followupsHub.deleteConfirmTitle)
+        }
+        subtitle={deleteTarget?.type === "action" ? deleteTarget.item.title : undefined}
         icon={<TrashIcon size={18} />}
         iconTone="danger"
         size="sm"
@@ -675,7 +688,16 @@ export function FollowUpsView({
           </div>
         }
       >
-        <p className="followup-delete-confirm-body">{t(($) => $.followupsHub.deleteConfirm)}</p>
+        {deleteTarget?.type === "update" && (
+          <blockquote className="followup-delete-quote">
+            <bdi dir="auto">{deleteTarget.update.notes}</bdi>
+          </blockquote>
+        )}
+        <p className="followup-delete-confirm-body">
+          {deleteTarget?.type === "update"
+            ? t(($) => $.followupsHub.deleteUpdateConfirm)
+            : t(($) => $.followupsHub.deleteConfirm)}
+        </p>
       </FollowUpModalShell>
     </section>
   );

@@ -137,6 +137,19 @@ pub async fn follow_up_add_update(
 }
 
 #[tauri::command]
+pub async fn follow_up_delete_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: DeleteFollowUpUpdateInput,
+) -> Result<(), AppError> {
+    let pool = state.pool().await;
+    let workspace_id = input.workspace_id.clone();
+    followups::follow_up_delete_update(&pool, input).await?;
+    notify_changed(&app, &state, &workspace_id);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn follow_up_list_updates(
     state: State<'_, AppState>,
     workspace_id: String,

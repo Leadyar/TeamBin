@@ -293,6 +293,7 @@ pub fn run() {
             commands::quality::review_list_workspace,
             commands::quality::review_create,
             commands::quality::review_update,
+            commands::quality::follow_up_delete_update,
             commands::quality::review_delete,
             commands::quality::evidence_list,
             commands::quality::evidence_create,

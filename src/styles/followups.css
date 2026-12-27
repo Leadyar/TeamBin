@@ -58,10 +58,12 @@
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  overflow: hidden;
+  /* No overflow clipping: the row menus open past the column's edge. */
 }
 
 .kanban-column-header {
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -793,4 +795,17 @@
     transition: none !important;
     animation: none !important;
   }
+}
+
+.followup-delete-quote {
+  max-height: 8rem;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  border-inline-start: 3px solid var(--danger);
+  background: var(--danger-soft);
+  color: var(--text);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

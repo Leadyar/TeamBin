@@ -6,9 +6,9 @@ use crate::application::operations::{ensure_task, quick_create_task};
 use crate::application::workspace::{ensure_person, ensure_workspace};
 use crate::domain::types::{
     AddFollowUpUpdateInput, CreateFollowUpActionInput, CreateTaskFromFollowUpInput,
-    DeleteFollowUpActionInput, FlaggedBlockerItem, FollowUpAction, FollowUpActionItem,
-    FollowUpUpdate, FollowUpsOverview, QuickCreateTaskInput, ResolveBlockerInput,
-    SetFollowUpActionStatusInput, TaskInput, UpdateFollowUpActionInput,
+    DeleteFollowUpActionInput, DeleteFollowUpUpdateInput, FlaggedBlockerItem, FollowUpAction,
+    FollowUpActionItem, FollowUpUpdate, FollowUpsOverview, QuickCreateTaskInput,
+    ResolveBlockerInput, SetFollowUpActionStatusInput, TaskInput, UpdateFollowUpActionInput,
 };
 use crate::domain::{parse_due_at, required};
 use crate::error::AppError;
@@ -456,6 +456,23 @@ pub async fn follow_up_add_update(
         notes,
         created_at: now,
     })
+}
+
+pub async fn follow_up_delete_update(
+    pool: &SqlitePool,
+    input: DeleteFollowUpUpdateInput,
+) -> Result<(), AppError> {
+    ensure_workspace(pool, &input.workspace_id).await?;
+    let res = sqlx::query("DELETE FROM follow_up_updates WHERE id = ? AND workspace_id = ?")
+        .bind(&input.id)
+        .bind(&input.workspace_id)
+        .execute(pool)
+        .await?;
+
+    if res.rows_affected() == 0 {
+        return Err(AppError::not_found("follow-up update", &input.id));
+    }
+    Ok(())
 }
 
 pub async fn follow_up_list_updates(

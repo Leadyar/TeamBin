@@ -1574,6 +1574,7 @@ export default interface Resources {
         "documentSource": "source folder",
         "evidence": "evidence item",
         "followUpAction": "follow-up",
+        "followUpUpdate": "update of the follow-up",
         "historyEvent": "history event",
         "holiday": "Holiday",
         "jiraConnection": "Jira connection",
@@ -1804,6 +1805,9 @@ export default interface Resources {
       "descriptionOptionalLabel": "Details (optional)",
       "descriptionPlaceholder": "Context, next step, or who you are waiting on...",
       "dueBucket": {
+      "deleteUpdate": "Delete update",
+      "deleteUpdateConfirm": "Only this update is removed. The follow-up and its other updates stay.",
+      "deleteUpdateConfirmTitle": "Delete this update?",
         "later": "Later",
         "overdue": "Overdue",
         "today": "Due today",
