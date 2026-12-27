@@ -690,6 +690,7 @@ textarea {
   z-index: 2;
   inset-block-end: var(--space-4);
   display: flex;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
 }
