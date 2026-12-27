@@ -4,9 +4,10 @@
 
 use super::analytics_dataset::seed;
 use super::support::temp_pool;
-use crate::application::analytics;
+use crate::application::{analytics, operations};
 use crate::domain::types::{
-    PersonalKpiAnalysis, PersonalKpiAnalysisInput, PersonalReportThresholds,
+    ExecutionStageTransition, PersonalKpiAnalysis, PersonalKpiAnalysisInput,
+    PersonalReportThresholds, TransitionTaskExecutionInput,
 };
 use sqlx::SqlitePool;
 
@@ -292,4 +293,63 @@ async fn saved_reports_from_before_the_rework_still_load() {
     let parsed: PersonalKpiAnalysis = serde_json::from_value(legacy).unwrap();
     assert_eq!(parsed.thresholds, PersonalReportThresholds::default());
     assert_eq!(parsed.as_of, "");
+}
+
+/// The whole path: a person moves a task through every status, testing sends
+/// it back once, and the report shows the time of each stage.
+#[tokio::test]
+async fn a_task_moved_through_every_stage_is_reported_with_those_times() {
+    let pool = temp_pool().await;
+    seed(&pool).await;
+    sqlx::query(
+        "INSERT INTO task_instances (id, workspace_id, template_id, assignee_ids, original_due_at, due_at, execution_status, created_at, updated_at)
+         VALUES ('full', 'w', 'tpl', '[\"ana\"]', '2026-03-13T18:00:00+00:00', '2026-03-13T18:00:00+00:00', 'pending', '2026-03-08T00:00:00+00:00', '2026-03-08T00:00:00+00:00')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    for (status, at) in [
+        ("in_progress", "2026-03-08T06:00:00Z"),
+        ("ready_for_qa", "2026-03-09T06:00:00Z"),
+        ("in_progress", "2026-03-09T16:00:00Z"),
+        ("ready_for_qa", "2026-03-10T00:00:00Z"),
+        ("ready_for_deploy", "2026-03-10T05:00:00Z"),
+        ("completed", "2026-03-10T08:00:00Z"),
+    ] {
+        operations::task_transition_execution(
+            &pool,
+            TransitionTaskExecutionInput {
+                workspace_id: "w".to_owned(),
+                task_id: "full".to_owned(),
+                target_status: status.to_owned(),
+                stages: vec![ExecutionStageTransition {
+                    status: status.to_owned(),
+                    occurred_at: at.to_owned(),
+                }],
+                cancellation_reason: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+
+    let analysis = report(&pool, "weekly", None).await;
+    let ana = &analysis.people[0];
+    let task = ana.tasks.iter().find(|t| t.task_id == "full").unwrap();
+    let hours = |minutes: Option<i64>| minutes.map(|minutes| minutes / 60);
+    assert_eq!(hours(task.waiting_time_minutes), Some(6));
+    // 24 hours, and 8 more after testing sent it back.
+    assert_eq!(hours(task.dev_time_minutes), Some(32));
+    assert_eq!(hours(task.qa_time_minutes), Some(15));
+    assert_eq!(hours(task.deploy_time_minutes), Some(3));
+    assert_eq!(hours(task.total_time_minutes), Some(32 + 15 + 3));
+
+    let testing = &ana.flow.stages[2];
+    assert_eq!((testing.sample_size, testing.within_limit_count), (1, 1));
+    // The seeded task waited 27 hours for release against a limit of 24.
+    let release = &ana.flow.stages[3];
+    assert_eq!((release.sample_size, release.within_limit_count), (2, 1));
+    let inputs = &ana.scorecard.dimensions[3].inputs;
+    assert!(inputs.iter().any(|input| input.key == "testing_within"));
+    assert!(inputs.iter().all(|input| !input.key.contains("waiting")));
 }
