@@ -252,7 +252,7 @@ describe("Follow-ups redesigned components", () => {
 
     expect(markup).toContain("Payment Gateway Integration");
     expect(markup).toContain("Sara Tehrani");
-    expect(markup).toMatch(/<button type="button" class="fu-meta-link">[^<]*linked/);
+    expect(markup).toMatch(/<button type="button" class="fu-meta-link">[^<]*follow-up/);
     expect(markup).toContain("Urgent");
     expect(markup).not.toContain(">critical<");
   });

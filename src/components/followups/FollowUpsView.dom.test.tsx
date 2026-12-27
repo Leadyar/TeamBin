@@ -289,7 +289,7 @@ describe("filters of the follow-ups page", () => {
     stored.flaggedBlockers = [blocker];
     stored.followUpActions = [followUp("d", "Delta", { status: "completed", taskInstanceId: "t1" })];
     await open();
-    await click(button("1 linked action"));
+    await click(button("1 follow-up"));
     expect(tab("archive").getAttribute("aria-selected")).toBe("true");
     expect(row("Delta")).toBeDefined();
   });
@@ -299,9 +299,9 @@ describe("filters of the follow-ups page", () => {
     try {
       stored.followUpActions = [followUp("a", "Alpha", { dueAt: "2026-06-10T08:01:30Z" })];
       await open();
-      expect(row("Alpha")!.textContent).not.toContain("Overdue");
+      expect(row("Alpha")!.querySelector(".is-overdue")).toBeNull();
       await act(async () => vi.advanceTimersByTime(120_000));
-      expect(row("Alpha")!.textContent).toContain("Overdue");
+      expect(row("Alpha")!.querySelector(".is-overdue")).not.toBeNull();
     } finally {
       await unmount();
       vi.useRealTimers();

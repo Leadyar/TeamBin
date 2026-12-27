@@ -90,7 +90,9 @@ export function BlockerRow({
             <LinkIcon size={11} />
             <bdi dir="auto">{item.taskTitle || t(($) => $.followupsHub.fallbackTaskTitle)}</bdi>
           </button>
-          <span className="fu-meta-muted">{fmt(item.createdAt)}</span>
+          <span className="fu-meta-muted">
+            {t(($) => $.followupsHub.reportedOn, { date: fmt(item.createdAt) })}
+          </span>
           {reporter && <span className="fu-meta-muted">{getPersonDisplayName(reporter)}</span>}
           {item.linkedFollowUpCount > 0 &&
             (onFilterByTask ? (

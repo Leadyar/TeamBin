@@ -180,7 +180,7 @@
 
 .modal-icon-badge.tone-accent {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--workspace-color-deep, var(--accent));
 }
 
 .modal-icon-badge.tone-green {
@@ -698,7 +698,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.32rem;
-    min-height: 2.4rem;
+    min-height: var(--control-h-lg);
     padding: 0.35rem 0.45rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -777,8 +777,6 @@
 }
 
 @media (max-width: 640px) {
-
-  .followups-search-input,
   .followup-composer-title,
   .followup-composer-desc,
   .task-picker-search-input {
@@ -787,10 +785,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .followup-card,
-  .blocker-card,
-  .followups-tab-pill,
-  .followups-kpi-pill,
   .followups-filter-drawer {
     transition: none !important;
     animation: none !important;

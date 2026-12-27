@@ -127,6 +127,7 @@ export function FollowUpRow({
   const tone = followUpPriorityToImportance(item.priority);
   const fmt = (iso: string) => formatInWorkspaceTimezone(iso, workspaceTimezone, locale, calendarSystem);
 
+  const isHighPriority = item.priority === "urgent" || item.priority === "high";
   const priorityLabel =
     item.priority === "urgent"
       ? t(($) => $.followupsHub.priorityUrgent)
@@ -189,6 +190,11 @@ export function FollowUpRow({
           <span className="fu-row-title">
             <bdi id={titleId} dir="auto">{item.title}</bdi>
           </span>
+          {isHighPriority ? (
+            <span className="fu-tag">{priorityLabel}</span>
+          ) : (
+            <span className="sr-only">{priorityLabel}</span>
+          )}
           {item.status === "in_progress" && !compact && (
             <span className="fu-tag is-progress">{t(($) => $.followupsHub.stageInProgress)}</span>
           )}
@@ -196,8 +202,7 @@ export function FollowUpRow({
         </div>
 
         <div className="fu-row-meta">
-          <span className="sr-only">{priorityLabel}</span>
-          {item.taskInstanceId ? (
+          {item.taskInstanceId && (
             <button
               type="button"
               className="fu-meta-link"
@@ -207,8 +212,6 @@ export function FollowUpRow({
               <LinkIcon size={11} />
               <bdi dir="auto">{item.taskTitle || t(($) => $.followupsHub.fallbackTaskTitle)}</bdi>
             </button>
-          ) : (
-            <span className="fu-meta-muted">{t(($) => $.followupsHub.standaloneActionBadge)}</span>
           )}
           {item.resultingTaskInstanceId && (
             <button
@@ -224,7 +227,8 @@ export function FollowUpRow({
           {item.dueAt && (
             <span className={`fu-meta-due ${isOverdue ? "is-overdue" : ""}`}>
               <ClockIcon size={11} />
-              {isOverdue && <span>{t(($) => $.common.overdue)} ·</span>}
+              {/* In the list the heading of the group says it. */}
+              {isOverdue && compact && <span>{t(($) => $.common.overdue)} ·</span>}
               <span>{fmt(item.completedAt && !isActive ? item.completedAt : item.dueAt)}</span>
             </span>
           )}
