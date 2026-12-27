@@ -52,6 +52,7 @@ function Host() {
     tasks,
     templates,
     people: [],
+    todayKey: "2026-12-27",
     taskLabels: [],
     jiraLinks: [{ id: "j1", taskInstanceId: "a", issueKey: "TP-1", issueUrl: "https://jira.test/TP-1" } as TaskJiraLink],
     reviews,

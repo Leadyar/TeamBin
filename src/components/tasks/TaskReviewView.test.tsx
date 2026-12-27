@@ -91,6 +91,7 @@ describe("TaskReviewView", () => {
       createElement(TaskReviewView, {
         workspaceId: "w1",
         workspaceTimezone: "UTC",
+        todayKey: "2026-12-27",
         tasks: sampleTasks,
         templates: [sampleTemplate],
         people: samplePeople,
@@ -118,13 +119,13 @@ describe("TaskReviewView", () => {
     expect(html).toContain('aria-controls="reviews-filter-drawer"');
     expect(html).toContain('aria-expanded="false"');
 
-    // Tabpanel + stage group + review row with Jira key, verdict aria-pressed, and note aria-expanded
+    // Tabpanel + stage group + review row with Jira key, verdict buttons, and note aria-expanded
     expect(html).toContain('id="reviews-main-panel"');
     expect(html).toContain('role="tabpanel"');
     expect(html).toContain('aria-labelledby="review-tab-unverified"');
     expect(html).toContain("Verify release candidate");
     expect(html).toContain("TP-101");
-    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain("Approve");
     expect(html).toContain('aria-controls="review-note-drawer-t-1"');
     expect(html).toContain("is-non-observable");
     expect(html).toContain("rv-group is-ready_for_deploy");
@@ -135,6 +136,7 @@ describe("TaskReviewView", () => {
       createElement(TaskReviewView, {
         workspaceId: "w1",
         workspaceTimezone: "UTC",
+        todayKey: "2026-12-27",
         tasks: [],
         templates: [],
         people: [],

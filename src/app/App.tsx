@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { emit, listen } from "@tauri-apps/api/event";
 import {
   createWorkspace,
@@ -152,6 +152,11 @@ export default function App() {
     setMyTeam,
   } = useWorkspaceData();
   const [activeScreen, setActiveScreen] = useState<ScreenId>("today");
+  /** The workspace on screen now, to drop a response that arrives after a switch. */
+  const shownWorkspaceId = useRef(activeWorkspaceId);
+  useEffect(() => {
+    shownWorkspaceId.current = activeWorkspaceId;
+  }, [activeWorkspaceId]);
   // Opens the Meetings screen on a note, a person's next 1:1, or an event's notes.
   const [meetingsRequest, setMeetingsRequest] = useState<MeetingsRequest | null>(null);
   const clearMeetingsRequest = useCallback(() => setMeetingsRequest(null), []);
@@ -668,7 +673,12 @@ export default function App() {
 
   /** Loads the reviews again: task rows show their count, the review page the last note. */
   function refreshReviews() {
-    if (activeWorkspaceId) void listWorkspaceReviews(activeWorkspaceId).then(setReviews).catch(() => undefined);
+    if (!activeWorkspaceId) return;
+    void listWorkspaceReviews(activeWorkspaceId)
+      .then((next) => {
+        if (shownWorkspaceId.current === activeWorkspaceId) setReviews(next);
+      })
+      .catch(() => undefined);
   }
 
   const pendingReviewCount = useMemo(
@@ -907,9 +917,11 @@ export default function App() {
 
             {activeScreen === "reviews" && activeWorkspace && (
               <TaskReviewView
+                key={activeWorkspace.id}
                 workspaceId={activeWorkspace.id}
                 workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
+                todayKey={todayKey}
                 tasks={tasks}
                 templates={taskTemplates}
                 people={people}
@@ -924,7 +936,9 @@ export default function App() {
                 }}
                 onTaskUpdated={(updated) => {
                   setTasks((curr) => curr.map((t) => (t.id === updated.id ? updated : t)));
-                  void listTasks(activeWorkspace.id).then(setTasks);
+                  void listTasks(activeWorkspace.id).then((next) => {
+                    if (shownWorkspaceId.current === activeWorkspace.id) setTasks(next);
+                  });
                 }}
               />
             )}

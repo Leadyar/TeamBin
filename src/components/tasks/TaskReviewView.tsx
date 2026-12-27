@@ -43,6 +43,7 @@ export interface TaskReviewViewProps {
   workspaceId: string;
   workspaceName?: string;
   workspaceTimezone: string;
+  todayKey: string;
   tasks: TaskInstance[];
   templates: TaskTemplate[];
   people: Person[];
@@ -60,6 +61,7 @@ export function TaskReviewView({
   workspaceId,
   workspaceName,
   workspaceTimezone,
+  todayKey,
   tasks,
   templates,
   people,
@@ -75,10 +77,6 @@ export function TaskReviewView({
   const numFmt = useMemo(
     () => new Intl.NumberFormat(intlLocale(locale), { useGrouping: false }),
     [locale],
-  );
-  const todayKey = useMemo(
-    () => dateKeyInTimezone(new Date().toISOString(), workspaceTimezone),
-    [workspaceTimezone],
   );
 
   const [activeTab, setActiveTab] = useState<ReviewFilterTab>("unverified");
