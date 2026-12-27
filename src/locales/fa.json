@@ -593,6 +593,14 @@
     "discardQuestion": "از نوشته‌تان صرف‌نظر می‌کنید؟",
     "keepEditing": "ادامه ویرایش",
     "discardBtn": "صرف‌نظر",
+    "loadFailed": "پیگیری‌ها بارگذاری نشدند.",
+    "notice": {
+      "open": "بازگشایی شد: {{title}}",
+      "in_progress": "شروع شد: {{title}}",
+      "completed": "تکمیل شد: {{title}}",
+      "cancelled": "لغو شد: {{title}}",
+      "resolved": "برطرف شد: {{title}}"
+    },
     "resolutionNotesOptionalLabel": "خلاصه نتیجه (اختیاری)",
     "cancelAction": "لغو پیگیری"
   },
@@ -2623,7 +2631,8 @@
     "copied": "کپی شد",
     "showAllCount": "نمایش همه ({{count, number}})",
     "showFewer": "نمایش کمتر",
-    "undo": "واگرد"
+    "undo": "واگرد",
+    "retry": "تلاش دوباره"
   },
   "timezones": {
     "Pacific/Honolulu": "هاوایی (هونولولو)",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   CreateTaskOnResolveInput,
   FlaggedBlockerItem,
@@ -38,7 +38,8 @@ import {
 } from "../../lib/followups";
 import { formatCommandError } from "../../lib/format";
 import { intlLocale, useI18n } from "../../lib/i18n";
-import { AlertIcon, TrashIcon } from "../shared/Icons";
+import { AlertIcon, RefreshIcon, RotateCcwIcon, TrashIcon } from "../shared/Icons";
+import { PageNotice, PageNotices } from "../shared/PageNotice";
 import { AddFollowUpUpdateModal } from "./AddFollowUpUpdateModal";
 import { BlockerRow } from "./BlockerRow";
 import { CreateFollowUpModal, type TaskSearchOption } from "./CreateFollowUpModal";
@@ -49,6 +50,8 @@ import { FollowUpsKanbanBoard } from "./FollowUpsKanbanBoard";
 import { FollowUpsToolbar } from "./FollowUpsToolbar";
 import { ResolveFollowUpModal } from "./ResolveFollowUpModal";
 
+const EMPTY_OVERVIEW: FollowUpsOverview = { followUpActions: [], flaggedBlockers: [], updates: [] };
+
 export interface FollowUpsViewProps {
   workspaceId: string;
   workspaceName?: string;
@@ -56,6 +59,8 @@ export interface FollowUpsViewProps {
   people: Person[];
   tasks: TaskInstance[];
   taskTemplates?: TaskTemplate[];
+  /** True while the task drawer is open above the page. */
+  isTaskOpen?: boolean;
   onSelectTask: (taskId: string) => void;
   /** Called with fresh counts after every load, so the shell's badge and Home stay current. */
   onStatsChange?: (stats: FollowUpStats) => void;
@@ -69,6 +74,7 @@ export function FollowUpsView({
   people,
   tasks,
   taskTemplates,
+  isTaskOpen = false,
   onSelectTask,
   onStatsChange,
   onWorkspaceTasksChanged,
@@ -81,13 +87,19 @@ export function FollowUpsView({
   );
 
   // Overview data
-  const [overview, setOverview] = useState<FollowUpsOverview>({
-    followUpActions: [],
-    flaggedBlockers: [],
-    updates: [],
-  });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [overview, setOverview] = useState(EMPTY_OVERVIEW);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Changes of one item: which ones are being saved, and why the last one failed
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
+  const [errors, setErrors] = useState<ReadonlyMap<string, { title: string; message: string }>>(new Map());
+  /** The last change of a status, so it can be confirmed and undone after its row has moved. */
+  const [notice, setNotice] = useState<
+    | { type: "action"; item: FollowUpActionItem; status: FollowUpAction["status"]; canUndo: boolean }
+    | { type: "blocker"; title: string }
+    | null
+  >(null);
 
   // Navigation, Filters & View Mode
   const [activeTab, setActiveTab] = useState<FollowUpTab>("all");
@@ -114,27 +126,33 @@ export function FollowUpsView({
     { type: "action"; item: FollowUpActionItem } | { type: "update"; update: FollowUpUpdate } | null
   >(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const lastLoad = useRef(0);
   const loadData = useCallback(async () => {
-    if (!workspaceId) return;
+    const load = ++lastLoad.current;
     try {
       const data = await getFollowUpsOverview(workspaceId);
+      // A newer load has started since then and knows more.
+      if (load !== lastLoad.current) return;
       setOverview(data);
-      setError(null);
-
-      const nextStats = computeFollowUpStats(data);
-      onStatsChange?.(nextStats);
+      setLoaded(true);
+      setLoadError(null);
+      onStatsChange?.(computeFollowUpStats(data));
     } catch (err) {
-      setError(formatCommandError(err));
-    } finally {
-      setLoading(false);
+      if (load === lastLoad.current) setLoadError(formatCommandError(err));
     }
   }, [workspaceId, onStatsChange]);
 
+  // The task drawer can change follow-ups and blockers, so load again when it closes.
   useEffect(() => {
-    setLoading(true);
+    if (!isTaskOpen) void loadData();
+  }, [loadData, isTaskOpen]);
+
+  function retryLoad() {
+    setLoadError(null);
     void loadData();
-  }, [loadData]);
+  }
 
   const taskOptions = useMemo<TaskSearchOption[]>(() => {
     const tplMap = new Map(taskTemplates?.map((tpl) => [tpl.id, tpl.name]) ?? []);
@@ -233,33 +251,87 @@ export function FollowUpsView({
     await loadData();
   }
 
+  /** Rows to focus once the list is loaded, best first: a changed row can leave the list. */
+  const rowsToFocus = useRef<string[] | null>(null);
+
+  function focusRowAfterLoad(itemId: string) {
+    const ids = [...document.querySelectorAll<HTMLElement>(".followups-panel .fu-row")].map((row) => row.dataset.id!);
+    const at = ids.indexOf(itemId);
+    rowsToFocus.current = [itemId, ...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()];
+  }
+
+  const isDialogOpen = Boolean(resolveModalTarget || deleteTarget);
+  useEffect(() => {
+    // An open dialog keeps the focus, and gives it back when it closes.
+    if (!rowsToFocus.current || isDialogOpen) return;
+    const ids = rowsToFocus.current;
+    rowsToFocus.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const rows = new Map(
+      [...document.querySelectorAll<HTMLElement>(".followups-panel .fu-row")].map((row) => [row.dataset.id, row]),
+    );
+    const row = ids.map((id) => rows.get(id)).find(Boolean);
+    const target = row?.querySelector<HTMLElement>(".fu-btn.is-primary, .fu-menu-wrap button");
+    (target ?? document.getElementById(`followups-tab-${activeTab}`))?.focus();
+  }, [overview, isDialogOpen]);
+
+  function openDelete(target: NonNullable<typeof deleteTarget>) {
+    setDeleteError(null);
+    setDeleteTarget(target);
+  }
+
   async function handleConfirmDelete() {
     if (!deleteTarget || isDeleting) return;
     setIsDeleting(true);
+    setDeleteError(null);
     try {
       if (deleteTarget.type === "action") {
+        focusRowAfterLoad(deleteTarget.item.id);
         await deleteFollowUpAction(workspaceId, deleteTarget.item.id);
       } else {
+        focusRowAfterLoad(deleteTarget.update.followUpActionId);
         await deleteFollowUpUpdate(workspaceId, deleteTarget.update.id);
       }
-      setDeleteTarget(null);
       await loadData();
+      setDeleteTarget(null);
     } catch (err) {
-      setError(formatCommandError(err));
+      setDeleteError(formatCommandError(err));
     } finally {
       setIsDeleting(false);
     }
   }
 
+  function clearError(itemId: string) {
+    setErrors((curr) => {
+      const next = new Map(curr);
+      next.delete(itemId);
+      return next;
+    });
+  }
+
   async function handleAdvanceStatus(
     item: FollowUpActionItem,
     nextStatus: FollowUpAction["status"],
+    isUndo = false,
   ) {
+    if (busyIds.has(item.id)) return;
+    setBusyIds((curr) => new Set(curr).add(item.id));
+    clearError(item.id);
+    if (document.activeElement !== document.body) focusRowAfterLoad(item.id);
     try {
       await setFollowUpActionStatus(workspaceId, item.id, nextStatus);
+      // Going back to "completed" would set a new completion date, so that is not offered.
+      const canUndo = item.status !== "completed";
+      if (!isUndo) setNotice({ type: "action", item, status: nextStatus, canUndo });
       await loadData();
     } catch (err) {
-      setError(formatCommandError(err));
+      setErrors((curr) => new Map(curr).set(item.id, { title: item.title, message: formatCommandError(err) }));
+    } finally {
+      setBusyIds((curr) => {
+        const next = new Set(curr);
+        next.delete(item.id);
+        return next;
+      });
     }
   }
 
@@ -268,24 +340,20 @@ export function FollowUpsView({
     createTaskData?: CreateTaskOnResolveInput | null,
   ) {
     if (!resolveModalTarget) return;
+    const { item } = resolveModalTarget;
+    focusRowAfterLoad(item.id);
     if (resolveModalTarget.type === "action") {
-      await setFollowUpActionStatus(
-        workspaceId,
-        resolveModalTarget.item.id,
-        "completed",
-        resolutionNotes,
-        createTaskData,
-      );
+      await setFollowUpActionStatus(workspaceId, item.id, "completed", resolutionNotes, createTaskData);
+      // Undo would leave the new task behind.
+      const canUndo = !createTaskData;
+      setNotice({ type: "action", item: resolveModalTarget.item, status: "completed", canUndo });
+      clearError(item.id);
       if (createTaskData) {
         onWorkspaceTasksChanged?.();
       }
     } else {
-      await resolveFlaggedBlocker(
-        workspaceId,
-        resolveModalTarget.item.id,
-        resolveModalTarget.item.itemKind,
-        resolutionNotes,
-      );
+      await resolveFlaggedBlocker(workspaceId, item.id, resolveModalTarget.item.itemKind, resolutionNotes);
+      setNotice({ type: "blocker", title: resolveModalTarget.item.notes });
       onWorkspaceTasksChanged?.();
     }
     await loadData();
@@ -335,6 +403,13 @@ export function FollowUpsView({
     setTaskFilterTitle(taskTitle);
     setFilters((curr) => ({ ...curr, taskFilterId: taskId }));
   }
+
+  /** Undo is only for a follow-up that still has the status from the message. */
+  const currentNotice =
+    notice?.type !== "action" ||
+    overview.followUpActions.some((entry) => entry.id === notice.item.id && entry.status === notice.status)
+      ? notice
+      : null;
 
   const nowIso = new Date().toISOString();
 
@@ -408,8 +483,8 @@ export function FollowUpsView({
       setResolveModalTarget({ type: "action", mode: "resolve", item, defaultCreateTask }),
     onOpenAddUpdateModal: setAddUpdateTarget,
     onOpenEditModal: setEditTarget,
-    onDeleteAction: (item: FollowUpActionItem) => setDeleteTarget({ type: "action", item }),
-    onDeleteUpdate: (update: FollowUpUpdate) => setDeleteTarget({ type: "update", update }),
+    onDeleteAction: (item: FollowUpActionItem) => openDelete({ type: "action", item }),
+    onDeleteUpdate: (update: FollowUpUpdate) => openDelete({ type: "update", update }),
     onSelectTask,
     onOpenCreateTaskModal: handleOpenCreateTaskForAction,
   };
@@ -442,21 +517,15 @@ export function FollowUpsView({
           <div className="task-board-title-row">
             <h1 id="followups-heading">{t(($) => $.followupsHub.title)}</h1>
           </div>
-          <p className="task-board-subtitle">{loading ? t(($) => $.followupsHub.subtitle) : summary}</p>
+          <p className="task-board-subtitle">{loaded ? summary : t(($) => $.followupsHub.subtitle)}</p>
         </div>
       </header>
-
-      {error && (
-        <div className="banner-error" role="alert">
-          {error}
-        </div>
-      )}
 
       <div className="today-board-card">
         <FollowUpsToolbar
           activeTab={activeTab}
           onSelectTab={handleTabChange}
-          tabCounts={tabCounts}
+          tabCounts={loaded ? tabCounts : null}
           filters={filters}
           onFiltersChange={updateFilters}
           onResetFilters={handleResetFilters}
@@ -475,17 +544,27 @@ export function FollowUpsView({
           id="followups-main-panel"
           role="tabpanel"
           aria-labelledby={`followups-tab-${activeTab}`}
-          aria-live="polite"
           className="task-board-list-section followups-panel"
         >
-          {loading ? (
-            <div className="task-board-empty empty-calm">
-              <p className="muted">{t(($) => $.followupsHub.loading)}</p>
-            </div>
+          {!loaded ? (
+            loadError ? (
+              <div className="task-board-empty empty-calm" role="alert">
+                <p>{t(($) => $.followupsHub.loadFailed)}</p>
+                <p className="muted">{loadError}</p>
+                <button type="button" className="chip-btn" onClick={retryLoad}>
+                  {t(($) => $.common.retry)}
+                </button>
+              </div>
+            ) : (
+              <div className="task-board-empty empty-calm">
+                <p className="muted">{t(($) => $.followupsHub.loading)}</p>
+              </div>
+            )
           ) : isBoardActive ? (
             <FollowUpsKanbanBoard
               items={boardActions}
               updates={overview.updates}
+              busyIds={busyIds}
               people={people}
               workspaceTimezone={workspaceTimezone}
               {...rowHandlers}
@@ -534,6 +613,7 @@ export function FollowUpsView({
                         key={action.id}
                         item={action}
                         updates={overview.updates}
+                        busy={busyIds.has(action.id)}
                         people={people}
                         workspaceTimezone={workspaceTimezone}
                         {...rowHandlers}
@@ -615,6 +695,7 @@ export function FollowUpsView({
             ? Boolean(resolveModalTarget.defaultCreateTask)
             : false
         }
+        initialNotes={(resolveModalTarget?.type === "action" && resolveModalTarget.item.resolutionNotes) || ""}
         initialTaskTitle={
           resolveModalTarget?.type === "action" ? resolveModalTarget.item.title : ""
         }
@@ -651,9 +732,8 @@ export function FollowUpsView({
       {/* Accessible Delete Confirmation Modal */}
       <FollowUpModalShell
         isOpen={Boolean(deleteTarget)}
-        onClose={() => {
-          if (!isDeleting) setDeleteTarget(null);
-        }}
+        onClose={() => setDeleteTarget(null)}
+        busy={isDeleting}
         titleId="delete-followup-title"
         title={
           deleteTarget?.type === "update"
@@ -693,12 +773,58 @@ export function FollowUpsView({
             <bdi dir="auto">{deleteTarget.update.notes}</bdi>
           </blockquote>
         )}
+        {deleteError && (
+          <div className="error-banner" role="alert">
+            {deleteError}
+          </div>
+        )}
         <p className="followup-delete-confirm-body">
           {deleteTarget?.type === "update"
             ? t(($) => $.followupsHub.deleteUpdateConfirm)
             : t(($) => $.followupsHub.deleteConfirm)}
         </p>
       </FollowUpModalShell>
+
+      <PageNotices>
+        {loaded && loadError && (
+          <PageNotice
+            isError
+            action={{ icon: <RefreshIcon size={14} />, label: t(($) => $.common.retry), onClick: retryLoad }}
+            onDismiss={() => setLoadError(null)}
+          >
+            {t(($) => $.followupsHub.loadFailed)} {loadError}
+          </PageNotice>
+        )}
+        {[...errors].map(([itemId, { title, message }]) => (
+          <PageNotice key={itemId} isError onDismiss={() => clearError(itemId)}>
+            <bdi dir="auto">{title}</bdi>: {message}
+          </PageNotice>
+        ))}
+        {currentNotice && (
+          <PageNotice
+            action={
+              currentNotice.type === "action" && currentNotice.canUndo
+                ? {
+                    icon: <RotateCcwIcon size={14} />,
+                    label: t(($) => $.common.undo),
+                    busy: busyIds.has(currentNotice.item.id),
+                    onClick: () =>
+                      void handleAdvanceStatus(
+                        { ...currentNotice.item, status: currentNotice.status },
+                        currentNotice.item.status,
+                        true,
+                      ),
+                  }
+                : undefined
+            }
+            onDismiss={() => setNotice(null)}
+          >
+            {currentNotice.type === "action"
+              ? t(($) => $.followupsHub.notice[currentNotice.status], { title: currentNotice.item.title })
+              : t(($) => $.followupsHub.notice.resolved, { title: currentNotice.title })}
+          </PageNotice>
+        )}
+      </PageNotices>
     </section>
   );
 }

@@ -111,3 +111,120 @@ describe("a follow-up dialog", () => {
     expect(titleInput().value).toBe("Call the bank");
   });
 });
+
+describe("loading the page", () => {
+  it("tells that the load failed instead of showing an empty list, and tries again", async () => {
+    vi.mocked(api.getFollowUpsOverview).mockRejectedValueOnce(locked);
+    await open();
+    const panel = document.getElementById("followups-main-panel")!;
+    expect(panel.textContent).toContain("Database is locked");
+    expect(panel.textContent).not.toContain("No active");
+    expect(document.querySelector(".task-board-stage-count")).toBeNull();
+    await click(button("Try again"));
+    expect(row("Alpha")).toBeDefined();
+  });
+
+  it("keeps the list when a later load fails", async () => {
+    await open();
+    await open({ isTaskOpen: true });
+    vi.mocked(api.getFollowUpsOverview).mockRejectedValueOnce(locked);
+    await open({ isTaskOpen: false });
+    expect(row("Alpha")).toBeDefined();
+    expect(document.querySelector("[role=status]")!.textContent).toContain("Database is locked");
+  });
+
+  it("loads again when the task drawer closes", async () => {
+    await open({ isTaskOpen: false });
+    await open({ isTaskOpen: true });
+    stored.followUpActions.push(followUp("d", "Delta"));
+    await open({ isTaskOpen: false });
+    expect(row("Delta")).toBeDefined();
+  });
+
+  it("ignores an older load that arrives last", async () => {
+    let finishOld = () => {};
+    vi.mocked(api.getFollowUpsOverview).mockImplementationOnce(
+      () => new Promise((resolve) => (finishOld = () => resolve({ followUpActions: [], flaggedBlockers: [], updates: [] }))),
+    );
+    await open({ isTaskOpen: false });
+    await open({ isTaskOpen: true });
+    await open({ isTaskOpen: false });
+    await act(async () => finishOld());
+    expect(row("Alpha")).toBeDefined();
+  });
+});
+
+describe("the status of a follow-up", () => {
+  const status = () => document.querySelector("[role=status]")!.textContent;
+  const start = (name: string) => row(name)!.querySelector<HTMLElement>(".fu-btn")!;
+  const menuItem = async (name: string, label: string) => {
+    await click(row(name)!.querySelector<HTMLElement>(".fu-menu-wrap button")!);
+    await click(button(label));
+  };
+  const complete = async (name: string, notes: string) => {
+    const opener = row(name)!.querySelector<HTMLElement>(".fu-btn.is-primary")!;
+    opener.focus();
+    await click(opener);
+    const field = dialog()!.querySelector("textarea")!;
+    field.focus();
+    if (notes) await typeInto(field, notes);
+    await click(dialog()!.querySelector<HTMLElement>(".btn-primary")!);
+  };
+
+  it("is saved once when the button is clicked twice", async () => {
+    let finish = () => {};
+    vi.mocked(api.setFollowUpActionStatus).mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(stored.followUpActions[0]))),
+    );
+    await open();
+    await click(start("Alpha"));
+    await click(start("Alpha"));
+    expect(api.setFollowUpActionStatus).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+  });
+
+  it("names the follow-up whose change failed", async () => {
+    vi.mocked(api.setFollowUpActionStatus).mockRejectedValueOnce(locked);
+    await open();
+    await click(start("Beta"));
+    expect(status()).toMatch(/Beta.*Database is locked/);
+  });
+
+  it("can be undone after a cancel", async () => {
+    await open();
+    await menuItem("Alpha", "Cancel follow-up");
+    expect(row("Alpha")).toBeUndefined();
+    expect(status()).toContain("Cancelled: Alpha");
+    await click(button("Undo"));
+    expect(api.setFollowUpActionStatus).toHaveBeenLastCalledWith("w1", "a", "open");
+    expect(row("Alpha")).toBeDefined();
+    expect(status()).toBe("");
+  });
+
+  it("can be completed without a summary, then the focus moves to the next row", async () => {
+    await open();
+    await complete("Alpha", "");
+    expect(row("Alpha")).toBeUndefined();
+    expect(status()).toContain("Completed: Alpha");
+    expect(document.activeElement).toBe(row("Beta")!.querySelector(".fu-btn.is-primary"));
+  });
+
+  it("gives the summary back when a completed follow-up is undone and completed again", async () => {
+    await open();
+    await complete("Alpha", "They paid");
+    await click(button("Undo"));
+    await click(row("Alpha")!.querySelector<HTMLElement>(".fu-btn.is-primary")!);
+    expect(dialog()!.querySelector("textarea")!.value).toBe("They paid");
+  });
+});
+
+describe("deleting a follow-up", () => {
+  it("shows an error in the dialog", async () => {
+    vi.mocked(api.deleteFollowUpAction).mockRejectedValueOnce(locked);
+    await open();
+    await click(row("Alpha")!.querySelector<HTMLElement>(".fu-menu-wrap button")!);
+    await click(button("Delete"));
+    await click(dialog()!.querySelector<HTMLElement>(".btn-danger-solid")!);
+    expect(dialog()!.querySelector("[role=alert]")!.textContent).toBe("Database is locked");
+  });
+});

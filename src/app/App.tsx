@@ -232,6 +232,12 @@ export default function App() {
   );
   const [followUpStats, setFollowUpStats] = useState<FollowUpStats | null>(null);
   const activeFollowUpsCount = followUpStats?.activeTotal ?? 0;
+  const handleFollowUpStats = useCallback(
+    (stats: FollowUpStats) => {
+      if (shownWorkspaceId.current === activeWorkspaceId) setFollowUpStats(stats);
+    },
+    [activeWorkspaceId],
+  );
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">(() =>
     localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light",
@@ -899,19 +905,21 @@ export default function App() {
 
             {activeScreen === "followups" && activeWorkspace && (
               <FollowUpsView
+                key={activeWorkspace.id}
                 workspaceId={activeWorkspace.id}
                 workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
                 people={people}
                 tasks={tasks}
                 taskTemplates={taskTemplates}
+                isTaskOpen={selectedTaskId !== null}
                 onSelectTask={(taskId) => {
                   setSelectedTaskId(taskId);
                   setSelectedTaskTab("overview");
                 }}
-                onStatsChange={setFollowUpStats}
+                onStatsChange={handleFollowUpStats}
                 onWorkspaceTasksChanged={() => {
-                  if (activeWorkspace.id) {
+                  if (shownWorkspaceId.current === activeWorkspace.id) {
                     void loadWorkspaceData(activeWorkspace.id);
                   }
                 }}

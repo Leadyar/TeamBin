@@ -8,7 +8,8 @@ import { FilterIcon, KanbanIcon, ListIcon, PlusIcon, SearchIcon, XIcon } from ".
 export interface FollowUpsToolbarProps {
   activeTab: FollowUpTab;
   onSelectTab: (tab: FollowUpTab) => void;
-  tabCounts: Record<FollowUpTab, number>;
+  /** Null until the list is loaded, so that unknown counts do not look like zero. */
+  tabCounts: Record<FollowUpTab, number> | null;
   filters: FollowUpFilterState;
   onFiltersChange: (next: Partial<FollowUpFilterState>) => void;
   onResetFilters: () => void;
@@ -106,11 +107,13 @@ export function FollowUpsToolbar({
               >
                 {tab.dot && <span className={`task-board-stage-dot ${tab.dot}`} aria-hidden="true" />}
                 <span className="task-board-stage-label">{tab.label}</span>
-                <span
-                  className={`task-board-stage-count ${tab.id === "blockers" && tabCounts.blockers > 0 ? "is-alert" : ""}`}
-                >
-                  {numFmt.format(tabCounts[tab.id])}
-                </span>
+                {tabCounts && (
+                  <span
+                    className={`task-board-stage-count ${tab.id === "blockers" && tabCounts.blockers > 0 ? "is-alert" : ""}`}
+                  >
+                    {numFmt.format(tabCounts[tab.id])}
+                  </span>
+                )}
               </button>
             );
           })}

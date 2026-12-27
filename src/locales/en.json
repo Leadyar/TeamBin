@@ -593,6 +593,14 @@
     "discardQuestion": "Discard what you wrote?",
     "keepEditing": "Keep editing",
     "discardBtn": "Discard",
+    "loadFailed": "The follow-ups could not be loaded.",
+    "notice": {
+      "open": "Reopened: {{title}}",
+      "in_progress": "Started: {{title}}",
+      "completed": "Completed: {{title}}",
+      "cancelled": "Cancelled: {{title}}",
+      "resolved": "Resolved: {{title}}"
+    },
     "resolutionNotesOptionalLabel": "Resolution summary (optional)",
     "cancelAction": "Cancel follow-up"
   },
@@ -2623,7 +2631,8 @@
     "copied": "Copied",
     "showAllCount": "Show all ({{count, number}})",
     "showFewer": "Show fewer",
-    "undo": "Undo"
+    "undo": "Undo",
+    "retry": "Try again"
   },
   "timezones": {
     "Pacific/Honolulu": "Hawaii (Honolulu)",
