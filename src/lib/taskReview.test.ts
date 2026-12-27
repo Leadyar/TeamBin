@@ -58,6 +58,13 @@ describe("taskReview", () => {
     expect(sortReviewableTasks([t1, t2, t3]).map((t) => t.id)).toEqual(["t3", "t2", "t1"]);
   });
 
+  it("puts the unfinished task with the nearest due date first, before importance and verdict", () => {
+    const soon = makeTask({ id: "soon", dueAt: "2026-05-10T10:00:00Z", importance: "low", verificationStatus: "rejected" });
+    const later = makeTask({ id: "later", dueAt: "2026-05-20T10:00:00Z", importance: "critical" });
+    const undated = makeTask({ id: "undated", dueAt: undefined, importance: "critical" });
+    expect(sortReviewableTasks([undated, later, soon]).map((t) => t.id)).toEqual(["soon", "later", "undated"]);
+  });
+
   it("supports due_asc and importance_desc sort modes", () => {
     const lateCritical = makeTask({
       id: "lateCritical",

@@ -74,15 +74,20 @@ export function sortReviewableTasks(
     if (a.executionStatus !== b.executionStatus) {
       return a.executionStatus === "ready_for_deploy" ? -1 : 1;
     }
-    // 2. unverified -> rejected -> approved
+    // 2. Unfinished work: the nearest due date first, so that nothing runs late unseen
+    if (a.executionStatus === "in_progress") {
+      const dueDiff = (a.dueAt || "9999-12-31").localeCompare(b.dueAt || "9999-12-31");
+      if (dueDiff !== 0) return dueDiff;
+    }
+    // 3. unverified -> rejected -> approved
     const vDiff =
       (VERIFICATION_WEIGHT[a.verificationStatus] ?? 9) -
       (VERIFICATION_WEIGHT[b.verificationStatus] ?? 9);
     if (vDiff !== 0) return vDiff;
-    // 3. Higher importance first
+    // 4. Higher importance first
     const iDiff = (IMPORTANCE_WEIGHT[b.importance] ?? 2) - (IMPORTANCE_WEIGHT[a.importance] ?? 2);
     if (iDiff !== 0) return iDiff;
-    // 4. Earlier due date first
+    // 5. Earlier due date first
     return (a.dueAt || a.createdAt).localeCompare(b.dueAt || b.createdAt);
   });
 }
