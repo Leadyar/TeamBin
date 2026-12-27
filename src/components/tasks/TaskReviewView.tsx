@@ -80,9 +80,9 @@ export function TaskReviewView({
   const [searchQuery, setSearchQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [busyTaskIds, setBusyTaskIds] = useState<ReadonlySet<string>>(new Set());
   const [noteTaskId, setNoteTaskId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ taskId: string; message: string } | null>(null);
 
   const tabRefs = useRef<Partial<Record<ReviewFilterTab, HTMLButtonElement | null>>>({});
 
@@ -177,33 +177,37 @@ export function TaskReviewView({
     setSortBy("smart");
   }
 
-  async function handleQuickVerdict(
-    task: TaskInstance,
-    verdict: TaskInstance["verificationStatus"],
-  ) {
-    if (busyTaskId) return;
-    setBusyTaskId(task.id);
+  /** Runs one change of a task: its row is busy meanwhile and shows the error. */
+  async function runForTask(taskId: string, change: () => Promise<void>) {
+    if (busyTaskIds.has(taskId)) return;
+    setBusyTaskIds((curr) => new Set(curr).add(taskId));
     setError(null);
     try {
-      const updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
-      onTaskUpdated(updated);
+      await change();
     } catch (reason) {
-      setError(formatCommandError(reason));
+      setError({ taskId, message: formatCommandError(reason) });
     } finally {
-      setBusyTaskId(null);
+      setBusyTaskIds((curr) => {
+        const next = new Set(curr);
+        next.delete(taskId);
+        return next;
+      });
     }
   }
 
-  async function handleSubmitNoteReview(
+  function handleQuickVerdict(task: TaskInstance, verdict: TaskInstance["verificationStatus"]) {
+    return runForTask(task.id, async () => {
+      onTaskUpdated(await setTaskVerificationStatus(workspaceId, task.id, verdict));
+    });
+  }
+
+  function handleSubmitNoteReview(
     task: TaskInstance,
     verdict: "approved" | "rejected",
     note: string,
     score: number | null,
   ) {
-    if (!note || busyTaskId) return;
-    setBusyTaskId(task.id);
-    setError(null);
-    try {
+    return runForTask(task.id, async () => {
       const review = await createReview(workspaceId, task.id, verdict, note, null, {
         qualityScore: score,
         issueFlag: verdict === "rejected",
@@ -217,12 +221,8 @@ export function TaskReviewView({
         throw reason;
       }
       onTaskUpdated(updated);
-      setNoteTaskId(null);
-    } catch (reason) {
-      setError(formatCommandError(reason));
-    } finally {
-      setBusyTaskId(null);
-    }
+      setNoteTaskId((curr) => (curr === task.id ? null : curr));
+    });
   }
 
   const tabs: Array<{ id: ReviewFilterTab; label: string; count: number; dot?: string }> = [
@@ -323,12 +323,6 @@ export function TaskReviewView({
           <p className="task-board-subtitle">{summary}</p>
         </div>
       </header>
-
-      {error && (
-        <p className="error banner-error" role="alert">
-          {error}
-        </p>
-      )}
 
       <div className="today-board-card">
         <div className="task-board-toolbar">
@@ -516,7 +510,8 @@ export function TaskReviewView({
                         ageText={age.text}
                         ageTitle={age.title}
                         workspaceTimezone={workspaceTimezone}
-                        busy={busyTaskId === task.id}
+                        busy={busyTaskIds.has(task.id)}
+                        error={error?.taskId === task.id ? error.message : null}
                         noteOpen={noteTaskId === task.id}
                         onInspect={() => onInspectTask(task.id)}
                         onVerdict={(verdict) => void handleQuickVerdict(task, verdict)}

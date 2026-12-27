@@ -210,6 +210,13 @@
   font-weight: var(--weight-medium);
 }
 
+:root .reviews-stage .rv-row-error {
+  margin: 0;
+  color: var(--danger-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
 /* ---------- Verdict buttons ---------- */
 :root .reviews-stage .rv-row-actions {
   display: inline-flex;

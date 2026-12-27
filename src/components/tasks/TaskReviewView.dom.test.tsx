@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement, useState } from "react";
+import { act, createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/tauri";
 import type { Review, TaskInstance, TaskTemplate } from "../../lib/tauri";
@@ -103,5 +103,33 @@ describe("a review with a note", () => {
 
     await click(button("Reject with note"));
     expect(row("Alpha")).toBeUndefined();
+  });
+});
+
+describe("a verdict from the row", () => {
+  const approve = (name: string) => click(inRow(name, ".rv-row-actions .is-approve"));
+
+  it("accepts a verdict on another row while the first one is saved", async () => {
+    let finishFirst = () => {};
+    vi.mocked(api.setTaskVerificationStatus).mockImplementationOnce(
+      () => new Promise((resolve) => (finishFirst = () => resolve({ ...stored[0], verificationStatus: "approved" }))),
+    );
+    await open();
+    await approve("Alpha");
+    await approve("Alpha");
+    await approve("Beta");
+    expect(vi.mocked(api.setTaskVerificationStatus).mock.calls.map((call) => call[1])).toEqual(["a", "b"]);
+    expect(row("Beta")).toBeUndefined();
+
+    await act(async () => finishFirst());
+    expect(row("Alpha")).toBeUndefined();
+  });
+
+  it("shows an error in the row that failed", async () => {
+    vi.mocked(api.setTaskVerificationStatus).mockRejectedValueOnce(new Error("Database is locked"));
+    await open();
+    await approve("Beta");
+    expect(inRow("Beta", "[role=alert]").textContent).toContain("Database is locked");
+    expect(document.querySelectorAll("[role=alert]")).toHaveLength(1);
   });
 });

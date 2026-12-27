@@ -18,6 +18,8 @@ export interface ReviewRowProps {
   ageTitle?: string;
   workspaceTimezone: string;
   busy: boolean;
+  /** Why the last change of this task failed. */
+  error: string | null;
   noteOpen: boolean;
   onInspect: () => void;
   onVerdict: (verdict: TaskInstance["verificationStatus"]) => void;
@@ -37,6 +39,7 @@ export function ReviewRow({
   ageTitle,
   workspaceTimezone,
   busy,
+  error,
   noteOpen,
   onInspect,
   onVerdict,
@@ -191,6 +194,12 @@ export function ReviewRow({
               </div>
             </div>
           </div>
+        )}
+
+        {error && (
+          <p className="rv-row-error" role="alert">
+            {error}
+          </p>
         )}
       </div>
 
