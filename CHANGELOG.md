@@ -8,6 +8,26 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### A clearer review page (2026-12-27)
+
+- **Approve** and **Reject** are labelled buttons now, not two faint icons. After a
+  verdict, a message names the task and offers **Undo**, which also takes back the
+  review note and returns its text.
+- The page marks overdue tasks, shows the last review note with its score, and opens
+  a Jira issue from its key.
+- An unsent review note is kept when you close it or change the tab.
+- Fixed: a review score is saved only when you choose one. Before, every note was
+  saved with 5 of 5 unless you changed it, even a rejection. Older reviews keep
+  their score; you can edit it in the task.
+- Fixed: when a verdict could not be saved, trying again added the same review twice.
+- Fixed: the two buttons of the note form were drawn on top of each other.
+- Fixed: a verdict on a second task was ignored while the first one was saved, and
+  errors were shown out of view. An error is now in the row of its task.
+- Fixed: the filters could not be closed while one was active.
+- Keyboard focus moves to the next task after a verdict, buttons are larger on touch
+  screens, and small text is easier to read in the dark theme.
+- On phones, page titles are at the start of the line again.
+
 ### Follow-up updates (2026-12-27)
 
 - A single update on a follow-up can be deleted. The follow-up and its other
