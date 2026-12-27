@@ -82,6 +82,7 @@ type TodayViewProps = {
   onRefreshCalendars?: () => Promise<void>;
   onOpenTaskById?: (taskId: string) => void;
   onRequestCreateTask?: () => void;
+  onOpenMeetingNotes?: (event: CalendarEvent, transcript?: boolean) => void;
   onTaskCreated: (created: QuickCreatedTask) => void;
   onInspectTask: (task: TaskInstance, tab?: "overview" | "quality" | "evidence" | "history") => void;
   onSetExecutionStatus: (
@@ -123,6 +124,7 @@ export function TodayView({
   onRefreshCalendars,
   onOpenTaskById,
   onRequestCreateTask,
+  onOpenMeetingNotes,
   onTaskCreated,
   onInspectTask,
   onSetExecutionStatus,
@@ -764,6 +766,7 @@ export function TodayView({
             workspaceTimezone={workspaceTimezone}
             todayKey={todayKey}
             onSelectEvent={(event) => setSelectedMeetingId(event.id)}
+            onOpenTranscript={onOpenMeetingNotes && ((event) => onOpenMeetingNotes(event, true))}
             onRefreshCalendars={onRefreshCalendars}
             externalSync={calendarSync}
           />
@@ -811,6 +814,7 @@ export function TodayView({
               onOpenTaskById(taskId);
             }
           }}
+          onOpenMeetingNotes={onOpenMeetingNotes}
         />
       )}
     </section>

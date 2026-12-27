@@ -22,30 +22,19 @@ fn ensure_macos_bundle() {
                 let resources_dir = contents_dir.join("Resources");
                 let _ = std::fs::create_dir_all(&macos_dir);
                 let _ = std::fs::create_dir_all(&resources_dir);
-                let info_plist = r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleName</key>
-    <string>TeamBin</string>
-    <key>CFBundleDisplayName</key>
-    <string>TeamBin</string>
-    <key>CFBundleIdentifier</key>
-    <string>com.teambin.desktop</string>
-    <key>CFBundleVersion</key>
-    <string>0.1.0</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
-    <key>CFBundleExecutable</key>
-    <string>team_bin</string>
-    <key>CFBundleIconFile</key>
-    <string>icon</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-</dict>
-</plist>"#;
+                // The same file as in the real app: without its usage texts,
+                // macOS refuses the microphone and the camera without asking.
+                // The bundler adds these keys itself.
+                let info_plist = include_str!("../Info.plist").replacen(
+                    "<dict>",
+                    concat!(
+                        "<dict>\n    <key>CFBundleExecutable</key>\n    <string>team_bin</string>",
+                        "\n    <key>CFBundleIconFile</key>\n    <string>icon</string>",
+                        "\n    <key>CFBundleVersion</key>\n    <string>0.1.0</string>",
+                        "\n    <key>CFBundleShortVersionString</key>\n    <string>0.1.0</string>",
+                    ),
+                    1,
+                );
                 // macOS takes the icon of a notification from the bundle that sends it.
                 let icon: &[u8] = include_bytes!("../icons/icon.icns");
                 let files = [

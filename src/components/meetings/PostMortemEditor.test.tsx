@@ -9,7 +9,7 @@ import type { PostMortem } from "../../lib/tauri/postMortems";
 import { emptySections } from "../../lib/postMortems";
 import { PostMortemEditor } from "./PostMortemEditor";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async () => []), convertFileSrc: (path: string) => path }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(async (command: string) => (command === "meeting_transcript_get" ? "[00:00:01] We lost checkout." : [])), convertFileSrc: (path: string) => path, Channel: class {} }));
 vi.mock("../../lib/tauri", async (original) => ({
   ...(await original<typeof api>()),
   createFollowUpAction: vi.fn(),
@@ -99,5 +99,16 @@ describe("post-mortem actions", () => {
     await act(async () => button("Add").click());
     expect(api.createFollowUpAction).toHaveBeenCalledWith(expect.objectContaining({ title: "Alert rule", meetingNoteId: "n1" }));
     expect(api.setFollowUpActionStatus).toHaveBeenCalledWith("ws", "new", "completed", null, expect.objectContaining({ title: "Alert rule" }));
+  });
+});
+
+describe("the transcript of a post-mortem", () => {
+  it("has its own tab and stays mounted behind the others", async () => {
+    await open([]);
+    const section = () => document.querySelector(".mt-transcript")!;
+    expect(section().closest("[hidden]")).not.toBeNull();
+    await act(async () => document.getElementById("pm-tab-transcript")!.click());
+    expect(section().closest("[hidden]")).toBeNull();
+    expect(section().textContent).toContain("We lost checkout.");
   });
 });

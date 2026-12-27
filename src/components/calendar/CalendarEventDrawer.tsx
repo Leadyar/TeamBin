@@ -14,6 +14,7 @@ import {
   CheckIcon,
   ClockIcon,
   EditIcon,
+  MicIcon,
   FileTextIcon,
   LinkIcon,
   MapPinIcon,
@@ -35,7 +36,7 @@ type CalendarEventDrawerProps = {
   onTaskCreated: (created: QuickCreatedTask) => void;
   onOpenLinkedTask: (taskId: string) => void;
   /** Opens the meeting's notes and action items on the Meetings screen. */
-  onOpenMeetingNotes?: (event: CalendarEvent) => void;
+  onOpenMeetingNotes?: (event: CalendarEvent, transcript?: boolean) => void;
 };
 
 const CONTROL_STATUSES: CalendarControlStatus[] = [
@@ -346,9 +347,15 @@ export function CalendarEventDrawer({
                 <span>{t(($) => $.schedule.meetingNotesLabel)}</span>
               </span>
               {onOpenMeetingNotes && (
-                <button type="button" className="sx-btn is-sm" onClick={() => onOpenMeetingNotes(event)}>
-                  {t(($) => $.meetingsPage.openMeetingNotes)}
-                </button>
+                <span className="mt-event-actions">
+                  <button type="button" className="sx-btn is-sm" onClick={() => onOpenMeetingNotes(event, true)}>
+                    <MicIcon size={14} />
+                    <span>{t(($) => $.meetingsPage.transcript.title)}</span>
+                  </button>
+                  <button type="button" className="sx-btn is-sm" onClick={() => onOpenMeetingNotes(event)}>
+                    {t(($) => $.meetingsPage.openMeetingNotes)}
+                  </button>
+                </span>
               )}
             </div>
             <div className="meeting-notes-input-box">

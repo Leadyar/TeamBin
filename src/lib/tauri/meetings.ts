@@ -25,6 +25,7 @@ export type MeetingNote = {
   openActionItemCount: number;
   /** A post-mortem; its sections load with `getPostMortem`. */
   isPostMortem?: boolean;
+  hasTranscript?: boolean;
 };
 
 export type MeetingNoteSave = {

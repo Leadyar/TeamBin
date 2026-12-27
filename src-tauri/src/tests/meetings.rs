@@ -265,3 +265,54 @@ async fn meeting_notes_default_to_their_calendar_event_and_survive_person_deleti
     .unwrap();
     assert_eq!(kept.person_id, None, "history outlives the person record");
 }
+
+#[tokio::test]
+async fn a_transcript_grows_on_its_own_and_saving_the_note_keeps_it() {
+    use crate::application::transcription;
+    let (pool, ws, person) = setup().await;
+    let note = meetings::meeting_note_save(&pool, one_on_one(&ws, &person, "2026-12-01T09:00:00Z"))
+        .await
+        .unwrap();
+    for line in ["[00:00:01] Hello.\n", "[00:00:04] سلام.\n"] {
+        transcription::append(&pool, &ws, &note.id, line)
+            .await
+            .unwrap();
+    }
+    let mut edited = one_on_one(&ws, &person, "2026-12-01T09:00:00Z");
+    edited.id = Some(note.id.clone());
+    edited.notes = "Typed while recording".to_owned();
+    meetings::meeting_note_save(&pool, edited).await.unwrap();
+    assert_eq!(
+        transcription::transcript(&pool, &ws, &note.id)
+            .await
+            .unwrap(),
+        "[00:00:01] Hello.\n[00:00:04] سلام.\n"
+    );
+
+    let listed = meetings::meeting_note_get(
+        &pool,
+        WorkspaceResourceInput {
+            workspace_id: ws.clone(),
+            id: note.id.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(!note.has_transcript && listed.has_transcript);
+
+    // Another workspace can neither read nor change it.
+    assert!(transcription::transcript(&pool, "other", &note.id)
+        .await
+        .is_err());
+    assert!(transcription::append(&pool, "other", &note.id, "x")
+        .await
+        .is_err());
+
+    transcription::clear(&pool, &ws, &note.id).await.unwrap();
+    assert_eq!(
+        transcription::transcript(&pool, &ws, &note.id)
+            .await
+            .unwrap(),
+        ""
+    );
+}

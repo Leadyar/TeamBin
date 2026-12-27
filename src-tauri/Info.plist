@@ -14,6 +14,8 @@
     <true/>
     <key>NSCameraUsageDescription</key>
     <string>TeamBin uses the camera to scan the pairing code of your other device.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>TeamBin listens to the meeting to write its transcript. The audio stays on this device.</string>
     <key>NSLocalNetworkUsageDescription</key>
     <string>TeamBin finds and syncs with your paired devices on the local network.</string>
 </dict>

@@ -17,6 +17,21 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 - The menu of a follow-up is no longer cut off in the board view, or hidden
   behind the next rows in the list, so "Delete" is always reachable.
 
+### Meeting transcripts (2026-12-26)
+
+- A meeting or 1:1 note can record the microphone and write a transcript while
+  people speak. TinyASR recognizes 75 languages and variants on the device,
+  including Persian and English mixed in one meeting.
+- Post-mortems have a Transcript tab. A calendar event, and the current or next
+  meeting on Today, open the transcript of their note with one click. Notes with
+  a transcript are marked in the lists.
+- The recorder shows the voice as a moving wave with a clock, and the transcript
+  as a list with the time of each sentence.
+- The audio is never stored or sent. The speech model of a language (about
+  35 MB) is downloaded from Hugging Face the first time it is used.
+- **License:** TeamBin is now under GPL-3.0-or-later, because TinyASR is. Versions
+  up to 0.1.0-beta.3 stay available under the MIT license.
+
 ### The TeamBin logo in notifications (2026-12-26)
 
 - Notifications on Windows and Linux show the TeamBin logo, and on Windows also

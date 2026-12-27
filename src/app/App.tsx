@@ -43,6 +43,7 @@ import { TLS_CERTIFICATE_REJECTED_EVENT } from "../lib/tauri/certificates";
 import type { SettingsTabId } from "../components/settings/SettingsView";
 import type { OpenableTarget } from "../components/documents/DocumentUsage";
 import type { MeetingsRequest } from "../components/meetings/MeetingsView";
+import type { CalendarEvent } from "../lib/tauri/calendars";
 import { PageWorkspaceContext } from "../components/shared/PageHeader";
 import { DocumentNavigationContext, type DocumentNavigation } from "../components/documents/DocumentNavigation";
 import { getPersonDisplayName } from "../lib/people";
@@ -152,6 +153,10 @@ export default function App() {
   // Opens the Meetings screen on a note, a person's next 1:1, or an event's notes.
   const [meetingsRequest, setMeetingsRequest] = useState<MeetingsRequest | null>(null);
   const clearMeetingsRequest = useCallback(() => setMeetingsRequest(null), []);
+  const openMeetingNotes = (event: CalendarEvent, transcript = false) => {
+    setMeetingsRequest({ kind: "event", event, transcript });
+    setActiveScreen("meetings");
+  };
   // My team (Settings → General) for the top-bar team menu.
   const myTeam = useMemo(() => teams.find((team) => team.id === existingTeam(myTeamId, teams)) ?? null, [teams, myTeamId]);
   const myTeamMembers = useMemo(
@@ -803,6 +808,7 @@ export default function App() {
                   setSelectedTaskTab("overview");
                 }}
                 onRequestCreateTask={() => setIsCreateTaskModalOpen(true)}
+                onOpenMeetingNotes={openMeetingNotes}
                 onTaskCreated={(created) => {
                   setTasks((curr) => [...curr, created.task]);
                   setTaskTemplates((curr) =>
@@ -851,10 +857,7 @@ export default function App() {
                   setSelectedTaskTab("overview");
                 }}
                 onOpenCalendarSettings={() => setActiveScreen("calendars")}
-                onOpenMeetingNotes={(event) => {
-                  setMeetingsRequest({ kind: "event", event });
-                  setActiveScreen("meetings");
-                }}
+                onOpenMeetingNotes={openMeetingNotes}
                 onRefreshCalendars={refreshCalendars}
                 onCalendarEventUpdated={(updated) =>
                   setCalendarEvents((curr) =>

@@ -41,7 +41,7 @@ type ScheduleViewProps = {
   onSelectTask: (task: TaskInstance) => void;
   onOpenTaskById: (taskId: string) => void;
   onOpenCalendarSettings: () => void;
-  onOpenMeetingNotes?: (event: CalendarEvent) => void;
+  onOpenMeetingNotes?: (event: CalendarEvent, transcript?: boolean) => void;
   onRefreshCalendars: () => Promise<void>;
   onCalendarEventUpdated: (event: CalendarEvent) => void;
   onTaskCreated: (created: QuickCreatedTask) => void;
@@ -422,9 +422,9 @@ export function ScheduleView({
           }}
           onOpenMeetingNotes={
             onOpenMeetingNotes
-              ? (event) => {
+              ? (event, transcript) => {
                   setSelectedEventId(null);
-                  onOpenMeetingNotes(event);
+                  onOpenMeetingNotes(event, transcript);
                 }
               : undefined
           }

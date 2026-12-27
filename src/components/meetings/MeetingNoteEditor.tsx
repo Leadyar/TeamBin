@@ -20,6 +20,7 @@ import { AlertCircleIcon, CalendarIcon, FileTextIcon, SparklesIcon, StarIcon, Tr
 import { appendAgenda } from "./meetingRules";
 import { MeetingActionItems } from "./MeetingActionItems";
 import { LinkedDocuments } from "../documents/LinkedDocuments";
+import { MeetingTranscript } from "./MeetingTranscript";
 import { OneOnOneBrief } from "./OneOnOneBrief";
 import { OneOnOneAiPanel } from "./OneOnOneAiPanel";
 import { OneOnOneScoresPanel } from "./OneOnOneScoresPanel";
@@ -50,6 +51,8 @@ type Props = {
   draft: MeetingNoteDraft;
   /** When the latest 1:1 with a person before a time was held (start of the brief). */
   previousOneOnOne: (personId: string, before: string, excludeId?: string) => string | null;
+  /** Opens at the transcript. */
+  focusTranscript?: boolean;
   onClose: () => void;
   onSaved: (note: MeetingNote) => void;
   onDeleted: (id: string) => void;
@@ -62,7 +65,7 @@ type Props = {
  * Agenda, notes, and action items of one meeting or 1:1. Action items are
  * follow-ups, so they also appear (and are finished) in Follow-ups.
  */
-export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, note, draft, previousOneOnOne, onClose, onSaved, onDeleted, onOpenAiSettings, onOpenCompetencySettings, onInspectTask }: Props) {
+export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, note, draft, previousOneOnOne, focusTranscript, onClose, onSaved, onDeleted, onOpenAiSettings, onOpenCompetencySettings, onInspectTask }: Props) {
   const { t } = useI18n();
   const [saved, setSaved] = useState<MeetingNote | null>(note);
   const [title, setTitle] = useState(note?.title ?? draft.title);
@@ -82,6 +85,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   const [sideTab, setSideTab] = useState<SideTab>("brief");
   const [timing, setTiming] = useState<OneOnOneTiming | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
 
   const kind = note?.kind ?? draft.kind;
   const isOneOnOne = kind === "one_on_one";
@@ -212,7 +216,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   const personName = (id: string | null) => nameOf(people.find((person) => person.id === id)) ?? t(($) => $.meetingsPage.me);
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={requestClose}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={transcribing ? undefined : requestClose}>
       <form
         className={`modal-card mt-editor ${isOneOnOne ? "has-brief" : ""}`}
         role="dialog"
@@ -295,6 +299,14 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
                 placeholder={t(($) => $.meetingsPage.editor.notesPlaceholder)}
               />
             </label>
+
+            <MeetingTranscript
+              workspaceId={workspaceId}
+              noteId={saved?.id ?? null}
+              ensureSaved={async () => (saved ?? (await persist())).id}
+              onActiveChange={setTranscribing}
+              focusOnOpen={focusTranscript}
+            />
 
             <MeetingActionItems
               items={items}

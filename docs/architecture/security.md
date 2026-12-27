@@ -27,6 +27,10 @@ There is no TeamBin server and no telemetry. The app contacts:
 
   Both run only while a device is paired or a pairing code is valid (15
   minutes). See [Sync › When the network services run](sync.md#when-the-network-services-run).
+- **Hugging Face, only for transcripts:** the first recording in a language
+  downloads its speech model from a pinned revision. The file is used only when
+  its SHA-256 matches the one in the app. Speech is recognized on the device; no
+  audio or text is sent.
 - **Anthropic, only with consent:** AI features run through the user's own
   Claude Code (see [ADR 0009](../decisions/0009-document-agent-through-claude-code-cli.md)).
 

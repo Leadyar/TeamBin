@@ -1709,6 +1709,7 @@ export default interface Resources {
         "reportThresholds": "One or more report thresholds are out of range.",
         "scoreOnlyInOneOnOne": "Competency scores belong to 1:1s only.",
         "scoreRange": "A score must be between 1 and 10.",
+        "speechModelDownload": "The speech model could not be downloaded. Check the internet connection and try again.",
         "syncNeedsUpdate": "Your devices run different versions of TeamBin. Update TeamBin on both to continue syncing. Your changes are kept until then.",
         "teamPulseRunning": "TeamPulse, the former name of this app, is still open. Quit it and start TeamBin again, so that your data can be copied.",
         "templateHasTasks": "This template has tasks, so it cannot be deleted. Its tasks use its name.",
@@ -1717,6 +1718,8 @@ export default interface Resources {
         "timestamp": "The time is not in a valid format.",
         "timezoneRequired": "Timezone is required.",
         "titleRequired": "Title is required.",
+        "transcriptionLanguage": "This language is not available for transcription.",
+        "transcriptionStopped": "The recording has already stopped.",
         "workingDays": "Choose at least one working day.",
         "workingHours": "Working hours must be in HH:mm format, with the start before the end."
       },
@@ -1802,12 +1805,12 @@ export default interface Resources {
       "createTaskTitleRequiredError": "Please enter a title for the new task.",
       "deleteConfirm": "This follow-up action and its progress history will be permanently removed.",
       "deleteConfirmTitle": "Delete follow-up action?",
-      "descriptionOptionalLabel": "Details (optional)",
-      "descriptionPlaceholder": "Context, next step, or who you are waiting on...",
-      "dueBucket": {
       "deleteUpdate": "Delete update",
       "deleteUpdateConfirm": "Only this update is removed. The follow-up and its other updates stay.",
       "deleteUpdateConfirmTitle": "Delete this update?",
+      "descriptionOptionalLabel": "Details (optional)",
+      "descriptionPlaceholder": "Context, next step, or who you are waiting on...",
+      "dueBucket": {
         "later": "Later",
         "overdue": "Overdue",
         "today": "Due today",
@@ -2578,7 +2581,8 @@ export default interface Resources {
           "follow": "Documents and actions",
           "happened": "What happened",
           "overview": "Overview",
-          "review": "Review and lessons"
+          "review": "Review and lessons",
+          "transcript": "Transcript"
         },
         "timeline": {
           "add": "Add event",
@@ -2705,7 +2709,31 @@ export default interface Resources {
         "worst": "Latest deliveries",
         "worstLine": "{{title}}: {{lateBy}} late"
       },
-      "title": "1:1s and meetings"
+      "title": "1:1s and meetings",
+      "transcript": {
+        "clear": "Clear transcript",
+        "clearConfirm": "Click again to delete it",
+        "desc": "Records the microphone and writes down what is said. Speech is recognized on this device and the audio is not kept. Tell everyone before you record.",
+        "downloadOnce": "Downloads a {{size}} MB speech model the first time.",
+        "downloading": "Downloading the speech model: {{percent}}%",
+        "has": "Has a transcript",
+        "language": "Meeting language",
+        "listening": "Listening…",
+        "microphone": {
+          "denied": "TeamBin may not use the microphone. Allow it in the system settings, then try again.",
+          "missing": "No microphone was found.",
+          "unavailable": "The microphone cannot be used here. Another app may be using it, or this system does not allow it."
+        },
+        "mixed": "Several languages",
+        "preparing": "Preparing…",
+        "recording": "Recording",
+        "single": "One language",
+        "start": "Start recording",
+        "stop": "Stop",
+        "stopping": "Writing the last words…",
+        "title": "Transcript",
+        "topicFirst": "Enter the topic first, then you can record."
+      }
     },
     "nav": {
       "activities": "Activities",

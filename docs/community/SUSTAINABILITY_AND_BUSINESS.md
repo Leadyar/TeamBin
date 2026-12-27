@@ -9,13 +9,14 @@ implemented, offered, or decided.
 
 ## What will not change
 
-- The app stays free and complete under the [MIT license](../../LICENSE).
+- The app stays free and complete under the [GPL, version 3 or later](../../LICENSE).
 - No feature is removed, limited, or delayed to sell it.
 - No license keys, accounts, or telemetry.
 - Paid work that improves the app goes into the public repository.
 - Money does not buy a place on the roadmap that others cannot see.
 
-MIT also means that anybody else may sell services around the app. We accept that.
+The GPL also means that anybody else may sell services around the app, or the app
+itself with its source. We accept that.
 What we can offer is that we know it best.
 
 ## What it costs today
