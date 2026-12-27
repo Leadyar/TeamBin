@@ -879,19 +879,6 @@
   font-weight: 700;
 }
 
-.drawer-transition-auto-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: .22rem;
-  padding: .12rem .4rem;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--accent-soft) 75%, transparent);
-  color: var(--accent);
-  font-size: .67rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
 .drawer-transition-stage-controls {
   display: flex;
   align-items: center;

@@ -39,9 +39,9 @@ export function CreateTaskTimingSection({
   }
 
   const calculatedDuration =
-    initialStatus === "completed"
+    initialStatus === "completed" && customStartAt
       ? formatDurationHuman(
-          localDateTimeToIso(customStartAt || customCreatedAt),
+          localDateTimeToIso(customStartAt),
           localDateTimeToIso(customCompletedAt),
           locale,
         ) || t(($) => $.createTaskModal.lessThanMinute)
@@ -58,7 +58,7 @@ export function CreateTaskTimingSection({
           <span>{t(($) => $.createTaskModal.customTimestampsSection)}</span>
         </span>
         <div className="create-task-timing-header-end">
-          {initialStatus === "completed" && (
+          {calculatedDuration && (
             <span className="create-task-duration-pill">
               <span className="duration-label">{t(($) => $.createTaskModal.durationCalculated)}:</span>
               <strong className="duration-value">{calculatedDuration}</strong>
@@ -95,6 +95,8 @@ export function CreateTaskTimingSection({
             <DatePicker
               mode="datetime"
               compact
+              clearable
+              placeholder={t(($) => $.drawer.transitionTimeUnknown)}
               value={customStartAt}
               onChange={onCustomStartAtChange}
               ariaLabel={t(($) => $.createTaskModal.startAtCustomLabel)}
@@ -109,12 +111,9 @@ export function CreateTaskTimingSection({
             <DatePicker
               mode="datetime"
               compact
-              value={
-                customReadyAt ||
-                (initialStatus === "completed"
-                  ? customCompletedAt
-                  : customStartAt || customCreatedAt)
-              }
+              clearable
+              placeholder={t(($) => $.drawer.transitionTimeUnknown)}
+              value={customReadyAt}
               onChange={onCustomReadyAtChange}
               ariaLabel={t(($) => $.createTaskModal.readyAtCustomLabel)}
               workingHoursTimezone={workingHoursTimezone}

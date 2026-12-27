@@ -3,7 +3,7 @@ use crate::application::{jira_sync, operations};
 use crate::domain::types::*;
 use crate::error::AppError;
 use crate::state::AppState;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 #[tauri::command]
 pub async fn task_jira_link_list(
@@ -25,6 +25,7 @@ pub async fn workspace_task_jira_links_list(
 
 #[tauri::command]
 pub async fn task_jira_link_create(
+    app: AppHandle,
     state: State<'_, AppState>,
     input: CreateTaskJiraLinkInput,
 ) -> Result<TaskJiraLink, AppError> {
@@ -32,7 +33,22 @@ pub async fn task_jira_link_create(
     let res = operations::task_jira_link_create(&pool, input).await?;
     notify_sync(&state);
     notify_notifications(&state);
+    refresh_linked_task(app, &res);
     Ok(res)
+}
+
+/// Brings a newly linked task up to date with Jira in the background. When Jira
+/// cannot be reached the link stays, and the next sync does the same.
+fn refresh_linked_task(app: AppHandle, link: &TaskJiraLink) {
+    let input = SyncLinkedJiraTasksInput {
+        workspace_id: link.workspace_id.clone(),
+        task_instance_id: Some(link.task_instance_id.clone()),
+    };
+    tauri::async_runtime::spawn(async move {
+        if let Err(err) = sync_linked_jira_tasks(app.clone(), app.state(), input).await {
+            eprintln!("Could not refresh the linked task from Jira: {err}");
+        }
+    });
 }
 
 #[tauri::command]
@@ -406,5 +422,6 @@ pub async fn jira_create_issue_from_task(
     )
     .await?;
     notify_changed(&app, &state, &ws_id);
+    refresh_linked_task(app, &res.link);
     Ok(res)
 }

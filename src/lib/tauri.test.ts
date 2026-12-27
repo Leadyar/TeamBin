@@ -712,6 +712,7 @@ describe("Frontend validation & error formatting", () => {
     vi.mocked(invoke).mockResolvedValueOnce({
       updatedTasksCount: 1,
       updatedIssuesCount: 2,
+      historyFailedKeys: [],
       tasks: [],
       issues: [],
       links: [],

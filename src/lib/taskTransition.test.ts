@@ -5,6 +5,8 @@ import {
   resolveStageTimestamps,
 } from "./taskTransition";
 
+const at = (localDateTime: string) => new Date(localDateTime).toISOString();
+
 describe("taskTransition", () => {
   it("computes multi-stage forward transitions, same-stage edits, and backward/cancel transitions", () => {
     expect(computeTransitionStages("pending", "completed")).toEqual([
@@ -21,49 +23,69 @@ describe("taskTransition", () => {
       "in_progress",
       "ready_for_deploy",
     ]);
-    expect(computeTransitionStages("pending", "ready_for_deploy")).toEqual([
-      "in_progress",
-      "ready_for_deploy",
-    ]);
     expect(computeTransitionStages("completed", "in_progress")).toEqual(["in_progress"]);
     expect(computeTransitionStages("in_progress", "cancelled")).toEqual(["cancelled"]);
     expect(computeTransitionStages("cancelled", "in_progress")).toEqual(["in_progress"]);
     expect(computeTransitionStages("pending", "pending")).toEqual(["pending"]);
   });
 
-  it("auto-spaces identical or <5min timestamps by at least 5 minutes", () => {
-    const res = resolveStageTimestamps([
-      { status: "in_progress", localDateTime: "2026-05-01T10:00" },
-      { status: "ready_for_deploy", localDateTime: "2026-05-01T10:00" },
-      { status: "completed", localDateTime: "2026-05-01T10:02" },
-    ]);
-    expect(res.hasOrderError).toBe(false);
-    expect(res.stages[0].autoAdjusted).toBe(false);
-    expect(res.stages[1].autoAdjusted).toBe(true);
-    expect(res.stages[1].resolvedLocal).toBe("2026-05-01T10:05");
-    expect(res.stages[2].autoAdjusted).toBe(true);
-    expect(res.stages[2].resolvedLocal).toBe("2026-05-01T10:10");
-  });
-
-  it("flags out-of-order timestamps when a later stage is earlier than the previous stage", () => {
-    const res = resolveStageTimestamps([
-      { status: "in_progress", localDateTime: "2026-05-01T10:30" },
-      { status: "completed", localDateTime: "2026-05-01T10:15" },
-    ]);
-    expect(res.hasOrderError).toBe(true);
-    expect(res.stages[1].orderError).toBe(true);
-  });
-
-  it("builds initial drafts spaced 5 minutes apart", () => {
-    const base = new Date(2026, 4, 1, 9, 0, 0);
+  it("suggests now for the new status and leaves skipped stages empty", () => {
     const drafts = buildInitialStageDrafts(
-      ["in_progress", "ready_for_deploy", "completed"],
-      base,
+      computeTransitionStages("in_progress", "completed"),
+      "in_progress",
+      { in_progress: at("2026-05-01T09:00") },
+      new Date("2026-05-08T15:00"),
     );
-    expect(drafts.map((d) => d.localDateTime)).toEqual([
-      "2026-05-01T09:00",
-      "2026-05-01T09:05",
-      "2026-05-01T09:10",
+    expect(drafts).toEqual([
+      { status: "in_progress", localDateTime: "2026-05-01T09:00", optional: false },
+      { status: "ready_for_deploy", localDateTime: "", optional: true },
+      { status: "completed", localDateTime: "2026-05-08T15:00", optional: false },
     ]);
+  });
+
+  it("does not reuse the time of an earlier round after rework", () => {
+    const recorded = {
+      in_progress: at("2026-05-01T09:00"),
+      ready_for_deploy: at("2026-05-02T09:00"),
+    };
+    const now = new Date("2026-05-08T15:00");
+    expect(buildInitialStageDrafts(["in_progress"], "ready_for_deploy", recorded, now)).toEqual([
+      { status: "in_progress", localDateTime: "2026-05-08T15:00", optional: false },
+    ]);
+    expect(
+      buildInitialStageDrafts(
+        computeTransitionStages("in_progress", "ready_for_deploy"),
+        "in_progress",
+        recorded,
+        now,
+      ).map((draft) => draft.localDateTime),
+    ).toEqual(["2026-05-01T09:00", "2026-05-08T15:00"]);
+  });
+
+  it("keeps equal times as entered and leaves out empty optional stages", () => {
+    const res = resolveStageTimestamps([
+      { status: "in_progress", localDateTime: "2026-05-01T10:00", optional: false },
+      { status: "ready_for_deploy", localDateTime: "", optional: true },
+      { status: "completed", localDateTime: "2026-05-01T10:00", optional: false },
+    ]);
+    expect(res.hasError).toBe(false);
+    expect(res.stages.map((stage) => stage.iso)).toEqual([
+      at("2026-05-01T10:00"),
+      null,
+      at("2026-05-01T10:00"),
+    ]);
+  });
+
+  it("flags out-of-order times across an empty stage and missing required times", () => {
+    const res = resolveStageTimestamps([
+      { status: "in_progress", localDateTime: "2026-05-01T10:30", optional: false },
+      { status: "ready_for_deploy", localDateTime: "", optional: true },
+      { status: "completed", localDateTime: "2026-05-01T10:15", optional: false },
+    ]);
+    expect(res.hasError).toBe(true);
+    expect(res.stages[2].orderError).toBe(true);
+    expect(
+      resolveStageTimestamps([{ status: "completed", localDateTime: "", optional: false }]).hasError,
+    ).toBe(true);
   });
 });

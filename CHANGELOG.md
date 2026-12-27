@@ -8,6 +8,19 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Correct stage times for tasks (2026-12-28)
+
+- Fixed: the status history of Jira issues never loaded on Jira Data Center, so a linked
+  task seemed to start when its issue was created. TeamBin now reads the full history and
+  keeps every status change with its real time. If a history cannot be loaded, the sync
+  names the issue.
+- Fixed: when you moved a task forward, the form suggested times a few minutes after the
+  start. It now suggests the current time for the new status, and leaves a skipped stage
+  empty.
+- Fixed: a task created as done got a made-up start and release time.
+- Fixed: a task that was sent back lost its first round, or got a new start time.
+- A start time you correct stays when Jira syncs again.
+
 ### A clearer follow-ups page (2026-12-27)
 
 - **Start**, **Complete**, **Log update** and **Resolve** are labelled buttons now, not

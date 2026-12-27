@@ -109,12 +109,7 @@ impl JiraClient for MockJiraStatusClient {
     ) -> BoxFuture<'_, Result<(), JiraError>> {
         Box::pin(async { Ok(()) })
     }
-    fn changelog(
-        &self,
-        _issue_key: &str,
-        _start_at: i64,
-        _max_results: i64,
-    ) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
+    fn changelog(&self, _issue_key: &str) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
         Box::pin(async { Ok(serde_json::json!({ "histories": [] })) })
     }
 }
@@ -872,12 +867,7 @@ impl JiraClient for DeletedIssueJiraClient {
     ) -> BoxFuture<'_, Result<(), JiraError>> {
         Box::pin(async { Ok(()) })
     }
-    fn changelog(
-        &self,
-        _issue_key: &str,
-        _start_at: i64,
-        _max_results: i64,
-    ) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
+    fn changelog(&self, _issue_key: &str) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
         Box::pin(async { Ok(serde_json::json!({ "histories": [] })) })
     }
 }

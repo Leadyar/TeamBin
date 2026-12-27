@@ -232,12 +232,3 @@ pub(super) fn map_jira_status_with_mappings(
     // not-yet-configured status stays pending until the settings panel maps it.
     "pending".to_owned()
 }
-
-pub async fn resolve_jira_execution_status(
-    pool: &SqlitePool,
-    connection_id: &str,
-    status_name: &str,
-) -> Result<String, AppError> {
-    let mappings = load_status_mappings(pool, connection_id).await?;
-    Ok(map_jira_status_with_mappings(status_name, None, &mappings))
-}

@@ -991,36 +991,28 @@ pub async fn quick_create_task(
         Utc::now().to_rfc3339()
     };
 
+    // Only the stage a new task is created in has a known time (now). Any other
+    // time that was not given is unknown and stays empty.
     let start_at = if let Some(ref sat) = input.start_at {
         Some(parse_due_at(sat)?.to_rfc3339())
-    } else if execution_status == "in_progress"
-        || execution_status == "ready_for_deploy"
-        || execution_status == "completed"
-    {
+    } else if execution_status == "in_progress" && input.created_at.is_none() {
         Some(created_at.clone())
     } else {
         None
     };
-    let ready_at = if execution_status == "ready_for_deploy" || execution_status == "completed" {
-        input
-            .ready_at
-            .as_deref()
-            .map(parse_due_at)
-            .transpose()?
-            .map(|dt| dt.to_rfc3339())
-            .or_else(|| start_at.clone())
-    } else {
-        None
-    };
-
-    let completed_at = if execution_status == "completed" {
-        if let Some(ref cat) = input.completed_at {
-            Some(parse_due_at(cat)?.to_rfc3339())
-        } else {
+    let ready_at = match input.ready_at.as_deref() {
+        Some(raw) if execution_status == "ready_for_deploy" || execution_status == "completed" => {
+            Some(parse_due_at(raw)?.to_rfc3339())
+        }
+        None if execution_status == "ready_for_deploy" && input.created_at.is_none() => {
             Some(created_at.clone())
         }
-    } else {
-        None
+        _ => None,
+    };
+    let completed_at = match input.completed_at.as_deref() {
+        _ if execution_status != "completed" => None,
+        Some(raw) => Some(parse_due_at(raw)?.to_rfc3339()),
+        None => Some(Utc::now().to_rfc3339()),
     };
 
     let ordered_times = [
@@ -1120,105 +1112,30 @@ pub async fn quick_create_task(
     )
     .await?;
 
-    if execution_status == "in_progress" {
-        let occ = start_at.as_ref().unwrap_or(&created_at);
+    let mut from_status = "pending";
+    for (status, occurred_at) in [
+        ("in_progress", &start_at),
+        ("ready_for_deploy", &ready_at),
+        ("completed", &completed_at),
+    ] {
+        let Some(occurred_at) = occurred_at else {
+            continue;
+        };
         append_task_event(
             &mut tx,
             &input.workspace_id,
             &task_id,
             "execution_status_changed",
-            Some("pending"),
-            Some(&execution_status),
+            Some(from_status),
+            Some(status),
             None,
             None,
             None,
             None,
-            occ,
+            occurred_at,
         )
         .await?;
-    } else if execution_status == "ready_for_deploy" {
-        let start_occ = start_at.as_ref().unwrap_or(&created_at);
-        append_task_event(
-            &mut tx,
-            &input.workspace_id,
-            &task_id,
-            "execution_status_changed",
-            Some("pending"),
-            Some("in_progress"),
-            None,
-            None,
-            None,
-            None,
-            start_occ,
-        )
-        .await?;
-        let ready_occ = ready_at.as_ref().unwrap_or(start_occ);
-        append_task_event(
-            &mut tx,
-            &input.workspace_id,
-            &task_id,
-            "execution_status_changed",
-            Some("in_progress"),
-            Some("ready_for_deploy"),
-            None,
-            None,
-            None,
-            None,
-            ready_occ,
-        )
-        .await?;
-    } else if execution_status == "completed" {
-        if let Some(ref sat) = start_at {
-            if sat != completed_at.as_ref().unwrap_or(&created_at) {
-                append_task_event(
-                    &mut tx,
-                    &input.workspace_id,
-                    &task_id,
-                    "execution_status_changed",
-                    Some("pending"),
-                    Some("in_progress"),
-                    None,
-                    None,
-                    None,
-                    None,
-                    sat,
-                )
-                .await?;
-            }
-        }
-        let ready_occ = ready_at
-            .as_ref()
-            .or(start_at.as_ref())
-            .unwrap_or(&created_at);
-        append_task_event(
-            &mut tx,
-            &input.workspace_id,
-            &task_id,
-            "execution_status_changed",
-            Some("in_progress"),
-            Some("ready_for_deploy"),
-            None,
-            None,
-            None,
-            None,
-            ready_occ,
-        )
-        .await?;
-        let comp_occ = completed_at.as_ref().unwrap_or(&created_at);
-        append_task_event(
-            &mut tx,
-            &input.workspace_id,
-            &task_id,
-            "execution_status_changed",
-            Some("ready_for_deploy"),
-            Some("completed"),
-            None,
-            None,
-            None,
-            None,
-            comp_occ,
-        )
-        .await?;
+        from_status = status;
     }
 
     tx.commit().await?;
@@ -1588,6 +1505,61 @@ pub async fn task_generate(
     Ok(generated)
 }
 
+/// Corrects when the task entered `status`: its first entry for a stage of the
+/// work, its last one for the final status. This is the entry the task shows
+/// as its start, ready, or completion time. Events are append-only, so the
+/// entry is replaced. Returns false when there is none.
+async fn redate_status_event(
+    tx: &mut Transaction<'_, Sqlite>,
+    workspace_id: &str,
+    task_id: &str,
+    status: &str,
+    occurred_at: &str,
+) -> Result<bool, AppError> {
+    let mut entries = sqlx::query_as::<_, (String, Option<String>, String, String)>(
+        "SELECT id, from_execution_status, occurred_at, metadata_json
+         FROM task_events
+         WHERE task_instance_id = ? AND workspace_id = ?
+           AND event_type = 'execution_status_changed' AND to_execution_status = ?
+         ORDER BY julianday(occurred_at), rowid",
+    )
+    .bind(task_id)
+    .bind(workspace_id)
+    .bind(status)
+    .fetch_all(&mut **tx)
+    .await?;
+    let entry = if matches!(status, "completed" | "cancelled") {
+        entries.pop()
+    } else {
+        entries.into_iter().next()
+    };
+    let Some((id, from_status, recorded_at, metadata)) = entry else {
+        return Ok(false);
+    };
+    if recorded_at != occurred_at {
+        sqlx::query("DELETE FROM task_events WHERE id = ?")
+            .bind(&id)
+            .execute(&mut **tx)
+            .await?;
+        append_task_event_with_metadata(
+            tx,
+            workspace_id,
+            task_id,
+            "execution_status_changed",
+            from_status.as_deref(),
+            Some(status),
+            None,
+            None,
+            None,
+            None,
+            &metadata,
+            occurred_at,
+        )
+        .await?;
+    }
+    Ok(true)
+}
+
 pub async fn task_set_execution_status(
     pool: &SqlitePool,
     input: SetTaskExecutionStatusInput,
@@ -1637,14 +1609,16 @@ pub async fn task_set_execution_status(
         None
     };
 
-    let start_at = if input.status == "in_progress" || input.status == "ready_for_deploy" {
-        if let Some(ref sat) = input.start_at {
-            Some(parse_due_at(sat)?.to_rfc3339())
-        } else {
-            task.start_at.clone().or_else(|| Some(occurred_at.clone()))
+    // The start is the first move into work: rework keeps it, and reaching a
+    // later stage does not reveal it.
+    let start_at = match input.start_at.as_deref() {
+        Some(raw) if input.status == "in_progress" || input.status == "ready_for_deploy" => {
+            Some(parse_due_at(raw)?.to_rfc3339())
         }
-    } else {
-        task.start_at.clone()
+        _ => task
+            .start_at
+            .clone()
+            .or_else(|| (input.status == "in_progress").then(|| occurred_at.clone())),
     };
 
     // Completing a task never rewrites its planned date (`due_at`), even when
@@ -1667,20 +1641,31 @@ pub async fn task_set_execution_status(
     .bind(&input.workspace_id)
     .execute(&mut *tx)
     .await?;
-    append_task_event(
-        &mut tx,
-        &input.workspace_id,
-        &input.task_id,
-        "execution_status_changed",
-        Some(&task.execution_status),
-        Some(&input.status),
-        None,
-        None,
-        None,
-        None,
-        &occurred_at,
-    )
-    .await?;
+    let corrected = task.execution_status == input.status
+        && redate_status_event(
+            &mut tx,
+            &input.workspace_id,
+            &input.task_id,
+            &input.status,
+            &occurred_at,
+        )
+        .await?;
+    if !corrected {
+        append_task_event(
+            &mut tx,
+            &input.workspace_id,
+            &input.task_id,
+            "execution_status_changed",
+            Some(&task.execution_status),
+            Some(&input.status),
+            None,
+            None,
+            None,
+            None,
+            &occurred_at,
+        )
+        .await?;
+    }
     tx.commit().await?;
     Ok(TaskInstance {
         execution_status: input.status,
@@ -1727,30 +1712,19 @@ pub async fn task_transition_execution(
         ));
     }
 
-    let min_gap = chrono::Duration::minutes(5);
-    let mut resolved_stages: Vec<(String, chrono::DateTime<Utc>)> =
-        Vec::with_capacity(input.stages.len());
-    let mut prev_raw_dt: Option<chrono::DateTime<Utc>> = None;
-
-    for (idx, stage) in input.stages.iter().enumerate() {
+    let mut stages: Vec<(String, chrono::DateTime<Utc>)> = Vec::with_capacity(input.stages.len());
+    for stage in &input.stages {
         validate_execution_transition(&task.execution_status, &stage.status)?;
-        let raw_dt = parse_due_at(&stage.occurred_at)?;
-        let mut dt = raw_dt;
-        if idx > 0 {
-            if let Some(prev_raw) = prev_raw_dt {
-                if raw_dt < prev_raw {
-                    return Err(AppError::InvalidInput(
-                        "stage timestamps must be in chronological order".to_owned(),
-                    ));
-                }
-            }
-            let prev_resolved = resolved_stages[idx - 1].1;
-            if dt < prev_resolved + min_gap {
-                dt = prev_resolved + min_gap;
-            }
+        let occurred_at = parse_due_at(&stage.occurred_at)?;
+        if stages
+            .last()
+            .is_some_and(|(_, previous)| occurred_at < *previous)
+        {
+            return Err(AppError::InvalidInput(
+                "stage timestamps must be in chronological order".to_owned(),
+            ));
         }
-        prev_raw_dt = Some(raw_dt);
-        resolved_stages.push((stage.status.clone(), dt));
+        stages.push((stage.status.clone(), occurred_at));
     }
 
     let mut start_at = task.start_at.clone();
@@ -1775,88 +1749,49 @@ pub async fn task_transition_execution(
             _ => None,
         }
     };
+    let current_rank = stage_rank(&task.execution_status);
     let is_forward_or_edit = matches!(
-        (stage_rank(&task.execution_status), stage_rank(&input.target_status)),
+        (current_rank, stage_rank(&input.target_status)),
         (Some(cur), Some(tgt)) if tgt >= cur
     );
 
     let mut from_status = task.execution_status.clone();
     let mut last_occurred_at = Utc::now().to_rfc3339();
 
-    for (stage_status, dt) in &resolved_stages {
-        let occurred_iso = dt.to_rfc3339();
+    for (index, (stage_status, occurred_at)) in stages.iter().enumerate() {
+        let occurred_iso = occurred_at.to_rfc3339();
         last_occurred_at = occurred_iso.clone();
 
-        if stage_status == "in_progress" {
-            start_at = Some(occurred_iso.clone());
-        } else if stage_status == "ready_for_deploy" {
-            ready_at = Some(occurred_iso.clone());
-            if start_at.is_none() {
-                start_at = Some(occurred_iso.clone());
-            }
-        } else if stage_status == "completed" {
-            completed_at = Some(occurred_iso.clone());
-            if start_at.is_none() {
-                start_at = Some(occurred_iso.clone());
-            }
-        }
-
-        let metadata = if stage_status == "cancelled" {
-            cancel_metadata.as_deref().unwrap_or("{}")
-        } else {
-            "{}"
-        };
-
-        let existing_event: Option<(String, Option<String>, String)> = if is_forward_or_edit {
-            sqlx::query_as(
-                "SELECT id, from_execution_status, occurred_at
-                 FROM task_events
-                 WHERE task_instance_id = ? AND workspace_id = ? AND to_execution_status = ?
-                 ORDER BY occurred_at DESC, id DESC
-                 LIMIT 1",
+        // A stage the task already passed is a correction. Anything else is a
+        // new entry, also when rework brings the task to that stage again.
+        let passed = is_forward_or_edit && stage_rank(stage_status) <= current_rank;
+        let redated = passed
+            && redate_status_event(
+                &mut tx,
+                &input.workspace_id,
+                &input.task_id,
+                stage_status,
+                &occurred_iso,
             )
-            .bind(&input.task_id)
-            .bind(&input.workspace_id)
-            .bind(stage_status)
-            .fetch_optional(&mut *tx)
-            .await?
-        } else {
-            None
-        };
-
-        if let Some((existing_id, existing_from, existing_occurred_at)) = existing_event {
-            if existing_occurred_at != occurred_iso {
-                sqlx::query(
-                    "DELETE FROM task_events WHERE id = ? AND task_instance_id = ? AND workspace_id = ?",
-                )
-                .bind(&existing_id)
-                .bind(&input.task_id)
-                .bind(&input.workspace_id)
-                .execute(&mut *tx)
-                .await?;
-                append_task_event_with_metadata(
-                    &mut tx,
-                    &input.workspace_id,
-                    &input.task_id,
-                    "execution_status_changed",
-                    existing_from.as_deref().or(Some(&from_status)),
-                    Some(stage_status),
-                    None,
-                    None,
-                    None,
-                    None,
-                    metadata,
-                    &occurred_iso,
-                )
-                .await?;
-            }
-        } else {
+            .await?;
+        if !redated {
+            let metadata = if stage_status == "cancelled" {
+                cancel_metadata.as_deref().unwrap_or("{}")
+            } else {
+                "{}"
+            };
             append_task_event_with_metadata(
                 &mut tx,
                 &input.workspace_id,
                 &input.task_id,
                 "execution_status_changed",
-                Some(&from_status),
+                Some(if passed {
+                    index
+                        .checked_sub(1)
+                        .map_or("pending", |previous| stages[previous].0.as_str())
+                } else {
+                    &from_status
+                }),
                 Some(stage_status),
                 None,
                 None,
@@ -1867,8 +1802,16 @@ pub async fn task_transition_execution(
             )
             .await?;
         }
+        if !passed {
+            from_status = stage_status.clone();
+        }
 
-        from_status = stage_status.clone();
+        match stage_status.as_str() {
+            "in_progress" if passed || start_at.is_none() => start_at = Some(occurred_iso),
+            "ready_for_deploy" if passed || ready_at.is_none() => ready_at = Some(occurred_iso),
+            "completed" => completed_at = Some(occurred_iso),
+            _ => {}
+        }
     }
 
     sqlx::query(
@@ -2229,13 +2172,15 @@ pub async fn workspace_task_jira_links_list(
     .await?)
 }
 
+/// Links a task to an imported Jira issue. The next Jira sync gives the task
+/// the issue's status, with the times from its history.
 pub async fn task_jira_link_create(
     pool: &SqlitePool,
     input: CreateTaskJiraLinkInput,
 ) -> Result<TaskJiraLink, AppError> {
     ensure_task(pool, &input.workspace_id, &input.task_instance_id).await?;
-    let resolved_issue = sqlx::query_as::<_, (String, String, Option<String>, Option<String>, Option<String>)>(
-        "SELECT j.id, j.connection_id, j.status, j.jira_updated_at, j.created_at
+    let canonical_jira_issue_id = sqlx::query_scalar::<_, String>(
+        "SELECT j.id
          FROM jira_issues j
          JOIN jira_connections c ON c.id = j.connection_id
          WHERE (j.id = ? OR j.jira_issue_id = ? OR UPPER(j.issue_key) = UPPER(?)) AND c.workspace_id = ?
@@ -2246,15 +2191,8 @@ pub async fn task_jira_link_create(
     .bind(&input.jira_issue_id)
     .bind(&input.workspace_id)
     .fetch_optional(pool)
-    .await?;
-
-    let (canonical_jira_issue_id, connection_id, issue_status, jira_updated_at, jira_created_at) =
-        match resolved_issue {
-            Some(row) => row,
-            None => {
-                return Err(AppError::not_found("Jira issue", &input.jira_issue_id));
-            }
-        };
+    .await?
+    .ok_or_else(|| AppError::not_found("Jira issue", &input.jira_issue_id))?;
 
     let id = Uuid::new_v4().to_string();
     let note = normalize_optional(input.note);
@@ -2288,91 +2226,6 @@ pub async fn task_jira_link_create(
     .bind(&canonical_jira_issue_id)
     .fetch_one(pool)
     .await?;
-
-    if let Some(ref st) = issue_status {
-        let mapped =
-            crate::application::jira_sync::resolve_jira_execution_status(pool, &connection_id, st)
-                .await?;
-        let occurred_at = Utc::now().to_rfc3339();
-        let current_task = sqlx::query_as::<_, (String, Option<String>, Option<String>, String, String)>(
-                "SELECT execution_status, start_at, completed_at, due_at, original_due_at FROM task_instances WHERE id = ? AND workspace_id = ?",
-            )
-            .bind(&input.task_instance_id)
-            .bind(&input.workspace_id)
-            .fetch_optional(pool)
-            .await?;
-
-        if let Some((cur_st, cur_start_at, cur_completed_at, cur_due_at, cur_orig_due_at)) =
-            current_task
-        {
-            // A completed TeamBin task is authoritative locally. Linking
-            // Jira must not overwrite its status or dates, since the user
-            // may have entered a more precise completion timestamp.
-            if cur_st == "completed" {
-                return Ok(link);
-            }
-
-            let status_changed = cur_st != mapped;
-            let target_completed_at = if mapped == "completed" {
-                cur_completed_at
-                    .or(jira_updated_at.clone())
-                    .or_else(|| Some(occurred_at.clone()))
-            } else {
-                None
-            };
-            let target_start_at = if mapped == "in_progress" || mapped == "completed" {
-                cur_start_at
-                    .or(jira_created_at.clone())
-                    .or_else(|| Some(occurred_at.clone()))
-            } else {
-                cur_start_at
-            };
-
-            let (final_due_at, final_orig_due_at) = if mapped == "completed" {
-                let due = target_completed_at
-                    .clone()
-                    .unwrap_or_else(|| cur_due_at.clone());
-                (due, cur_orig_due_at)
-            } else {
-                (cur_due_at, cur_orig_due_at)
-            };
-
-            sqlx::query(
-                    "UPDATE task_instances
-                     SET execution_status = ?, start_at = ?, completed_at = ?, due_at = ?, original_due_at = ?, updated_at = ?
-                     WHERE id = ? AND workspace_id = ?",
-                )
-                .bind(&mapped)
-                .bind(&target_start_at)
-                .bind(&target_completed_at)
-                .bind(&final_due_at)
-                .bind(&final_orig_due_at)
-                .bind(&occurred_at)
-                .bind(&input.task_instance_id)
-                .bind(&input.workspace_id)
-                .execute(pool)
-                .await?;
-
-            if status_changed {
-                let mut tx = pool.begin().await?;
-                append_task_event(
-                    &mut tx,
-                    &input.workspace_id,
-                    &input.task_instance_id,
-                    "execution_status_changed",
-                    Some(&cur_st),
-                    Some(&mapped),
-                    None,
-                    None,
-                    None,
-                    None,
-                    &occurred_at,
-                )
-                .await?;
-                tx.commit().await?;
-            }
-        }
-    }
 
     Ok(link)
 }

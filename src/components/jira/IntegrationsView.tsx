@@ -934,6 +934,8 @@ export function IntegrationsView({
       }
       if (run.status === "succeeded") {
         setFeedback(t(($) => $.integrations.syncSuccess, { imp: run.importedCount, upd: run.updatedCount }));
+        // A finished run still notes the issues whose history was missing.
+        if (run.errorSummary) setError(run.errorSummary);
       } else {
         setError(t(($) => $.integrations.syncFailed, { err: run.errorSummary ?? "Unknown error" }));
       }
@@ -964,6 +966,11 @@ export function IntegrationsView({
         setFeedback(t(($) => $.integrations.syncLinkedTasksUpToDate));
       } else {
         setFeedback(t(($) => $.integrations.noLinkedTasksToSync));
+      }
+      if (res.historyFailedKeys.length > 0) {
+        setError(
+          t(($) => $.integrations.syncHistoryUnavailable, { keys: res.historyFailedKeys.join(", ") }),
+        );
       }
     } catch (err) {
       const message = formatCommandError(err);

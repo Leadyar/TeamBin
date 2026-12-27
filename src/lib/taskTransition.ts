@@ -1,5 +1,5 @@
 import type { TaskInstance } from "./tauri";
-import { localDateTimeToIso, toLocalDateTimeInput } from "./format";
+import { toLocalDateTimeInput } from "./format";
 
 export type ExecutionStatus = TaskInstance["executionStatus"];
 
@@ -10,23 +10,24 @@ export const EXECUTION_STAGE_ORDER: ExecutionStatus[] = [
   "completed",
 ];
 
-export const MIN_STAGE_GAP_MS = 5 * 60 * 1000;
-
 export interface StageDraft {
   status: ExecutionStatus;
+  /** Local date and time, or empty when the stage was skipped or its time is unknown. */
   localDateTime: string;
+  /** Whether the time may stay empty. */
+  optional: boolean;
 }
 
 export interface ResolvedStage extends StageDraft {
-  resolvedIso: string;
-  resolvedLocal: string;
-  autoAdjusted: boolean;
+  /** The time to record, or null for a stage that is left out. */
+  iso: string | null;
   orderError: boolean;
 }
 
 export interface StageResolutionResult {
   stages: ResolvedStage[];
-  hasOrderError: boolean;
+  /** Whether a required time is missing or a stage is earlier than the one before it. */
+  hasError: boolean;
 }
 
 /**
@@ -53,89 +54,49 @@ export function computeTransitionStages(
 }
 
 /**
- * Builds initial local datetime drafts for each stage, pre-filling any
- * already-recorded timestamps and spacing unrecorded stages by 5 minutes.
+ * Builds the drafts for a move from `currentStatus`. Stages the task already
+ * passed show their recorded time. The target happens now. A stage in between
+ * stays empty, because nobody recorded when, or whether, it happened.
  */
 export function buildInitialStageDrafts(
   stages: ExecutionStatus[],
+  currentStatus: ExecutionStatus,
+  recorded: Partial<Record<ExecutionStatus, string | null>>,
   now: Date = new Date(),
-  existingTimestamps?: Partial<Record<ExecutionStatus, string | null>>,
 ): StageDraft[] {
-  let lastMs: number | null = null;
-  return stages.map((status, idx) => {
-    const existing = existingTimestamps?.[status];
-    if (existing) {
-      const parsed = new Date(existing);
-      if (!Number.isNaN(parsed.getTime())) {
-        lastMs = parsed.getTime();
-        return {
-          status,
-          localDateTime: toLocalDateTimeInput(parsed),
-        };
-      }
-    }
-    const fallbackMs =
-      lastMs !== null ? lastMs + MIN_STAGE_GAP_MS : now.getTime() + idx * MIN_STAGE_GAP_MS;
-    lastMs = fallbackMs;
+  const currentIdx = EXECUTION_STAGE_ORDER.indexOf(currentStatus);
+  const target = stages[stages.length - 1];
+  // Going back is a new entry, so the time of the first one does not apply.
+  const goesBack = EXECUTION_STAGE_ORDER.indexOf(target) < currentIdx;
+  return stages.map((status) => {
+    const passed = !goesBack && EXECUTION_STAGE_ORDER.indexOf(status) <= currentIdx;
+    const time = passed || status === currentStatus ? recorded[status] : null;
     return {
       status,
-      localDateTime: toLocalDateTimeInput(new Date(fallbackMs)),
+      localDateTime: time
+        ? toLocalDateTimeInput(new Date(time))
+        : status === target
+          ? toLocalDateTimeInput(now)
+          : "",
+      optional: status !== target && !time,
     };
   });
 }
 
-/**
- * Validates chronological order and automatically enforces a minimum 5-minute
- * gap between consecutive stages when dates/times are equal or closer than 5m.
- */
+/** Checks that required times are set and that the stages are in chronological order. */
 export function resolveStageTimestamps(drafts: StageDraft[]): StageResolutionResult {
-  const resolved: ResolvedStage[] = [];
-  let hasOrderError = false;
-  let prevRawMs: number | null = null;
-  let prevResolvedMs: number | null = null;
-
-  for (const draft of drafts) {
-    const rawIso = localDateTimeToIso(draft.localDateTime);
-    const rawMs = new Date(rawIso).getTime();
-
-    if (Number.isNaN(rawMs)) {
-      hasOrderError = true;
-      resolved.push({
-        ...draft,
-        resolvedIso: rawIso,
-        resolvedLocal: draft.localDateTime,
-        autoAdjusted: false,
-        orderError: true,
-      });
-      continue;
+  let previousMs: number | null = null;
+  let hasError = false;
+  const stages = drafts.map((draft) => {
+    const ms = draft.localDateTime ? new Date(draft.localDateTime).getTime() : Number.NaN;
+    if (Number.isNaN(ms)) {
+      hasError ||= !draft.optional;
+      return { ...draft, iso: null, orderError: false };
     }
-
-    let resolvedMs = rawMs;
-    let autoAdjusted = false;
-    let orderError = false;
-
-    if (prevRawMs !== null && prevResolvedMs !== null) {
-      if (rawMs < prevRawMs) {
-        orderError = true;
-        hasOrderError = true;
-      } else if (rawMs < prevResolvedMs + MIN_STAGE_GAP_MS) {
-        resolvedMs = prevResolvedMs + MIN_STAGE_GAP_MS;
-        autoAdjusted = true;
-      }
-    }
-
-    prevRawMs = rawMs;
-    prevResolvedMs = resolvedMs;
-    const resolvedDate = new Date(resolvedMs);
-
-    resolved.push({
-      ...draft,
-      resolvedIso: resolvedDate.toISOString(),
-      resolvedLocal: toLocalDateTimeInput(resolvedDate),
-      autoAdjusted,
-      orderError,
-    });
-  }
-
-  return { stages: resolved, hasOrderError };
+    const orderError = previousMs !== null && ms < previousMs;
+    hasError ||= orderError;
+    previousMs = ms;
+    return { ...draft, iso: new Date(ms).toISOString(), orderError };
+  });
+  return { stages, hasError };
 }

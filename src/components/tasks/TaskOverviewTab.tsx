@@ -148,7 +148,7 @@ export function TaskOverviewTab({
       cancelled: taskExecutionStatusTimestamp("cancelled", task, events),
     };
     setDraftTarget(target);
-    setStageDrafts(buildInitialStageDrafts(stages, new Date(), existingTimestamps));
+    setStageDrafts(buildInitialStageDrafts(stages, task.executionStatus, existingTimestamps));
     if (target !== "cancelled") {
       setCancellationReason("");
     }
@@ -160,20 +160,15 @@ export function TaskOverviewTab({
     );
   }
 
+  /** Moves every stage that is earlier than the one before it to that time. */
   function autoFixStageOrder() {
     setStageDrafts((curr) => {
-      const next = [...curr];
-      for (let i = 1; i < next.length; i++) {
-        const prevMs = new Date(next[i - 1].localDateTime).getTime();
-        const currMs = new Date(next[i].localDateTime).getTime();
-        if (!Number.isNaN(prevMs) && (Number.isNaN(currMs) || currMs < prevMs + 5 * 60 * 1000)) {
-          next[i] = {
-            ...next[i],
-            localDateTime: toLocalDateTimeInput(new Date(prevMs + 5 * 60 * 1000)),
-          };
-        }
-      }
-      return next;
+      let latest = "";
+      return curr.map((stage) => {
+        if (!stage.localDateTime) return stage;
+        if (stage.localDateTime > latest) latest = stage.localDateTime;
+        return { ...stage, localDateTime: latest };
+      });
     });
   }
 
@@ -211,12 +206,12 @@ export function TaskOverviewTab({
           <div className="drawer-status-row">
             <div className="drawer-card-head">
               <span className="drawer-row-kicker">{t(($) => $.drawer.executionStatus)}</span>
-              {task.completedAt && (task.startAt || task.createdAt) && (
+              {task.completedAt && task.startAt && (
                 <div className="drawer-stage-time-item tone-duration">
                   <ClockIcon size={12} />
                   <span className="drawer-stage-time-label">{t(($) => $.drawer.workDuration)}:</span>
                   <span className="drawer-stage-time-val">
-                    {formatDurationHuman(task.startAt || task.createdAt, task.completedAt, locale) || "< 1m"}
+                    {formatDurationHuman(task.startAt, task.completedAt, locale) || "< 1m"}
                   </span>
                 </div>
               )}
@@ -313,7 +308,6 @@ export function TaskOverviewTab({
 
                 <div className="drawer-transition-stages">
                   {resolution.stages.map((stage, idx) => {
-                    const resolvedTimeLabel = stage.resolvedLocal.slice(11, 16);
                     return (
                       <div
                         key={stage.status}
@@ -328,15 +322,11 @@ export function TaskOverviewTab({
                             <span>{statusLabelFor(stage.status)}</span>
                           </span>
                           <div className="drawer-transition-stage-controls">
-                            {stage.autoAdjusted && !stage.orderError && (
-                              <span className="drawer-transition-auto-badge">
-                                <ClockIcon size={11} />
-                                <span>{t(($) => $.drawer.transitionAutoSpacedBadge, { time: resolvedTimeLabel })}</span>
-                              </span>
-                            )}
                             <DatePicker
                               mode="datetime"
                               compact
+                              clearable={stage.optional}
+                              placeholder={t(($) => $.drawer.transitionTimeUnknown)}
                               value={stage.localDateTime}
                               onChange={(val) => updateStageTime(idx, val)}
                               ariaLabel={statusLabelFor(stage.status)}
@@ -394,17 +384,16 @@ export function TaskOverviewTab({
                   <button
                     type="button"
                     className={draftTarget === "cancelled" ? "btn-sm btn-danger" : "btn-sm btn-primary"}
-                    disabled={isSavingTransition || resolution.hasOrderError}
+                    disabled={isSavingTransition || resolution.hasError}
                     onClick={async () => {
-                      if (!draftTarget || resolution.hasOrderError || isSavingTransition) return;
+                      if (!draftTarget || resolution.hasError || isSavingTransition) return;
                       setIsSavingTransition(true);
                       try {
                         await onTransitionExecution(
                           draftTarget,
-                          resolution.stages.map((s) => ({
-                            status: s.status,
-                            occurredAt: s.resolvedIso,
-                          })),
+                          resolution.stages.flatMap((stage) =>
+                            stage.iso ? [{ status: stage.status, occurredAt: stage.iso }] : [],
+                          ),
                           draftTarget === "cancelled" ? cancellationReason : null,
                         );
                         setDraftTarget(null);

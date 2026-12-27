@@ -60,7 +60,9 @@ const loadedJiraIssue: JiraIssueForTask = {
   connectionId: "jc-1",
   issueUrl: null,
   createdAt: "2026-11-28T09:00:00Z",
+  executionStatus: "in_progress",
   startAt: "2026-11-28T10:00:00Z",
+  readyAt: null,
   completedAt: null,
 };
 

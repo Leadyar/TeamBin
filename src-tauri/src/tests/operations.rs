@@ -1354,7 +1354,11 @@ async fn follow_ups_overview_and_blocker_resolution_work_deterministically() {
 
     // 5c. Reopening keeps the summary, and an empty one clears it
     for (status, notes, expected) in [
-        ("open", None, Some("Evaluated Redis; decided to adopt it for cache")),
+        (
+            "open",
+            None,
+            Some("Evaluated Redis; decided to adopt it for cache"),
+        ),
         ("completed", Some(""), None),
     ] {
         let changed = followups::follow_up_action_set_status(
@@ -1696,7 +1700,7 @@ async fn task_history_event_delete_and_clear_work() {
 }
 
 #[tokio::test]
-async fn task_transition_execution_enforces_order_5m_gap_and_cancellation_reason() {
+async fn task_transition_execution_enforces_order_and_keeps_times_as_entered() {
     let pool = temp_pool().await;
     let ws = workspace::workspace_create(
         &pool,
@@ -1758,7 +1762,7 @@ async fn task_transition_execution_enforces_order_5m_gap_and_cancellation_reason
     .unwrap();
     assert_eq!(err.code(), "validation");
 
-    // Equal timestamps across 3 stages are auto-spaced by >= 5 minutes
+    // Equal timestamps stay as entered
     let updated = operations::task_transition_execution(
         &pool,
         crate::domain::types::TransitionTaskExecutionInput {
@@ -1792,11 +1796,11 @@ async fn task_transition_execution_enforces_order_5m_gap_and_cancellation_reason
     );
     assert_eq!(
         updated.ready_at.as_deref(),
-        Some("2026-05-01T10:05:00+00:00")
+        Some("2026-05-01T10:00:00+00:00")
     );
     assert_eq!(
         updated.completed_at.as_deref(),
-        Some("2026-05-01T10:10:00+00:00")
+        Some("2026-05-01T10:00:00+00:00")
     );
 
     // Cancel with reason persists cancellationReason in metadata_json
@@ -1832,6 +1836,160 @@ async fn task_transition_execution_enforces_order_5m_gap_and_cancellation_reason
         .unwrap();
     assert!(cancel_event.metadata_json.contains("Scope changed"));
 
+    pool.close().await;
+}
+
+fn new_task(workspace_id: &str, status: &str) -> QuickCreateTaskInput {
+    QuickCreateTaskInput {
+        workspace_id: workspace_id.to_owned(),
+        name: "Stage times".to_owned(),
+        description: None,
+        checklist_template_id: None,
+        assignee_id: None,
+        assignee_ids: None,
+        labels: None,
+        start_at: None,
+        ready_at: None,
+        due_at: "2026-05-20T09:00:00Z".to_owned(),
+        deadline_at: None,
+        execution_status: Some(status.to_owned()),
+        importance: None,
+        outcome_visibility: None,
+        created_at: Some("2026-05-01T08:00:00Z".to_owned()),
+        completed_at: None,
+    }
+}
+
+async fn status_moves(
+    pool: &sqlx::SqlitePool,
+    task_id: &str,
+) -> Vec<(Option<String>, String, String)> {
+    sqlx::query_as(
+        "SELECT from_execution_status, to_execution_status, occurred_at FROM task_events
+         WHERE task_instance_id = ? AND event_type = 'execution_status_changed'
+         ORDER BY julianday(occurred_at), rowid",
+    )
+    .bind(task_id)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_task_created_as_done_does_not_invent_the_stages_before_it() {
+    let pool = temp_pool().await;
+    let ws = workspace::workspace_create(
+        &pool,
+        CreateWorkspaceInput {
+            name: "Unknown stages".to_owned(),
+            timezone: "UTC".to_owned(),
+            color: None,
+        },
+    )
+    .await
+    .unwrap();
+    let mut input = new_task(&ws.id, "completed");
+    input.completed_at = Some("2026-05-10T08:00:00Z".to_owned());
+    let created = operations::quick_create_task(&pool, input).await.unwrap();
+
+    assert_eq!(created.task.start_at, None);
+    assert_eq!(created.task.ready_at, None);
+    let moves = status_moves(&pool, &created.task.id).await;
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].1, "completed");
+    assert_eq!(moves[0].2, "2026-05-10T08:00:00+00:00");
+    pool.close().await;
+}
+
+#[tokio::test]
+async fn rework_keeps_every_round_and_a_correction_replaces_one_entry() {
+    let pool = temp_pool().await;
+    let ws = workspace::workspace_create(
+        &pool,
+        CreateWorkspaceInput {
+            name: "Rework".to_owned(),
+            timezone: "UTC".to_owned(),
+            color: None,
+        },
+    )
+    .await
+    .unwrap();
+    let task = operations::quick_create_task(&pool, new_task(&ws.id, "pending"))
+        .await
+        .unwrap()
+        .task;
+    let go = |target: &str, stages: &[(&str, &str)]| {
+        operations::task_transition_execution(
+            &pool,
+            crate::domain::types::TransitionTaskExecutionInput {
+                workspace_id: ws.id.clone(),
+                task_id: task.id.clone(),
+                target_status: target.to_owned(),
+                stages: stages
+                    .iter()
+                    .map(
+                        |(status, at)| crate::domain::types::ExecutionStageTransition {
+                            status: (*status).to_owned(),
+                            occurred_at: (*at).to_owned(),
+                        },
+                    )
+                    .collect(),
+                cancellation_reason: None,
+            },
+        )
+    };
+    const START: (&str, &str) = ("in_progress", "2026-05-02T08:00:00Z");
+    go("in_progress", &[START]).await.unwrap();
+    go(
+        "ready_for_deploy",
+        &[START, ("ready_for_deploy", "2026-05-03T08:00:00Z")],
+    )
+    .await
+    .unwrap();
+    // Sent back, then ready again.
+    let reworked = go("in_progress", &[("in_progress", "2026-05-04T08:00:00Z")])
+        .await
+        .unwrap();
+    assert_eq!(
+        reworked.start_at.as_deref(),
+        Some("2026-05-02T08:00:00+00:00")
+    );
+    let ready = go(
+        "ready_for_deploy",
+        &[START, ("ready_for_deploy", "2026-05-05T08:00:00Z")],
+    )
+    .await
+    .unwrap();
+    assert_eq!(ready.start_at.as_deref(), Some("2026-05-02T08:00:00+00:00"));
+
+    let days = |moves: &[(Option<String>, String, String)]| {
+        moves
+            .iter()
+            .map(|(_, to, at)| format!("{to} {}", &at[..10]))
+            .collect::<Vec<_>>()
+    };
+    let mut expected = vec![
+        "in_progress 2026-05-02",
+        "ready_for_deploy 2026-05-03",
+        "in_progress 2026-05-04",
+        "ready_for_deploy 2026-05-05",
+    ];
+    assert_eq!(days(&status_moves(&pool, &task.id).await), expected);
+
+    // Finishing with a corrected start changes that entry only.
+    let done = go(
+        "completed",
+        &[
+            ("in_progress", "2026-05-01T09:00:00Z"),
+            ("completed", "2026-05-06T08:00:00Z"),
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(done.start_at.as_deref(), Some("2026-05-01T09:00:00+00:00"));
+    expected[0] = "in_progress 2026-05-01";
+    expected.push("completed 2026-05-06");
+    assert_eq!(days(&status_moves(&pool, &task.id).await), expected);
     pool.close().await;
 }
 

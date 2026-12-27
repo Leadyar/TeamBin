@@ -278,12 +278,8 @@ pub trait JiraClient: Send + Sync {
         issue_key: &str,
         transition_id: &str,
     ) -> BoxFuture<'_, Result<(), JiraError>>;
-    fn changelog(
-        &self,
-        issue_key: &str,
-        start_at: i64,
-        max_results: i64,
-    ) -> BoxFuture<'_, Result<serde_json::Value, JiraError>>;
+    /// The complete status history of an issue (Jira's `changelog` object).
+    fn changelog(&self, issue_key: &str) -> BoxFuture<'_, Result<serde_json::Value, JiraError>>;
 }
 
 pub struct DataCenterJiraClient<'a> {
@@ -648,24 +644,18 @@ impl<'a> JiraClient for DataCenterJiraClient<'a> {
         })
     }
 
-    fn changelog(
-        &self,
-        issue_key: &str,
-        start_at: i64,
-        max_results: i64,
-    ) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
+    // Data Center has no `/issue/{key}/changelog` resource (that is Cloud only),
+    // so the history is read as an expansion of the issue itself.
+    fn changelog(&self, issue_key: &str) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
         let issue_key = issue_key.trim().to_owned();
         Box::pin(async move {
-            let start_str = start_at.to_string();
-            let max_str = max_results.to_string();
-            self.get_json(
-                &format!("/rest/api/2/issue/{issue_key}/changelog"),
-                &[
-                    ("startAt", start_str.as_str()),
-                    ("maxResults", max_str.as_str()),
-                ],
-            )
-            .await
+            let body: serde_json::Value = self
+                .get_json(
+                    &format!("/rest/api/2/issue/{issue_key}"),
+                    &[("expand", "changelog"), ("fields", "status")],
+                )
+                .await?;
+            parse_issue_changelog(body)
         })
     }
 }
@@ -676,6 +666,29 @@ fn value_string(value: &serde_json::Value, key: &str) -> Option<String> {
             .map(str::to_owned)
             .or_else(|| raw.as_i64().map(|number| number.to_string()))
     })
+}
+
+/// The `changelog` of an expanded issue. A history that Jira cut short is an
+/// error: its first change would look like the start of the work.
+fn parse_issue_changelog(mut body: serde_json::Value) -> Result<serde_json::Value, JiraError> {
+    let incomplete = |detail: &str| JiraError::Remote {
+        status: 200,
+        detail: Some(detail.to_owned()),
+    };
+    let changelog = body
+        .get_mut("changelog")
+        .map(serde_json::Value::take)
+        .ok_or_else(|| incomplete("Jira response did not contain the issue history"))?;
+    let loaded = changelog
+        .get("histories")
+        .and_then(serde_json::Value::as_array)
+        .map(Vec::len)
+        .ok_or_else(|| incomplete("Jira response did not contain the issue history"))?;
+    let total = changelog.get("total").and_then(serde_json::Value::as_u64);
+    if total.is_some_and(|total| total > loaded as u64) {
+        return Err(incomplete("Jira returned only part of the issue history"));
+    }
+    Ok(changelog)
 }
 
 fn parse_jira_boards(body: &serde_json::Value) -> Result<Vec<JiraBoard>, JiraError> {
@@ -768,7 +781,8 @@ pub fn normalize_base_url(value: &str) -> Result<String, JiraError> {
 #[cfg(test)]
 mod tests {
     use super::{
-        normalize_base_url, parse_jira_board_columns, parse_jira_boards, parse_jira_statuses,
+        normalize_base_url, parse_issue_changelog, parse_jira_board_columns, parse_jira_boards,
+        parse_jira_statuses,
     };
 
     #[test]
@@ -779,6 +793,22 @@ mod tests {
         );
         assert!(normalize_base_url("https://user:secret@jira.example.local").is_err());
         assert!(normalize_base_url("file:///tmp/jira").is_err());
+    }
+
+    #[test]
+    fn an_issue_history_must_be_complete() {
+        let issue = |total: u64| {
+            serde_json::json!({
+                "key": "OPS-1",
+                "changelog": { "total": total, "histories": [{ "id": "1" }] },
+            })
+        };
+        assert_eq!(
+            parse_issue_changelog(issue(1)).unwrap()["histories"][0]["id"],
+            "1"
+        );
+        assert!(parse_issue_changelog(issue(2)).is_err());
+        assert!(parse_issue_changelog(serde_json::json!({ "key": "OPS-1" })).is_err());
     }
 
     #[test]

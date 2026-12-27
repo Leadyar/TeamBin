@@ -142,6 +142,8 @@ export type SyncLinkedJiraTasksResult = {
   updatedTasksCount: number;
   updatedIssuesCount: number;
   deletedIssueKeys?: string[];
+  /** Issues whose status history could not be loaded, so stage times are missing. */
+  historyFailedKeys: string[];
   tasks: TaskInstance[];
   issues: JiraIssueRecord[];
   links: TaskJiraLink[];
@@ -441,8 +443,12 @@ export type JiraIssueForTask = {
   connectionId: string;
   issueUrl: string | null;
   createdAt?: string | null;
-  startAt?: string | null;
-  completedAt?: string | null;
+  /** The issue's status through the connection's status mapping. */
+  executionStatus: TaskInstance["executionStatus"];
+  /** Stage times from the Jira history, or null when it does not have them. */
+  startAt: string | null;
+  readyAt: string | null;
+  completedAt: string | null;
 };
 
 export function jiraGetIssueForTask(

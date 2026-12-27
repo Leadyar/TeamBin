@@ -10,7 +10,7 @@ TeamBin tasks; the two are never merged. Ownership rules are recorded in
 | Layer | Location |
 | --- | --- |
 | Adapter trait | `JiraClient` in `src-tauri/src/infrastructure/jira.rs`, implemented by `DataCenterJiraClient` |
-| Use cases | `src-tauri/src/application/jira_sync.rs`, plus `jira_sync/description.rs` (Jira markup ↔ rich text) and `jira_sync/status_mapping.rs` |
+| Use cases | `src-tauri/src/application/jira_sync.rs`, plus `jira_sync/description.rs` (Jira markup ↔ rich text), `jira_sync/history.rs` (status history → task events), and `jira_sync/status_mapping.rs` |
 | Commands | `src-tauri/src/commands/jira.rs` (31 commands, see [reference](../architecture/commands.md)) |
 | Frontend client | `src/lib/tauri/jira.ts` |
 | UI | `src/components/jira/` (Jira Sync screen), `CreateTaskJiraSection`, `TaskCreateJiraModal`, header Jira search |
@@ -47,10 +47,17 @@ mapping still works.
 - `sync_linked_jira_tasks` refreshes linked tasks:
   - The current Jira status resolves through the saved mapping — by status ID
     first, then normalized name. Unmapped statuses stay `pending` until mapped.
-  - The first changelog transition mapped to `in_progress` or
-    `ready_for_deploy` sets `task_instances.start_at`; the transition mapped to
-    `completed` sets `completed_at` (the same UTC value is used for the task
-    event and calendar placement).
+  - The status history comes from `GET /rest/api/2/issue/{key}?expand=changelog`.
+    Data Center has no separate changelog resource.
+  - Every move between two mapped statuses becomes a `task_events` row with the
+    time Jira recorded. Its id is made from the issue, the history entry, and
+    the task, so a repeated sync adds nothing.
+  - The first move into active work sets `task_instances.start_at`, and the last
+    move into `completed` sets `completed_at`. A start that was entered in
+    TeamBin is kept.
+  - When the history cannot be loaded, the task still follows the status, but no
+    stage time is guessed. The issue is listed in `historyFailedKeys`, or in the
+    run's error summary.
   - Once a task is `completed` in TeamBin, Jira never reopens it or replaces
     its dates. The user can still correct them for KPI accuracy.
   - A status change creates a `jira_status` notification.

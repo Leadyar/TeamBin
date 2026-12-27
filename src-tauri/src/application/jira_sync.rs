@@ -1,12 +1,14 @@
 mod description;
+mod history;
 mod status_mapping;
 
 pub use status_mapping::{
     jira_board_columns, jira_board_list, jira_status_mapping_settings,
-    jira_status_mapping_settings_save, resolve_jira_execution_status,
+    jira_status_mapping_settings_save,
 };
 
 use description::{convert_markdown_code_blocks_to_jira, extract_jira_description};
+use history::IssueHistory;
 use status_mapping::{load_status_mappings, map_jira_status_with_mappings};
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
@@ -23,11 +25,11 @@ use crate::domain::types::{
     CreateJiraConnectionInput, CreateJiraIssueFromTaskInput, CreateJiraIssueFromTaskResult,
     JiraConnection, JiraConnectionInput, JiraConnectionTest, JiraGetIssueForTaskInput,
     JiraIssueForTask, JiraIssueInput, JiraIssueLinkRecord, JiraIssueListInput, JiraIssuePreview,
-    JiraIssueRecord, JiraProjectInput, JiraProjectRecord, JiraSearchInput, JiraStatusMapping,
-    JiraSyncInput, JiraSyncRunRecord, JiraUserDownloadAvatarInput, JiraUserMapInput,
-    JiraUserRecord, SetJiraConnectionProjectInput, SyncLinkedJiraTasksInput,
-    SyncLinkedJiraTasksResult, TaskInstance, TaskListInput, UpdateJiraConnectionPatInput,
-    UpdateJiraConnectionSettingsInput, WorkspaceIdInput,
+    JiraIssueRecord, JiraProjectInput, JiraProjectRecord, JiraSearchInput, JiraSyncInput,
+    JiraSyncRunRecord, JiraUserDownloadAvatarInput, JiraUserMapInput, JiraUserRecord,
+    SetJiraConnectionProjectInput, SyncLinkedJiraTasksInput, SyncLinkedJiraTasksResult,
+    TaskInstance, TaskListInput, UpdateJiraConnectionPatInput, UpdateJiraConnectionSettingsInput,
+    WorkspaceIdInput,
 };
 use crate::error::AppError;
 use crate::infrastructure::credentials::CredentialStore;
@@ -235,10 +237,6 @@ pub async fn sync_linked_tasks_for_issue(
             .await?
             .ok_or_else(|| AppError::not_found("Jira issue", jira_issue_db_id))?;
     let mappings = load_status_mappings(pool, &connection_id).await?;
-    let (transition_start_at, transition_completed_at) = changelog
-        .map(|value| extract_status_transitions_from_changelog_with_mappings(value, &mappings))
-        .unwrap_or((None, None));
-
     let resolution_at = issue
         .fields
         .resolutiondate
@@ -275,28 +273,19 @@ pub async fn sync_linked_tasks_for_issue(
 
     let now = Utc::now().to_rfc3339();
 
-    // Determine target completed_at:
-    let target_completed_at = if mapped_status == "completed" {
-        transition_completed_at
-            .clone()
-            .or_else(|| resolution_at.clone())
-            .or_else(|| updated_at_utc.clone())
-            .or_else(|| Some(now.clone()))
-    } else {
-        None
-    };
-
-    // Determine target start_at:
-    let target_start_at = if transition_start_at.is_some() {
-        transition_start_at.clone()
-    } else if mapped_status == "in_progress"
-        || mapped_status == "ready_for_deploy"
-        || mapped_status == "completed"
-    {
-        created_at_utc.clone().or_else(|| updated_at_utc.clone())
-    } else {
-        None
-    };
+    // Without the history the start of the work is unknown, and stays so.
+    let history = changelog.map(|value| {
+        IssueHistory::parse(value, created_at_utc.as_deref(), &mapped_status, &mappings)
+    });
+    let target_completed_at = (mapped_status == "completed").then(|| {
+        history
+            .as_ref()
+            .and_then(IssueHistory::completed_at)
+            .map(|at| at.to_rfc3339())
+            .or(resolution_at)
+            .or(updated_at_utc)
+            .unwrap_or_else(|| now.clone())
+    });
 
     let linked_tasks = sqlx::query_as::<
         _,
@@ -324,23 +313,26 @@ pub async fn sync_linked_tasks_for_issue(
         // Completion is authoritative in TeamBin so users can correct the
         // exact completion timestamp for KPI calculations after finishing a task.
         // Jira must not reopen it or replace any of its timestamps during sync.
+        // The steps in between are still imported while the times agree.
         if cur_st == "completed" {
+            if let Some(history) = history
+                .as_ref()
+                .filter(|h| h.agrees_with(cur_start_at.as_deref(), cur_comp_at.as_deref()))
+            {
+                let mut tx = pool.begin().await?;
+                history.store(&mut tx, &ws_id, &t_id, &issue.id).await?;
+                tx.commit().await?;
+            }
             continue;
         }
 
         let status_changed = cur_st != mapped_status;
-
-        let final_completed_at = if mapped_status == "completed" {
-            target_completed_at.clone().or(cur_comp_at.clone())
-        } else {
-            None
-        };
+        let final_completed_at = target_completed_at.clone();
         let completed_changed = final_completed_at != cur_comp_at;
 
-        let final_start_at = if target_start_at.is_some() {
-            target_start_at.clone()
-        } else {
-            cur_start_at.clone()
+        let final_start_at = match &history {
+            Some(history) => history.resolve_start(cur_start_at.as_deref()),
+            None => cur_start_at.clone(),
         };
         let start_changed = final_start_at != cur_start_at;
 
@@ -359,12 +351,40 @@ pub async fn sync_linked_tasks_for_issue(
         };
         let created_changed = final_created_at != cur_created_at;
 
+        let mut tx = pool.begin().await?;
+        if let Some(history) = &history {
+            history.store(&mut tx, &ws_id, &t_id, &issue.id).await?;
+            // Jira also overrides a status that was changed only in TeamBin.
+            // No Jira entry describes that move; it happens now.
+            if status_changed {
+                let latest = sqlx::query_scalar::<_, Option<String>>(
+                    "SELECT to_execution_status FROM task_events
+                     WHERE task_instance_id = ? AND event_type = 'execution_status_changed'
+                     ORDER BY julianday(occurred_at) DESC, rowid DESC LIMIT 1",
+                )
+                .bind(&t_id)
+                .fetch_optional(&mut *tx)
+                .await?
+                .flatten();
+                if latest.as_deref() != Some(mapped_status.as_str()) {
+                    sqlx::query(
+                        "INSERT INTO task_events (
+                            id, workspace_id, task_instance_id, event_type,
+                            from_execution_status, to_execution_status, occurred_at
+                         ) VALUES (?, ?, ?, 'execution_status_changed', ?, ?, ?)",
+                    )
+                    .bind(Uuid::new_v4().to_string())
+                    .bind(&ws_id)
+                    .bind(&t_id)
+                    .bind(&cur_st)
+                    .bind(&mapped_status)
+                    .bind(&now)
+                    .execute(&mut *tx)
+                    .await?;
+                }
+            }
+        }
         if status_changed || completed_changed || start_changed || created_changed {
-            let transition_occurred_at = final_completed_at
-                .as_deref()
-                .or(final_start_at.as_deref())
-                .unwrap_or(&now);
-
             sqlx::query(
                 "UPDATE task_instances
                  SET execution_status = ?,
@@ -381,28 +401,12 @@ pub async fn sync_linked_tasks_for_issue(
             .bind(&now)
             .bind(&t_id)
             .bind(&ws_id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
+        }
+        tx.commit().await?;
 
-            if status_changed {
-                let _ = sqlx::query(
-                    "INSERT INTO task_events (
-                        id, workspace_id, task_instance_id, event_type,
-                        from_execution_status, to_execution_status,
-                        from_verification_status, to_verification_status,
-                        from_due_at, to_due_at, metadata_json, occurred_at
-                    ) VALUES (?, ?, ?, 'execution_status_changed', ?, ?, NULL, NULL, NULL, NULL, '{}', ?)",
-                )
-                .bind(Uuid::new_v4().to_string())
-                .bind(&ws_id)
-                .bind(&t_id)
-                .bind(&cur_st)
-                .bind(&mapped_status)
-                .bind(transition_occurred_at)
-                .execute(pool)
-                .await;
-            }
-
+        if status_changed || completed_changed || start_changed || created_changed {
             // Collected for the caller, which announces the whole sync at once.
             if let Some(changes) = status_changes.as_deref_mut().filter(|_| status_changed) {
                 let task_title: String = sqlx::query_scalar(
@@ -453,6 +457,40 @@ pub async fn sync_linked_tasks_for_issue(
     }
 
     Ok(updated_count)
+}
+
+/// Loads the issue's status history and applies the issue to its linked tasks.
+/// Returns whether the history was available; without it the tasks still follow
+/// the status, but their stage times stay unknown until a later sync.
+async fn sync_linked_tasks_with_history(
+    pool: &SqlitePool,
+    jira_issue_db_id: &str,
+    issue: &JiraIssue,
+    client: &dyn JiraClient,
+    status_changes: Option<&mut Vec<JiraStatusChange>>,
+) -> bool {
+    let changelog = match client.changelog(&issue.key).await {
+        Ok(value) => Some(value),
+        Err(err) => {
+            eprintln!("Failed to load the history of {}: {err:?}", issue.key);
+            None
+        }
+    };
+    let applied = sync_linked_tasks_for_issue(
+        pool,
+        jira_issue_db_id,
+        issue,
+        changelog.as_ref(),
+        status_changes,
+    )
+    .await;
+    if let Err(err) = &applied {
+        eprintln!(
+            "Failed to update the tasks linked to {}: {err:?}",
+            issue.key
+        );
+    }
+    changelog.is_some() && applied.is_ok()
 }
 
 // Persist only the Jira aggregate. Linked TeamBin tasks are synchronized by
@@ -1317,8 +1355,7 @@ pub async fn jira_issue_import_with_client(
         Err(err) => return Err(safe_jira_error(err)),
     };
     let (rec, _) = upsert_jira_issue(pool, connection_id, &issue).await?;
-    let changelog = client.changelog(&issue_key, 0, 100).await.ok();
-    let _ = sync_linked_tasks_for_issue(pool, &rec.id, &issue, changelog.as_ref(), None).await;
+    sync_linked_tasks_with_history(pool, &rec.id, &issue, client, None).await;
     Ok(rec)
 }
 
@@ -1401,10 +1438,7 @@ pub async fn jira_issue_changelog(
     )
     .await?;
     let issue_key = required(input.issue_key, "Jira issue key")?;
-    client
-        .changelog(&issue_key, 0, 100)
-        .await
-        .map_err(safe_jira_error)
+    client.changelog(&issue_key).await.map_err(safe_jira_error)
 }
 
 pub fn format_jql_date(raw: &str) -> Option<String> {
@@ -1514,56 +1548,14 @@ pub fn parse_jira_iso_to_utc(raw: &str) -> Option<String> {
     None
 }
 
-pub fn extract_status_transitions_from_changelog_with_mappings(
-    changelog: &serde_json::Value,
-    mappings: &[JiraStatusMapping],
-) -> (Option<String>, Option<String>) {
-    let mut transitions: Vec<(String, String)> = Vec::new();
-
-    let histories = changelog
-        .get("histories")
-        .or_else(|| changelog.get("values"))
-        .and_then(|h| h.as_array());
-
-    if let Some(histories_arr) = histories {
-        for hist in histories_arr {
-            let created_raw = hist.get("created").and_then(|c| c.as_str());
-            let utc_ts = match created_raw.and_then(parse_jira_iso_to_utc) {
-                Some(ts) => ts,
-                None => continue,
-            };
-
-            let items = hist.get("items").and_then(|i| i.as_array());
-            if let Some(items_arr) = items {
-                for item in items_arr {
-                    let field = item.get("field").and_then(|f| f.as_str()).unwrap_or("");
-                    if field.eq_ignore_ascii_case("status") {
-                        let to_str = item.get("toString").and_then(|s| s.as_str()).unwrap_or("");
-                        let to_id = item.get("to").and_then(|s| s.as_str());
-                        let mapped = map_jira_status_with_mappings(to_str, to_id, mappings);
-                        transitions.push((utc_ts.clone(), mapped));
-                    }
-                }
-            }
-        }
-    }
-
-    transitions.sort_by(|a, b| a.0.cmp(&b.0));
-
-    let mut start_at: Option<String> = None;
-    let mut completed_at: Option<String> = None;
-
-    for (ts, mapped) in transitions {
-        if mapped == "in_progress" || mapped == "ready_for_deploy" {
-            if start_at.is_none() {
-                start_at = Some(ts);
-            }
-        } else if mapped == "completed" {
-            completed_at = Some(ts);
-        }
-    }
-
-    (start_at, completed_at)
+/// The note a successful run keeps when some status histories were missing.
+fn history_warning(failed_keys: &[String]) -> Option<String> {
+    (!failed_keys.is_empty()).then(|| {
+        format!(
+            "Status history could not be loaded for {}",
+            failed_keys.join(", ")
+        )
+    })
 }
 
 pub async fn jira_sync_with_client(
@@ -1649,6 +1641,7 @@ pub async fn jira_sync_with_client(
         let mut imported = 0i64;
         let mut updated = 0i64;
         let mut max_cursor: Option<String> = None;
+        let mut history_failed_keys: Vec<String> = Vec::new();
         loop {
             let page = client
                 .search_issues(&jql, start_at, 50)
@@ -1667,19 +1660,11 @@ pub async fn jira_sync_with_client(
                 .bind(&record.id)
                 .fetch_one(pool)
                 .await?;
-                let changelog = if linked_task_count > 0 {
-                    client.changelog(&issue.key, 0, 100).await.ok()
-                } else {
-                    None
-                };
-                let _ = sync_linked_tasks_for_issue(
-                    pool,
-                    &record.id,
-                    issue,
-                    changelog.as_ref(),
-                    None,
-                )
-                .await;
+                if linked_task_count > 0
+                    && !sync_linked_tasks_with_history(pool, &record.id, issue, client, None).await
+                {
+                    history_failed_keys.push(issue.key.clone());
+                }
                 if was_imported {
                     imported += 1;
                 } else {
@@ -1707,21 +1692,22 @@ pub async fn jira_sync_with_client(
         let final_cursor = max_cursor
             .or(cursor_prev)
             .unwrap_or_else(|| Utc::now().to_rfc3339());
-        Ok::<_, AppError>((imported, updated, final_cursor))
+        Ok::<_, AppError>((imported, updated, final_cursor, history_failed_keys))
     }
     .await;
 
     match result {
-        Ok((imported, updated, cursor)) => {
+        Ok((imported, updated, cursor, history_failed_keys)) => {
             let finished_at = Utc::now().to_rfc3339();
             sqlx::query(
                 "UPDATE jira_sync_runs SET finished_at = ?, status = 'succeeded',
-                 cursor = ?, imported_count = ?, updated_count = ? WHERE id = ?",
+                 cursor = ?, imported_count = ?, updated_count = ?, error_summary = ? WHERE id = ?",
             )
             .bind(&finished_at)
             .bind(&cursor)
             .bind(imported)
             .bind(updated)
+            .bind(history_warning(&history_failed_keys))
             .bind(&run_id)
             .execute(pool)
             .await?;
@@ -1924,6 +1910,17 @@ async fn handle_deleted_jira_issue(
     }
 }
 
+/// What refreshing a set of linked issues from one connection did.
+#[derive(Default)]
+struct KeySyncOutcome {
+    updated_issues_count: u32,
+    deleted_issue_keys: Vec<String>,
+    /// Issues whose status history could not be loaded or applied.
+    history_failed_keys: Vec<String>,
+    /// The error that stopped the refresh before every key was done.
+    fetch_error: Option<String>,
+}
+
 async fn sync_keys_with_client(
     pool: &SqlitePool,
     workspace_id: &str,
@@ -1931,51 +1928,50 @@ async fn sync_keys_with_client(
     keys: std::collections::HashSet<String>,
     client: &dyn JiraClient,
     status_changes: &mut Vec<JiraStatusChange>,
-) -> (u32, Vec<String>, Option<String>) {
-    let mut updated_issues_count = 0u32;
-    let mut deleted_issue_keys = Vec::new();
-    let mut fetch_error: Option<String> = None;
+) -> KeySyncOutcome {
+    let mut outcome = KeySyncOutcome::default();
     let mut keys: Vec<String> = keys.into_iter().collect();
     keys.sort();
     for key in keys {
         match client.issue(&key).await {
             Ok(issue) => {
                 if let Ok((rec, _)) = upsert_jira_issue(pool, connection_id, &issue).await {
-                    updated_issues_count += 1;
-                    let changelog = client.changelog(&key, 0, 100).await.ok();
-                    let _ = sync_linked_tasks_for_issue(
+                    outcome.updated_issues_count += 1;
+                    if !sync_linked_tasks_with_history(
                         pool,
                         &rec.id,
                         &issue,
-                        changelog.as_ref(),
+                        client,
                         Some(status_changes),
                     )
-                    .await;
+                    .await
+                    {
+                        outcome.history_failed_keys.push(key);
+                    }
                 }
             }
             Err(err) if is_jira_issue_not_found(&err) => {
                 handle_deleted_jira_issue(pool, workspace_id, connection_id, &key).await;
-                deleted_issue_keys.push(key);
+                outcome.deleted_issue_keys.push(key);
             }
             Err(err) => {
                 // Freeze the loop: any non-404 failure (e.g. Forbidden) aborts the
                 // remaining updates so the caller can pause automatic sync.
                 eprintln!("Failed to fetch issue {} from Jira: {:?}", key, err);
-                fetch_error = Some(format!("Failed to fetch issue {key} from Jira: {err}"));
+                outcome.fetch_error = Some(format!("Failed to fetch issue {key} from Jira: {err}"));
                 break;
             }
         }
     }
-    deleted_issue_keys.sort();
-    (updated_issues_count, deleted_issue_keys, fetch_error)
+    outcome.deleted_issue_keys.sort();
+    outcome
 }
 
 async fn fetch_sync_linked_result(
     pool: &SqlitePool,
     workspace_id: &str,
     updated_tasks_count: u32,
-    updated_issues_count: u32,
-    deleted_issue_keys: Vec<String>,
+    outcome: KeySyncOutcome,
 ) -> Result<SyncLinkedJiraTasksResult, AppError> {
     let tasks = crate::application::operations::task_list(
         pool,
@@ -2006,8 +2002,9 @@ async fn fetch_sync_linked_result(
     .await?;
     Ok(SyncLinkedJiraTasksResult {
         updated_tasks_count,
-        updated_issues_count,
-        deleted_issue_keys,
+        updated_issues_count: outcome.updated_issues_count,
+        deleted_issue_keys: outcome.deleted_issue_keys,
+        history_failed_keys: outcome.history_failed_keys,
         tasks,
         issues,
         links,
@@ -2025,7 +2022,7 @@ pub async fn sync_linked_jira_tasks_with_client(
     ensure_workspace(pool, workspace_id).await?;
     let rows = load_linked_jira_issue_rows(pool, workspace_id, task_instance_id).await?;
     if rows.is_empty() {
-        return fetch_sync_linked_result(pool, workspace_id, 0, 0, Vec::new()).await;
+        return fetch_sync_linked_result(pool, workspace_id, 0, KeySyncOutcome::default()).await;
     }
 
     let prev_snapshot = snapshot_task_states(pool, workspace_id).await?;
@@ -2035,7 +2032,7 @@ pub async fn sync_linked_jira_tasks_with_client(
         .map(|(_, _, _, issue_key, _)| issue_key)
         .collect();
     let mut status_changes = Vec::new();
-    let (updated_issues_count, deleted_issue_keys, fetch_error) = sync_keys_with_client(
+    let mut outcome = sync_keys_with_client(
         pool,
         workspace_id,
         connection_id,
@@ -2047,18 +2044,11 @@ pub async fn sync_linked_jira_tasks_with_client(
     // Tasks updated before a fetch error keep their new status, so they are
     // announced even when the sync fails; the next sync sees no change.
     let _ = record_jira_status_change_notifications(pool, status_changes).await;
-    if let Some(message) = fetch_error {
+    if let Some(message) = outcome.fetch_error.take() {
         return Err(AppError::Integration(message));
     }
     let updated_tasks_count = count_changed_tasks(pool, workspace_id, &prev_snapshot).await?;
-    fetch_sync_linked_result(
-        pool,
-        workspace_id,
-        updated_tasks_count,
-        updated_issues_count,
-        deleted_issue_keys,
-    )
-    .await
+    fetch_sync_linked_result(pool, workspace_id, updated_tasks_count, outcome).await
 }
 
 pub async fn jira_create_issue_from_task_with_client(
@@ -2321,7 +2311,8 @@ pub async fn sync_linked_jira_tasks(
         load_linked_jira_issue_rows(pool, &input.workspace_id, input.task_instance_id.as_deref())
             .await?;
     if rows.is_empty() {
-        return fetch_sync_linked_result(pool, &input.workspace_id, 0, 0, Vec::new()).await;
+        return fetch_sync_linked_result(pool, &input.workspace_id, 0, KeySyncOutcome::default())
+            .await;
     }
 
     let prev_snapshot = snapshot_task_states(pool, &input.workspace_id).await?;
@@ -2335,8 +2326,7 @@ pub async fn sync_linked_jira_tasks(
             .insert(issue_key);
     }
 
-    let mut updated_issues_count = 0u32;
-    let mut deleted_issue_keys = Vec::new();
+    let mut total = KeySyncOutcome::default();
     // Status changes from every connection, announced together after the loop
     // so one sync raises one notification however many tasks it moved.
     let mut status_changes = Vec::new();
@@ -2380,7 +2370,7 @@ pub async fn sync_linked_jira_tasks(
                 continue;
             }
         };
-        let (updated, deleted, fetch_error) = sync_keys_with_client(
+        let outcome = sync_keys_with_client(
             pool,
             &input.workspace_id,
             &connection_id,
@@ -2389,32 +2379,28 @@ pub async fn sync_linked_jira_tasks(
             &mut status_changes,
         )
         .await;
-        if let Some(message) = fetch_error {
+        if let Some(message) = outcome.fetch_error {
             // Tasks updated before the error keep their new status; announce
             // them now because the next sync will see no change.
             let _ = record_jira_status_change_notifications(pool, status_changes).await;
             return Err(AppError::Integration(message));
         }
-        updated_issues_count += updated;
-        deleted_issue_keys.extend(deleted);
+        total.updated_issues_count += outcome.updated_issues_count;
+        total.deleted_issue_keys.extend(outcome.deleted_issue_keys);
+        total
+            .history_failed_keys
+            .extend(outcome.history_failed_keys);
     }
     let _ = record_jira_status_change_notifications(pool, status_changes).await;
     if !opened_any && !open_errors.is_empty() {
         return Err(AppError::Integration(open_errors.join("; ")));
     }
-    deleted_issue_keys.sort();
-    deleted_issue_keys.dedup();
+    total.deleted_issue_keys.sort();
+    total.deleted_issue_keys.dedup();
 
     let updated_tasks_count =
         count_changed_tasks(pool, &input.workspace_id, &prev_snapshot).await?;
-    fetch_sync_linked_result(
-        pool,
-        &input.workspace_id,
-        updated_tasks_count,
-        updated_issues_count,
-        deleted_issue_keys,
-    )
-    .await
+    fetch_sync_linked_result(pool, &input.workspace_id, updated_tasks_count, total).await
 }
 
 pub async fn jira_create_issue_from_task(
@@ -2506,8 +2492,7 @@ pub async fn jira_get_issue_for_task(
 
     // 2. Try importing / fetching fresh from Jira API if credential exists
     let mut fetched_record: Option<JiraIssueRecord> = None;
-    let mut transition_start_at: Option<String> = None;
-    let mut transition_completed_at: Option<String> = None;
+    let mut changelog: Option<serde_json::Value> = None;
 
     if let Ok(token) = credentials.get_secret(&connection.credential_ref) {
         if let Ok(client) = DataCenterJiraClient::new(http_client, &connection.base_url, &token) {
@@ -2516,17 +2501,7 @@ pub async fn jira_get_issue_for_task(
             {
                 fetched_record = Some(rec);
             }
-            if let Ok(changelog_val) = client.changelog(&raw_key, 0, 100).await {
-                let mappings = load_status_mappings(pool, &connection.id)
-                    .await
-                    .unwrap_or_default();
-                let (s_at, c_at) = extract_status_transitions_from_changelog_with_mappings(
-                    &changelog_val,
-                    &mappings,
-                );
-                transition_start_at = s_at;
-                transition_completed_at = c_at;
-            }
+            changelog = client.changelog(&raw_key).await.ok();
         }
     }
 
@@ -2654,26 +2629,28 @@ pub async fn jira_get_issue_for_task(
         .map(|status| map_jira_status_with_mappings(status, None, &mappings))
         .unwrap_or_else(|| "pending".to_owned());
 
-    if mapped_execution_status == "completed" {
-        if transition_completed_at.is_none() {
-            transition_completed_at = issue_record
+    // Only the history knows when work started or was ready. Without it those
+    // times stay empty for the person to fill in.
+    let history = changelog.map(|value| {
+        IssueHistory::parse(
+            &value,
+            Some(&issue_record.created_at),
+            &mapped_execution_status,
+            &mappings,
+        )
+    });
+    let utc = |at: chrono::DateTime<Utc>| at.to_rfc3339();
+    let completed_at = history
+        .as_ref()
+        .and_then(IssueHistory::completed_at)
+        .map(utc)
+        .or_else(|| {
+            issue_record
                 .jira_updated_at
                 .as_deref()
-                .and_then(parse_jira_iso_to_utc);
-        }
-        if transition_start_at.is_none() {
-            transition_start_at = Some(issue_record.created_at.clone());
-        }
-    } else if (mapped_execution_status == "in_progress"
-        || mapped_execution_status == "ready_for_deploy")
-        && transition_start_at.is_none()
-    {
-        transition_start_at = issue_record
-            .jira_updated_at
-            .as_deref()
-            .and_then(parse_jira_iso_to_utc)
-            .or_else(|| Some(issue_record.created_at.clone()));
-    }
+                .and_then(parse_jira_iso_to_utc)
+        })
+        .filter(|_| mapped_execution_status == "completed");
 
     let labels = serde_json::from_str::<Vec<String>>(&issue_record.labels_json).unwrap_or_default();
 
@@ -2693,8 +2670,13 @@ pub async fn jira_get_issue_for_task(
         importance,
         connection_id: connection.id.clone(),
         created_at: Some(issue_record.created_at),
-        start_at: transition_start_at,
-        completed_at: transition_completed_at,
+        start_at: history.as_ref().and_then(IssueHistory::started_at).map(utc),
+        ready_at: history
+            .as_ref()
+            .and_then(|history| history.first_reached("ready_for_deploy"))
+            .map(utc),
+        completed_at,
+        execution_status: mapped_execution_status,
         labels,
     })
 }
@@ -2702,18 +2684,7 @@ pub async fn jira_get_issue_for_task(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn jira_mapping(id: &str, name: &str, execution_status: &str) -> JiraStatusMapping {
-        JiraStatusMapping {
-            id: format!("mapping-{id}"),
-            connection_id: "connection".to_owned(),
-            jira_status_id: id.to_owned(),
-            jira_status_name: name.to_owned(),
-            execution_status: execution_status.to_owned(),
-            created_at: String::new(),
-            updated_at: String::new(),
-        }
-    }
+    use crate::domain::types::JiraStatusMapping;
 
     #[test]
     fn formats_various_timestamp_formats_for_jira_jql() {
@@ -2820,87 +2791,5 @@ mod tests {
             map_jira_status_with_mappings("Done", Some("99"), &[mapping]),
             "pending"
         );
-    }
-
-    #[test]
-    fn explicit_mapping_controls_custom_done_timestamp() {
-        let mapping = JiraStatusMapping {
-            id: "mapping".to_owned(),
-            connection_id: "connection".to_owned(),
-            jira_status_id: "99".to_owned(),
-            jira_status_name: "Released to Customer".to_owned(),
-            execution_status: "completed".to_owned(),
-            created_at: String::new(),
-            updated_at: String::new(),
-        };
-        let changelog = serde_json::json!({
-            "histories": [{
-                "created": "2026-11-14T17:00:00Z",
-                "items": [{ "field": "status", "to": "99", "toString": "Released to Customer" }]
-            }]
-        });
-        let (_, completed_at) =
-            extract_status_transitions_from_changelog_with_mappings(&changelog, &[mapping]);
-        assert_eq!(completed_at.as_deref(), Some("2026-11-14T17:00:00+00:00"));
-    }
-
-    #[test]
-    fn extracts_transitions_from_jira_changelog_for_done_issue() {
-        let changelog = serde_json::json!({
-            "histories": [
-                {
-                    "created": "2026-11-10T10:00:00.000+0330",
-                    "items": [
-                        { "field": "status", "fromString": "Open", "toString": "In Progress" }
-                    ]
-                },
-                {
-                    "created": "2026-11-12T15:30:00.000+0330",
-                    "items": [
-                        { "field": "status", "fromString": "In Progress", "toString": "Done" }
-                    ]
-                }
-            ]
-        });
-
-        let mappings = [
-            jira_mapping("1", "In Progress", "in_progress"),
-            jira_mapping("2", "Done", "completed"),
-        ];
-        let (start_at, completed_at) =
-            extract_status_transitions_from_changelog_with_mappings(&changelog, &mappings);
-        assert!(start_at.is_some());
-        assert!(completed_at.is_some());
-        assert_eq!(start_at.unwrap(), "2026-11-10T06:30:00+00:00");
-        assert_eq!(completed_at.unwrap(), "2026-11-12T12:00:00+00:00");
-    }
-
-    #[test]
-    fn extracts_transitions_with_persian_and_values_format() {
-        let changelog = serde_json::json!({
-            "values": [
-                {
-                    "created": "2026-11-14T09:00:00Z",
-                    "items": [
-                        { "field": "status", "fromString": "باز", "toString": "در حال انجام" }
-                    ]
-                },
-                {
-                    "created": "2026-11-14T17:00:00Z",
-                    "items": [
-                        { "field": "status", "fromString": "در حال انجام", "toString": "تکمیل شده" }
-                    ]
-                }
-            ]
-        });
-
-        let mappings = [
-            jira_mapping("1", "در حال انجام", "in_progress"),
-            jira_mapping("2", "تکمیل شده", "completed"),
-        ];
-        let (start_at, completed_at) =
-            extract_status_transitions_from_changelog_with_mappings(&changelog, &mappings);
-        assert_eq!(start_at.unwrap(), "2026-11-14T09:00:00+00:00");
-        assert_eq!(completed_at.unwrap(), "2026-11-14T17:00:00+00:00");
     }
 }

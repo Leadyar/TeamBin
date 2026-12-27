@@ -1122,7 +1122,11 @@ pub struct JiraIssueForTask {
     pub importance: String,
     pub connection_id: String,
     pub created_at: Option<String>,
+    /// The issue's status through the connection's status mapping.
+    pub execution_status: String,
+    /// Stage times from the Jira history; empty when it could not be read.
     pub start_at: Option<String>,
+    pub ready_at: Option<String>,
     pub completed_at: Option<String>,
     #[serde(default)]
     pub labels: Vec<String>,
@@ -1249,6 +1253,8 @@ pub struct SyncLinkedJiraTasksResult {
     pub updated_issues_count: u32,
     #[serde(default)]
     pub deleted_issue_keys: Vec<String>,
+    /// Issues whose status history could not be loaded or applied.
+    pub history_failed_keys: Vec<String>,
     pub tasks: Vec<TaskInstance>,
     pub issues: Vec<JiraIssueRecord>,
     pub links: Vec<TaskJiraLink>,

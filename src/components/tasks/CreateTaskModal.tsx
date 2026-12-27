@@ -85,6 +85,12 @@ const INITIAL_STATUS_OPTIONS: Array<{
 const INNER_POPOVER_SELECTOR =
   ".datepicker-popover, .label-picker-popover, .assignee-picker-menu, .priority-select-menu, .rich-code-menu-dropdown";
 
+/** The value of a date and time input, or empty when the time is unknown. */
+function localInput(iso?: string | null): string {
+  const date = iso ? new Date(iso) : null;
+  return date && !Number.isNaN(date.getTime()) ? toLocalDateTimeInput(date) : "";
+}
+
 function hasRichFormatting(text: string): boolean {
   return /```|\{code|\[[^\]]+\]\(https?:\/\//.test(text);
 }
@@ -136,8 +142,8 @@ export function CreateTaskModal({
   const [initialStatus, setInitialStatus] = useState<InitialExecutionStatus>("pending");
   const [customTimestampsEnabled, setCustomTimestampsEnabled] = useState(false);
   const [customCreatedAt, setCustomCreatedAt] = useState(() => toLocalDateTimeInput(new Date()));
-  const [customStartAt, setCustomStartAt] = useState(() => toLocalDateTimeInput(new Date()));
-  const [customReadyAt, setCustomReadyAt] = useState(() => toLocalDateTimeInput(new Date()));
+  const [customStartAt, setCustomStartAt] = useState("");
+  const [customReadyAt, setCustomReadyAt] = useState("");
   const [customCompletedAt, setCustomCompletedAt] = useState(() => toLocalDateTimeInput(new Date()));
   const [importance, setImportance] = useState<ImportanceLevel>("medium");
   const [visibility, setVisibility] = useState<OutcomeVisibility>("observable");
@@ -228,59 +234,14 @@ export function CreateTaskModal({
         setSelectedAssigneeIds([res.matchedPersonId]);
       }
 
-      const mappedStage = classifyJiraStatus(res.status);
-      if (mappedStage === "completed") {
-        setInitialStatus("completed");
-        setCustomTimestampsEnabled(true);
-
-        const createdDate = res.createdAt ? new Date(res.createdAt) : new Date();
-        const startDate = res.startAt
-          ? new Date(res.startAt)
-          : res.createdAt
-            ? new Date(res.createdAt)
-            : new Date();
-        const completedDate = res.completedAt ? new Date(res.completedAt) : new Date();
-
-        setCustomCreatedAt(toLocalDateTimeInput(createdDate));
-        setCustomStartAt(toLocalDateTimeInput(startDate));
-        setCustomReadyAt(toLocalDateTimeInput(completedDate));
-        setCustomCompletedAt(toLocalDateTimeInput(completedDate));
-      } else if (mappedStage === "in_progress" || mappedStage === "ready_for_deploy") {
-        setInitialStatus(mappedStage === "ready_for_deploy" ? "ready_for_deploy" : "in_progress");
-        setCustomTimestampsEnabled(true);
-
-        const createdDate = res.createdAt ? new Date(res.createdAt) : new Date();
-        const startDate = res.startAt ? new Date(res.startAt) : new Date();
-
-        setCustomCreatedAt(toLocalDateTimeInput(createdDate));
-        setCustomStartAt(toLocalDateTimeInput(startDate));
-        setCustomReadyAt(toLocalDateTimeInput(startDate));
-        setCustomCompletedAt(toLocalDateTimeInput(new Date()));
-      } else {
-        const initialMapped = initialJiraIssue?.status
-          ? classifyJiraStatus(initialJiraIssue.status)
-          : "pending";
-        setInitialStatus(
-          initialMapped === "completed"
-            ? "completed"
-            : initialMapped === "ready_for_deploy"
-              ? "ready_for_deploy"
-              : initialMapped === "in_progress"
-                ? "in_progress"
-                : "pending",
-        );
-        if (res.createdAt) {
-          const parsed = new Date(res.createdAt);
-          if (!isNaN(parsed.getTime())) {
-            setCustomTimestampsEnabled(true);
-            const localStr = toLocalDateTimeInput(parsed);
-            setCustomCreatedAt(localStr);
-            setCustomStartAt(localStr);
-            setCustomReadyAt(localStr);
-            setCustomCompletedAt(localStr);
-          }
-        }
-      }
+      const status = res.executionStatus === "cancelled" ? "pending" : res.executionStatus;
+      setInitialStatus(status);
+      // Times the Jira history does not have stay empty instead of guessed.
+      setCustomTimestampsEnabled(status !== "pending" || Boolean(res.createdAt));
+      setCustomCreatedAt(localInput(res.createdAt) || toLocalDateTimeInput(new Date()));
+      setCustomStartAt(localInput(res.startAt));
+      setCustomReadyAt(localInput(res.readyAt));
+      setCustomCompletedAt(localInput(res.completedAt) || toLocalDateTimeInput(new Date()));
 
       if (res.createdAt && !isNaN(new Date(res.createdAt).getTime())) {
         const dateKey = dateKeyInTimezone(res.createdAt, resolvedTimezone);
@@ -325,34 +286,16 @@ export function CreateTaskModal({
     setError(null);
 
     const createdAtVal = initialJiraIssue?.createdAt;
-    if (createdAtVal) {
-      const parsed = new Date(createdAtVal);
-      if (!isNaN(parsed.getTime())) {
-        setCustomTimestampsEnabled(true);
-        const localStr = toLocalDateTimeInput(parsed);
-        setCustomCreatedAt(localStr);
-        setCustomStartAt(localStr);
-        setCustomReadyAt(localStr);
-        setCustomCompletedAt(localStr);
-        setDueDateKey(dateKeyInTimezone(createdAtVal, resolvedTimezone));
-      } else {
-        setDueDateKey(defaultDateKey);
-        setCustomTimestampsEnabled(false);
-        const nowStr = toLocalDateTimeInput(new Date());
-        setCustomCreatedAt(nowStr);
-        setCustomStartAt(nowStr);
-        setCustomReadyAt(nowStr);
-        setCustomCompletedAt(nowStr);
-      }
-    } else {
-      setDueDateKey(defaultDateKey);
-      setCustomTimestampsEnabled(false);
-      const nowStr = toLocalDateTimeInput(new Date());
-      setCustomCreatedAt(nowStr);
-      setCustomStartAt(nowStr);
-      setCustomReadyAt(nowStr);
-      setCustomCompletedAt(nowStr);
-    }
+    const createdLocal = localInput(createdAtVal);
+    const nowLocal = toLocalDateTimeInput(new Date());
+    setDueDateKey(
+      createdAtVal && createdLocal ? dateKeyInTimezone(createdAtVal, resolvedTimezone) : defaultDateKey,
+    );
+    setCustomTimestampsEnabled(Boolean(createdLocal));
+    setCustomCreatedAt(createdLocal || nowLocal);
+    setCustomStartAt("");
+    setCustomReadyAt("");
+    setCustomCompletedAt(nowLocal);
 
     const targetKey = initialJiraIssue?.issueKey;
     if (targetKey && targetKey.trim()) {
@@ -414,13 +357,10 @@ export function CreateTaskModal({
     try {
       const createdAtIso = customTimestampsEnabled ? localDateTimeToIso(customCreatedAt) : null;
       const startAtIso =
-        customTimestampsEnabled &&
-        (initialStatus === "in_progress" ||
-          initialStatus === "ready_for_deploy" ||
-          initialStatus === "completed")
+        customTimestampsEnabled && initialStatus !== "pending" && customStartAt
           ? localDateTimeToIso(customStartAt)
           : null;
-      let readyAtIso =
+      const readyAtIso =
         (initialStatus === "ready_for_deploy" || initialStatus === "completed") &&
         customTimestampsEnabled &&
         customReadyAt
@@ -432,16 +372,6 @@ export function CreateTaskModal({
             ? localDateTimeToIso(customCompletedAt)
             : new Date().toISOString()
           : null;
-
-      // Ready-for-deploy timestamp cannot be after completed timestamp
-      if (
-        initialStatus === "completed" &&
-        readyAtIso &&
-        completedAtIso &&
-        Date.parse(readyAtIso) > Date.parse(completedAtIso)
-      ) {
-        readyAtIso = completedAtIso;
-      }
 
       const timestampValues = [createdAtIso, startAtIso, readyAtIso, completedAtIso]
         .filter((value): value is string => Boolean(value))
@@ -511,16 +441,17 @@ export function CreateTaskModal({
 
   function handleSelectInitialStatus(statusId: InitialExecutionStatus) {
     setInitialStatus(statusId);
-    if (statusId === "ready_for_deploy") {
+    // The chosen status starts now unless a time is known. The stages before
+    // it stay empty until the person fills them in.
+    const now = toLocalDateTimeInput(new Date());
+    if (statusId === "in_progress") {
+      setCustomStartAt((current) => current || now);
+    } else if (statusId === "ready_for_deploy") {
       setCustomTimestampsEnabled(true);
-      if (!customReadyAt || (customStartAt && customReadyAt < customStartAt)) {
-        setCustomReadyAt(customStartAt || customCreatedAt || toLocalDateTimeInput(new Date()));
-      }
+      setCustomReadyAt((current) => current || now);
     } else if (statusId === "completed") {
       setCustomTimestampsEnabled(true);
-      if (customCompletedAt && (!customReadyAt || customReadyAt > customCompletedAt)) {
-        setCustomReadyAt(customCompletedAt);
-      }
+      setCustomCompletedAt((current) => current || now);
     }
   }
 

@@ -48,7 +48,10 @@ The schema is defined only by the ordered SQLx migrations in
   `in_progress → completed` is also valid.
 - `verification_status`: `unverified`, `approved`, `rejected`.
 - Every task gets a `created` event; status changes and postponements append
-  `task_events`.
+  `task_events`. Rework adds new entries and keeps the earlier ones. Only a
+  correction of a time replaces an entry.
+- A stage time that nobody recorded stays empty. It is never filled in from
+  another stage.
 - Labels are stored in `task_labels` and referenced from
   `task_instances.labels_json`.
 

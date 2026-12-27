@@ -321,15 +321,20 @@ impl JiraClient for FixtureJiraClient {
         Box::pin(async move { Ok(()) })
     }
 
-    fn changelog(
-        &self,
-        issue_key: &str,
-        _start_at: i64,
-        _max_results: i64,
-    ) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
+    fn changelog(&self, issue_key: &str) -> BoxFuture<'_, Result<serde_json::Value, JiraError>> {
         let key = issue_key.to_string();
         let custom = self.changelogs.lock().unwrap().get(&key).cloned();
-        Box::pin(async move { Ok(custom.unwrap_or_else(|| serde_json::json!({ "values": [] }))) })
+        // A stored `null` stands for a history that Jira refuses to return.
+        Box::pin(async move {
+            match custom {
+                Some(serde_json::Value::Null) => Err(JiraError::Remote {
+                    status: 404,
+                    detail: None,
+                }),
+                Some(value) => Ok(value),
+                None => Ok(serde_json::json!({ "histories": [] })),
+            }
+        })
     }
 }
 
@@ -1011,6 +1016,213 @@ async fn jira_fixture_sync_is_idempotent_redacts_secrets_and_supports_user_and_t
 }
 
 #[tokio::test]
+async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
+    let pool = temp_pool().await;
+    let creds = MemoryCredentialStore::default();
+    let ws = workspace::workspace_create(
+        &pool,
+        CreateWorkspaceInput {
+            name: "Stage history".to_owned(),
+            timezone: "UTC".to_owned(),
+            color: None,
+        },
+    )
+    .await
+    .unwrap();
+    let connection = jira_sync::jira_connection_create(
+        &pool,
+        &creds,
+        CreateJiraConnectionInput {
+            workspace_id: ws.id.clone(),
+            name: "Fixture Jira".to_owned(),
+            base_url: "https://jira.example.com".to_owned(),
+            personal_access_token: "stage-history-token".to_owned(),
+            selected_project_key: None,
+        },
+    )
+    .await
+    .unwrap();
+    jira_sync::jira_status_mapping_settings_save(
+        &pool,
+        SaveJiraStatusMappingSettingsInput {
+            workspace_id: ws.id.clone(),
+            connection_id: connection.id.clone(),
+            board_id: None,
+            board_name: None,
+            mappings: [
+                ("1", "In Progress", "in_progress"),
+                ("2", "Ready for Release", "ready_for_deploy"),
+            ]
+            .map(|(id, name, status)| JiraStatusMappingInput {
+                jira_status_id: id.to_owned(),
+                jira_status_name: name.to_owned(),
+                execution_status: status.to_owned(),
+            })
+            .to_vec(),
+        },
+    )
+    .await
+    .unwrap();
+    let client = FixtureJiraClient::ok();
+    let set_status = |name: &str| {
+        let mut issue = FixtureJiraClient::sample_issue(
+            "101",
+            "OPS-10",
+            "Rotate API keys",
+            "2026-10-05T14:00:00.000+0000",
+            false,
+        );
+        issue.fields.created = Some("2026-10-01T08:00:00.000+0000".to_owned());
+        issue.fields.status = Some(JiraNamedValue {
+            id: None,
+            key: None,
+            name: Some(name.to_owned()),
+        });
+        client
+            .custom_issues
+            .lock()
+            .unwrap()
+            .insert("OPS-10".to_owned(), issue);
+    };
+    let set_history = |value: serde_json::Value| {
+        client
+            .changelogs
+            .lock()
+            .unwrap()
+            .insert("OPS-10".to_owned(), value);
+    };
+    set_status("To Do");
+    let issue = jira_sync::jira_issue_import_with_client(&pool, &connection.id, "OPS-10", &client)
+        .await
+        .unwrap();
+    let task = operations::quick_create_task(
+        &pool,
+        QuickCreateTaskInput {
+            workspace_id: ws.id.clone(),
+            name: "Rotate API keys".to_owned(),
+            description: None,
+            checklist_template_id: None,
+            assignee_id: None,
+            assignee_ids: None,
+            labels: None,
+            start_at: None,
+            ready_at: None,
+            due_at: "2026-10-20T09:00:00Z".to_owned(),
+            deadline_at: None,
+            execution_status: None,
+            importance: None,
+            outcome_visibility: None,
+            created_at: Some("2026-10-01T08:00:00Z".to_owned()),
+            completed_at: None,
+        },
+    )
+    .await
+    .unwrap()
+    .task;
+    operations::task_jira_link_create(
+        &pool,
+        CreateTaskJiraLinkInput {
+            workspace_id: ws.id.clone(),
+            task_instance_id: task.id.clone(),
+            jira_issue_id: issue.id.clone(),
+            note: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    // Without a history the status is known, but not when it changed.
+    set_status("In Progress");
+    set_history(serde_json::Value::Null);
+    let result =
+        jira_sync::sync_linked_jira_tasks_with_client(&pool, &ws.id, None, &connection.id, &client)
+            .await
+            .unwrap();
+    assert_eq!(result.history_failed_keys, vec!["OPS-10".to_owned()]);
+    assert_eq!(result.tasks[0].execution_status, "in_progress");
+    assert_eq!(result.tasks[0].start_at, None);
+
+    // Once it can be read, every round is stored with its own time.
+    let entry = |id: &str, at: &str, from: &str, to: &str| {
+        serde_json::json!({
+            "id": id,
+            "created": at,
+            "items": [{ "field": "status", "fromString": from, "toString": to }],
+        })
+    };
+    set_status("Ready for Release");
+    set_history(serde_json::json!({ "histories": [
+        entry("1", "2026-10-02T08:00:00.000+0000", "To Do", "In Progress"),
+        entry("2", "2026-10-03T08:00:00.000+0000", "In Progress", "Ready for Release"),
+        entry("3", "2026-10-04T08:00:00.000+0000", "Ready for Release", "In Progress"),
+        entry("4", "2026-10-05T08:00:00.000+0000", "In Progress", "Ready for Release"),
+    ]}));
+    for _ in 0..2 {
+        let result = jira_sync::sync_linked_jira_tasks_with_client(
+            &pool,
+            &ws.id,
+            None,
+            &connection.id,
+            &client,
+        )
+        .await
+        .unwrap();
+        assert!(result.history_failed_keys.is_empty());
+        assert_eq!(result.tasks[0].execution_status, "ready_for_deploy");
+        assert_eq!(
+            result.tasks[0].start_at.as_deref(),
+            Some("2026-10-02T08:00:00+00:00")
+        );
+        let stored: Vec<(String, String)> = sqlx::query_as(
+            "SELECT to_execution_status, substr(occurred_at, 1, 10) FROM task_events
+             WHERE task_instance_id = ? AND event_type = 'execution_status_changed'
+             ORDER BY occurred_at",
+        )
+        .bind(&task.id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        let stored: Vec<String> = stored
+            .iter()
+            .map(|(to, day)| format!("{to} {day}"))
+            .collect();
+        assert_eq!(
+            stored,
+            vec![
+                "in_progress 2026-10-02",
+                "ready_for_deploy 2026-10-03",
+                "in_progress 2026-10-04",
+                "ready_for_deploy 2026-10-05",
+            ]
+        );
+    }
+
+    // A start corrected in TeamBin survives the next sync.
+    operations::task_set_execution_status(
+        &pool,
+        SetTaskExecutionStatusInput {
+            workspace_id: ws.id.clone(),
+            task_id: task.id.clone(),
+            status: "ready_for_deploy".to_owned(),
+            occurred_at: None,
+            start_at: Some("2026-10-01T12:00:00Z".to_owned()),
+            completed_at: None,
+        },
+    )
+    .await
+    .unwrap();
+    let result =
+        jira_sync::sync_linked_jira_tasks_with_client(&pool, &ws.id, None, &connection.id, &client)
+            .await
+            .unwrap();
+    assert_eq!(
+        result.tasks[0].start_at.as_deref(),
+        Some("2026-10-01T12:00:00+00:00")
+    );
+    pool.close().await;
+}
+
+#[tokio::test]
 async fn jira_status_mapping_settings_round_trip_per_connection() {
     let pool = temp_pool().await;
     let creds = MemoryCredentialStore::default();
@@ -1062,11 +1274,12 @@ async fn jira_status_mapping_settings_round_trip_per_connection() {
     .unwrap();
     assert_eq!(saved.board_id.as_deref(), Some("42"));
     assert_eq!(saved.mappings.len(), 2);
-    assert_eq!(
-        jira_sync::resolve_jira_execution_status(&pool, &connection.id, "Released to Customer")
-            .await
-            .unwrap(),
-        "completed"
+    assert!(
+        saved
+            .mappings
+            .iter()
+            .any(|m| m.jira_status_name == "Released to Customer"
+                && m.execution_status == "completed")
     );
 }
 
