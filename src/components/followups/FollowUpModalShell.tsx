@@ -44,7 +44,7 @@ export function FollowUpModalShell({
   const [askDiscard, setAskDiscard] = useState(false);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   /** The field to go back to when the user keeps editing. */
-  const fieldBeforeQuestion = useRef<Element | null>(null);
+  const lastField = useRef<HTMLElement | null>(null);
   /** A picker closes on pointerdown, so mousedown is too late to see that it was open. */
   const pressClosesPicker = useRef(false);
   /** Read while rendering, because a field inside takes the focus before any effect runs. */
@@ -65,8 +65,7 @@ export function FollowUpModalShell({
     if (!askDiscard) return;
     keepEditingRef.current?.focus();
     return () => {
-      const field = fieldBeforeQuestion.current;
-      if (field instanceof HTMLElement && field.isConnected) field.focus();
+      if (lastField.current?.isConnected) lastField.current.focus();
     };
   }, [askDiscard]);
 
@@ -90,7 +89,6 @@ export function FollowUpModalShell({
   function leave() {
     if (askDiscard) return;
     if (!isDirty || busy) return close();
-    fieldBeforeQuestion.current = document.activeElement;
     setAskDiscard(true);
   }
 
@@ -98,6 +96,10 @@ export function FollowUpModalShell({
     if (!isOpen) return;
 
     function handleKeyDown(event: KeyboardEvent) {
+      // The search or the shortcuts help can be open above this dialog, and then the keys are theirs.
+      const layers = document.querySelectorAll('[aria-modal="true"]:not(.drawer-backdrop)');
+      if ([...layers].some((layer) => layer !== panelRef.current)) return;
+
       if (event.key === "Escape") {
         if (hasOpenPicker()) {
           return;
@@ -180,7 +182,13 @@ export function FollowUpModalShell({
           </button>
         </div>
 
-        <div className="followup-modal-body" inert={askDiscard}>
+        <div
+          className="followup-modal-body"
+          inert={askDiscard}
+          onFocus={(event) => {
+            lastField.current = event.target;
+          }}
+        >
           {children}
         </div>
 

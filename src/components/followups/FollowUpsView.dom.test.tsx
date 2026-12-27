@@ -101,6 +101,18 @@ describe("a follow-up dialog", () => {
     expect(document.activeElement).toBe(titleInput());
   });
 
+  it("leaves Escape to a layer that is open above it", async () => {
+    await open();
+    await click(button("New follow-up"));
+    const layer = document.body.appendChild(document.createElement("div"));
+    layer.setAttribute("aria-modal", "true");
+    await press(titleInput(), "Escape");
+    expect(dialog()).not.toBeNull();
+    layer.remove();
+    await press(titleInput(), "Escape");
+    expect(dialog()).toBeNull();
+  });
+
   it("asks also after a change that is not typed, and on the close button", async () => {
     await open();
     await click(button("New follow-up"));

@@ -808,3 +808,7 @@
 .followup-modal-card:focus {
   outline: none;
 }
+
+.followup-modal-footer-actions button {
+  white-space: nowrap;
+}
