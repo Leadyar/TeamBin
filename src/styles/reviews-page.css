@@ -75,7 +75,7 @@
 }
 
 :root .reviews-stage .rv-group.is-ready_for_deploy .rv-group-head {
-  color: var(--accent);
+  color: var(--workspace-color-deep, var(--accent));
 }
 
 :root .reviews-stage .rv-group-count {
@@ -162,7 +162,7 @@
 }
 
 :root .reviews-stage .rv-row-title:hover {
-  color: var(--accent);
+  color: var(--workspace-color-deep, var(--accent));
 }
 
 :root .reviews-stage .rv-tag {
@@ -196,7 +196,6 @@
 
 :root .reviews-stage .rv-meta-age {
   color: var(--muted);
-  opacity: 0.8;
 }
 
 :root .reviews-stage .rv-label-swatch {
@@ -338,8 +337,8 @@
 
 :root .reviews-stage .rv-score-pip.is-active {
   border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--workspace-color-soft, var(--accent-soft));
+  color: var(--workspace-color-deep, var(--accent));
   font-weight: var(--weight-semibold);
 }
 
