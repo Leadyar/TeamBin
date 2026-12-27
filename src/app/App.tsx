@@ -366,6 +366,9 @@ export default function App() {
 
   // Global keyboard shortcuts
   useEffect(() => {
+    // Leaving the screen would throw away what was typed in a dialog. The task drawer is no such dialog.
+    const isModalOpen = () =>
+      document.querySelector('[role="dialog"][aria-modal="true"]:not(.drawer-backdrop)') !== null;
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         if (!activeWorkspaceId) return;
@@ -382,7 +385,7 @@ export default function App() {
         return;
       }
       if ((event.metaKey || event.ctrlKey) && event.key === ",") {
-        if (!activeWorkspaceId) return;
+        if (!activeWorkspaceId || isModalOpen()) return;
         event.preventDefault();
         setActiveScreen("settings");
         setMoreMenuOpen(false);
@@ -406,15 +409,16 @@ export default function App() {
           target.isContentEditable);
       if (inInput || paletteOpen) return;
 
+      if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen((open) => !open);
+        return;
+      }
+      if (isModalOpen()) return;
       if (event.key.toLowerCase() === "n") {
         if (!activeWorkspaceId) return;
         event.preventDefault();
         setIsCreateTaskModalOpen(true);
-        return;
-      }
-      if (event.key === "?") {
-        event.preventDefault();
-        setShortcutsOpen((open) => !open);
         return;
       }
       const nav = PRIMARY_NAV.find((item) => item.shortcut === event.key);
