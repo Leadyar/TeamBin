@@ -29,7 +29,7 @@ import {
 } from "../../lib/format";
 import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
 import { getPersonDisplayName } from "../../lib/people";
-import { getTaskPlanState } from "../../lib/taskDate";
+import { diffCalendarDays } from "../../lib/deadline";
 import {
   computeReviewStats,
   countActiveReviewFilters,
@@ -102,7 +102,11 @@ export function TaskReviewView({
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [busyTaskIds, setBusyTaskIds] = useState<ReadonlySet<string>>(new Set());
-  const [noteTaskId, setNoteTaskId] = useState<string | null>(null);
+  /**
+   * The open task is the first of these that is on the list, so a decided task gives way to the
+   * next one. Null opens the first finished task without a verdict: the one to begin with.
+   */
+  const [openOrder, setOpenOrder] = useState<readonly string[] | null>(null);
   /** The last failed change by task: the verdict it was for, and why it failed. */
   const [errors, setErrors] = useState<
     ReadonlyMap<string, { verdict: TaskInstance["verificationStatus"]; message: string }>
@@ -254,13 +258,14 @@ export function TaskReviewView({
     }
   }
 
-  function applyVerdict(updated: TaskInstance) {
+  function applyVerdict(updated: TaskInstance, isUndo = false) {
+    const { ids, openId: openNow } = shownRef.current;
+    const at = ids.indexOf(updated.id);
+    const next = [updated.id, ...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()];
+    // The user may have opened another task while this one was saved.
+    if (isUndo || openNow === updated.id) setOpenOrder(next);
     // WebKit does not focus a button on click; then there is no focus to keep.
-    if (document.activeElement !== document.body) {
-      const ids = groups.flatMap((group) => group.items.map((item) => item.id));
-      const at = ids.indexOf(updated.id);
-      focusAfterChange.current = [updated.id, ...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()];
-    }
+    if (document.activeElement !== document.body) focusAfterChange.current = next;
     onTaskUpdated(updated);
   }
 
@@ -292,7 +297,7 @@ export function TaskReviewView({
       }
       const updated = await setTaskVerificationStatus(workspaceId, task.id, task.verificationStatus);
       setNotice((curr) => (curr?.task.id === task.id ? null : curr));
-      applyVerdict(updated);
+      applyVerdict(updated, true);
     });
   }
 
@@ -331,7 +336,6 @@ export function TaskReviewView({
       setNotice({ task, verdict, review: { id: review.id, draft } });
       applyVerdict(updated);
       setDraft(task.id, EMPTY_REVIEW_DRAFT);
-      setNoteTaskId((curr) => (curr === task.id ? null : curr));
     });
   }
 
@@ -387,27 +391,54 @@ export function TaskReviewView({
     if (nextIndex === null) return;
     event.preventDefault();
     const targetTab = tabs[nextIndex];
-    setActiveTab(targetTab.id);
+    selectTab(targetTab.id);
     tabRefs.current[targetTab.id]?.focus();
   }
 
-  function ageFor(task: TaskInstance): { text?: string; title?: string } {
-    const createdKey = dateKeyInTimezone(task.createdAt, workspaceTimezone);
-    const startKey = task.startAt ? dateKeyInTimezone(task.startAt, workspaceTimezone) : createdKey;
-    const days = Math.max(1, Math.floor((Date.parse(todayKey) - Date.parse(startKey)) / 86_400_000) + 1);
-    if (!Number.isFinite(days) || days <= 1) return {};
-    return {
-      text: t(($) => $.reviewsHub.d, { ageDays: days }),
-      title: t(($) => $.taskRow.ageDaysTitle, {
-        days,
-        fromDate: formatDayHeading(startKey, locale, calendarSystem as CalendarSystem),
-      }),
-    };
+  function daysLeftOf(task: TaskInstance): number | null {
+    return task.dueAt ? diffCalendarDays(todayKey, dateKeyInTimezone(task.dueAt, workspaceTimezone)) : null;
   }
+
+  const isLate = (task: TaskInstance) => (daysLeftOf(task) ?? 0) < 0;
 
   const groups = (["ready_for_deploy", "in_progress"] as const)
     .map((stage) => ({ stage, items: sortedTasks.filter((task) => task.executionStatus === stage) }))
     .filter((group) => group.items.length > 0);
+
+  const shownIds = groups.flatMap((group) => group.items.map((item) => item.id));
+  const openId =
+    openOrder === null
+      ? (sortedTasks.find(
+          (task) => task.executionStatus === "ready_for_deploy" && task.verificationStatus === "unverified",
+        )?.id ?? null)
+      : (openOrder.find((id) => shownIds.includes(id)) ?? null);
+  /** What is on screen now, for a verdict that is saved later. */
+  const shownRef = useRef({ ids: shownIds, openId });
+  useEffect(() => {
+    shownRef.current = { ids: shownIds, openId };
+  });
+
+  function selectTab(tab: ReviewFilterTab) {
+    setActiveTab(tab);
+    setOpenOrder(null);
+  }
+
+  /** The task that was just opened by hand: it must be fully on screen. */
+  const openedByHand = useRef<string | null>(null);
+
+  function toggleTask(taskId: string) {
+    const opens = taskId !== openId;
+    openedByHand.current = opens ? taskId : null;
+    setOpenOrder(opens ? [taskId] : []);
+  }
+
+  useEffect(() => {
+    if (!openedByHand.current) return;
+    // The task that closed above it has moved it up.
+    const row = document.getElementById(`review-title-${openedByHand.current}`)?.closest("li");
+    openedByHand.current = null;
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [openId]);
 
   const showingCount = t(($) => $.reviewsHub.showingCount, {
     shown: numFmt.format(sortedTasks.length),
@@ -427,11 +458,20 @@ export function TaskReviewView({
   /** Errors whose row is not on screen, e.g. after the tab was changed. */
   const hiddenErrors = tasks.filter((task) => errorOf(task) && !sortedTasks.includes(task));
 
-  const summary = t(($) => $.reviewsHub.summary, {
-    waiting: numFmt.format(stats.unverified),
-    ready: numFmt.format(stats.readyToReview),
-    rejected: numFmt.format(stats.rejected),
-  });
+  const lateTasks = sortReviewableTasks(
+    reviewableTasks.filter(
+      (task) => task.executionStatus === "in_progress" && task.verificationStatus !== "approved" && isLate(task),
+    ),
+  );
+
+  /** Opens the task that is late the longest, in the tab where it is. */
+  function showLateTask() {
+    const [task] = lateTasks;
+    handleClearAllFilters();
+    setActiveTab(task.verificationStatus);
+    openedByHand.current = task.id;
+    setOpenOrder([task.id]);
+  }
 
   return (
     <section className="daily-stage task-board-stage reviews-stage" aria-labelledby="reviews-heading">
@@ -452,7 +492,16 @@ export function TaskReviewView({
           <div className="task-board-title-row">
             <h1 id="reviews-heading">{t(($) => $.nav.reviews)}</h1>
           </div>
-          <p className="task-board-subtitle">{summary}</p>
+          <p className="task-board-subtitle">
+            {stats.readyToReview > 0
+              ? t(($) => $.reviewsHub.decide, { count: stats.readyToReview })
+              : t(($) => $.reviewsHub.decideNone)}
+            {lateTasks.length > 0 && (
+              <button type="button" className="rv-late" onClick={showLateTask}>
+                {t(($) => $.reviewsHub.lateUnfinished, { count: lateTasks.length })}
+              </button>
+            )}
+          </p>
         </div>
       </header>
 
@@ -474,7 +523,7 @@ export function TaskReviewView({
                   aria-controls="reviews-main-panel"
                   tabIndex={isSelected ? 0 : -1}
                   className={`task-board-stage-tab ${isSelected ? "active" : ""}`}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => selectTab(tab.id)}
                   onKeyDown={(event) => handleTabKeyDown(event, index)}
                 >
                   {tab.dot && <span className={`task-board-stage-dot ${tab.dot}`} aria-hidden="true" />}
@@ -608,18 +657,24 @@ export function TaskReviewView({
           ) : (
             groups.map((group) => (
               <div key={group.stage} className={`rv-group is-${group.stage}`}>
-                <h2 className="rv-group-head">
-                  <span>
+                <header className="rv-group-head">
+                  <h2>
                     {group.stage === "ready_for_deploy"
                       ? t(($) => $.reviewsHub.stageReadyForDeploy)
-                      : t(($) => $.reviewsHub.stageInProgress)}
-                  </span>
-                  <span className="rv-group-count">{numFmt.format(group.items.length)}</span>
-                </h2>
+                      : t(($) => $.reviewsHub.stageInProgress)}{" "}
+                    <span className="rv-group-count">{numFmt.format(group.items.length)}</span>
+                  </h2>
+                  {activeTab === "unverified" && (
+                    <p>
+                      {group.stage === "ready_for_deploy"
+                        ? t(($) => $.reviewsHub.readyHint)
+                        : t(($) => $.reviewsHub.progressHint)}
+                    </p>
+                  )}
+                </header>
                 <ul className="rv-list">
                   {group.items.map((task) => {
                     const labelName = getTaskLabels(task)[0] ?? null;
-                    const age = ageFor(task);
                     return (
                       <ReviewRow
                         key={task.id}
@@ -632,20 +687,24 @@ export function TaskReviewView({
                         label={
                           labelName ? { name: labelName, color: labelColorMap.get(labelName) ?? "var(--accent)" } : null
                         }
-                        overdue={getTaskPlanState(task, workspaceTimezone, todayKey) === "overdue"}
+                        daysLeft={daysLeftOf(task)}
+                        startedOn={formatDayHeading(
+                          dateKeyInTimezone(task.startAt ?? task.createdAt, workspaceTimezone),
+                          locale,
+                          calendarSystem as CalendarSystem,
+                        )}
                         lastReview={lastReviewByTaskId.get(task.id) ?? null}
                         jiraLinks={jiraByTaskId.get(task.id) ?? []}
-                        ageText={age.text}
-                        ageTitle={age.title}
                         workspaceTimezone={workspaceTimezone}
+                        showVerdict={activeTab === "all"}
                         busy={busyTaskIds.has(task.id)}
                         error={errorOf(task)}
-                        noteOpen={noteTaskId === task.id}
+                        open={openId === task.id}
                         draft={drafts.get(task.id) ?? EMPTY_REVIEW_DRAFT}
                         onDraftChange={(draft) => setDraft(task.id, draft)}
                         onInspect={() => onInspectTask(task.id)}
                         onVerdict={(verdict) => void handleQuickVerdict(task, verdict)}
-                        onToggleNote={() => setNoteTaskId((curr) => (curr === task.id ? null : task.id))}
+                        onToggle={() => toggleTask(task.id)}
                         onSubmitNote={(verdict, draft) => void handleSubmitNoteReview(task, verdict, draft)}
                       />
                     );
