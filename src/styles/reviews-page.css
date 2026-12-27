@@ -121,7 +121,7 @@
 
 /* The open task is the only surface with a colour: it is where the user decides. */
 :root .reviews-stage .rv-row.is-open {
-  margin-block: var(--space-2);
+  margin-block: var(--space-1);
   background: color-mix(in srgb, var(--workspace-color-soft, var(--accent-soft)) 60%, var(--surface));
 }
 
@@ -152,7 +152,7 @@
 }
 
 :root .reviews-stage .rv-row.is-open .rv-row-toggle {
-  padding-block: var(--space-5) var(--space-3);
+  padding-block: var(--space-3) var(--space-2);
 }
 
 :root .reviews-stage .rv-row-owner {
@@ -266,37 +266,49 @@
   font-weight: var(--weight-medium);
 }
 
-/* ---------- The open task ---------- */
+/* ---------- The open task: the decision, and beside it the details ---------- */
 :root .reviews-stage .rv-panel-open {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, auto);
+  align-items: start;
   gap: var(--space-5);
-  max-width: 52rem;
-  /* In line with the title. */
-  padding-block: var(--space-2) var(--space-6);
-  padding-inline: calc(32px + var(--space-3) + var(--space-4)) var(--space-5);
+  padding: 0 var(--space-3) var(--space-3);
   animation: fadeIn var(--transition-base);
 }
 
-:root .reviews-stage .rv-facts {
+:root .reviews-stage .rv-decide {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-8);
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+:root .reviews-stage .rv-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  max-width: 22rem;
   margin: 0;
+  padding-block: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+:root .reviews-stage .rv-fact {
+  display: contents;
 }
 
 :root .reviews-stage .rv-fact dt {
   color: var(--muted);
-  font-size: var(--text-xs);
 }
 
 :root .reviews-stage .rv-fact dd {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: 0 var(--space-1);
+  min-width: 0;
   margin: 0;
   color: var(--text-strong);
-  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
 
@@ -347,13 +359,6 @@
 }
 
 /* ---------- Note and score ---------- */
-:root .reviews-stage .rv-note label {
-  display: block;
-  margin-block-end: var(--space-1);
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
-
 :root .reviews-stage .rv-note-box {
   overflow: hidden;
   border: 1px solid var(--border);
@@ -369,8 +374,8 @@
 :root .reviews-stage .rv-note-input {
   display: block;
   width: 100%;
-  min-height: 3.75rem;
-  padding: var(--space-3);
+  min-height: 0;
+  padding: var(--space-2) var(--space-3);
   border: 0;
   outline: 0;
   background: none;
@@ -378,7 +383,7 @@
   font: inherit;
   font-size: var(--text-sm);
   line-height: 1.6;
-  resize: vertical;
+  resize: none;
 }
 
 :root .reviews-stage .rv-score {
@@ -386,7 +391,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: 0 var(--space-3) var(--space-3);
+  padding: 0 var(--space-3) var(--space-2);
   color: var(--muted);
   font-size: var(--text-xs);
 }
@@ -431,7 +436,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 40px;
+  min-height: var(--control-h);
   padding-inline: var(--space-5);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -486,13 +491,19 @@
 }
 
 :root .reviews-stage .rv-open-task {
-  margin-inline-start: auto;
+  /* Its text, not its hover area, ends in line with the note. */
+  margin-inline: auto calc(-1 * var(--space-3));
 }
 
 /* ---------- Touch screens ---------- */
 @media (pointer: coarse) {
   :root .reviews-stage :is(.rv-btn, .rv-jira, .rv-late) {
     min-height: var(--control-h-lg);
+  }
+
+  /* A link in a line of text: the area to touch is larger than the line, the line is not. */
+  :root .reviews-stage :is(.rv-jira, .rv-late) {
+    margin-block: -0.75rem;
   }
 
   :root .reviews-stage .rv-score-pip {
@@ -533,17 +544,17 @@
   }
 
   :root .reviews-stage .rv-row.is-open .rv-row-toggle {
-    padding-block: var(--space-4) var(--space-3);
+    padding-block: var(--space-3) var(--space-2);
   }
 
+  /* The details come first, since there is no room beside the decision. */
   :root .reviews-stage .rv-panel-open {
-    padding: var(--space-1) var(--space-3) var(--space-4);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
 
   :root .reviews-stage .rv-facts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-3);
+    order: -1;
   }
 
   /* The five scores in one line, with the meaning of the ends below them. */
@@ -567,6 +578,7 @@
   }
 
   :root .reviews-stage .rv-btn:is(.is-approve, .is-reject) {
-    flex: 1 1 8rem;
+    flex: 1 1 5rem;
+    padding-inline: var(--space-2);
   }
 }

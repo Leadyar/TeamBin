@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { openExternalUrl, type Person, type Review, type TaskInstance, type Team } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { formatInWorkspaceTimezone } from "../../lib/format";
@@ -79,9 +79,18 @@ export function ReviewRow({
   const { t, locale, calendarSystem } = useI18n();
   const numFmt = useMemo(() => new Intl.NumberFormat(intlLocale(locale), { useGrouping: false }), [locale]);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const noteRef = useRef<HTMLTextAreaElement>(null);
   const titleId = `review-title-${task.id}`;
   const panelId = `review-panel-${task.id}`;
-  const noteId = `review-note-${task.id}`;
+
+  // The field is as high as its text. While it is empty it has two lines, and the score
+  // takes the place of the second one, so the form hardly moves.
+  useLayoutEffect(() => {
+    const field = noteRef.current;
+    if (!field) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }, [open, draft.note]);
 
   const hasNote = draft.note.trim() !== "";
   const lead = assignees[0] ?? null;
@@ -173,6 +182,95 @@ export function ReviewRow({
             onToggle();
           }}
         >
+          <div className="rv-decide">
+            {lastReview && (
+              <figure className="rv-last-note">
+                <figcaption>
+                  {t(($) => $.reviewsHub.lastNote)}
+                  {lastReview.qualityScore !== null && (
+                    <span
+                      className="rv-last-score"
+                      role="img"
+                      aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(lastReview.qualityScore) })}
+                    >
+                      {numFmt.format(lastReview.qualityScore)}/{numFmt.format(5)}
+                    </span>
+                  )}
+                </figcaption>
+                <blockquote dir="auto">{lastReview.notes}</blockquote>
+              </figure>
+            )}
+
+            <div className="rv-note-box">
+              <textarea
+                ref={noteRef}
+                className="rv-note-input"
+                aria-label={t(($) => $.reviewsHub.noteInputLabel)}
+                rows={hasNote ? 1 : 2}
+                placeholder={t(($) => $.reviewsHub.noteInputPlaceholder)}
+                value={draft.note}
+                readOnly={busy}
+                onChange={(event) => onDraftChange({ ...draft, note: event.target.value })}
+              />
+              {/* A score is a part of the note, so there is nothing to score before one is written. */}
+              {(hasNote || draft.score !== null) && (
+                <div className="rv-score" role="group" aria-label={t(($) => $.reviewsHub.scoreGroupLabel)}>
+                  <span className="rv-score-name">{t(($) => $.reviewsHub.scoreLabel)}</span>
+                  <span className="rv-score-low">{t(($) => $.reviewsHub.scoreLow)}</span>
+                  {[1, 2, 3, 4, 5].map((score) => (
+                    <button
+                      key={score}
+                      type="button"
+                      aria-pressed={draft.score === score}
+                      aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(score) })}
+                      className={`rv-score-pip ${draft.score === score ? "is-active" : ""}`}
+                      onClick={() => onDraftChange({ ...draft, score: draft.score === score ? null : score })}
+                    >
+                      {numFmt.format(score)}
+                    </button>
+                  ))}
+                  <span className="rv-score-high">{t(($) => $.reviewsHub.scoreHigh)}</span>
+                  {!hasNote && <span className="rv-score-hint">{t(($) => $.reviewsHub.scoreNeedsNote)}</span>}
+                </div>
+              )}
+            </div>
+
+            <div className="rv-actions">
+              {/* With a note, the verdict that the task already has can be given again. */}
+              {(verdict !== "approved" || hasNote) && (
+                <button
+                  type="button"
+                  // Only finished work asks for a verdict; for the rest it is possible, not expected.
+                  className={`rv-btn is-approve ${task.executionStatus === "ready_for_deploy" ? "is-expected" : ""}`}
+                  aria-disabled={busy}
+                  onClick={() => decide("approved")}
+                >
+                  <CheckIcon size={16} />
+                  <span>{t(($) => $.reviewsHub.approveBtn)}</span>
+                </button>
+              )}
+              {(verdict !== "rejected" || hasNote) && (
+                <button type="button" className="rv-btn is-reject" aria-disabled={busy} onClick={() => decide("rejected")}>
+                  <XIcon size={16} />
+                  <span>{t(($) => $.reviewsHub.rejectBtn)}</span>
+                </button>
+              )}
+              {verdict !== "unverified" && (
+                <button
+                  type="button"
+                  className="rv-btn is-quiet"
+                  aria-disabled={busy}
+                  onClick={() => !busy && onVerdict("unverified")}
+                >
+                  {t(($) => $.reviewsHub.resetBtnAria)}
+                </button>
+              )}
+              <button type="button" className="rv-btn is-quiet rv-open-task" onClick={onInspect}>
+                {t(($) => $.reviewsHub.openTask)}
+              </button>
+            </div>
+          </div>
+
           <dl className="rv-facts">
             {task.dueAt && (
               <Fact name={t(($) => $.followupsHub.dueLabel)}>
@@ -221,95 +319,6 @@ export function ReviewRow({
               );
             })}
           </dl>
-
-          {lastReview && (
-            <figure className="rv-last-note">
-              <figcaption>
-                {t(($) => $.reviewsHub.lastNote)}
-                {lastReview.qualityScore !== null && (
-                  <span
-                    className="rv-last-score"
-                    role="img"
-                    aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(lastReview.qualityScore) })}
-                  >
-                    {numFmt.format(lastReview.qualityScore)}/{numFmt.format(5)}
-                  </span>
-                )}
-              </figcaption>
-              <blockquote dir="auto">{lastReview.notes}</blockquote>
-            </figure>
-          )}
-
-          <div className="rv-note">
-            <label htmlFor={noteId}>{t(($) => $.reviewsHub.noteInputLabel)}</label>
-            <div className="rv-note-box">
-              <textarea
-                id={noteId}
-                className="rv-note-input"
-                rows={2}
-                placeholder={t(($) => $.reviewsHub.noteInputPlaceholder)}
-                value={draft.note}
-                readOnly={busy}
-                onChange={(event) => onDraftChange({ ...draft, note: event.target.value })}
-              />
-              {/* A score is a part of the note, so there is nothing to score before one is written. */}
-              {(hasNote || draft.score !== null) && (
-                <div className="rv-score" role="group" aria-label={t(($) => $.reviewsHub.scoreGroupLabel)}>
-                  <span className="rv-score-name">{t(($) => $.reviewsHub.scoreLabel)}</span>
-                  <span className="rv-score-low">{t(($) => $.reviewsHub.scoreLow)}</span>
-                  {[1, 2, 3, 4, 5].map((score) => (
-                    <button
-                      key={score}
-                      type="button"
-                      aria-pressed={draft.score === score}
-                      aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(score) })}
-                      className={`rv-score-pip ${draft.score === score ? "is-active" : ""}`}
-                      onClick={() => onDraftChange({ ...draft, score: draft.score === score ? null : score })}
-                    >
-                      {numFmt.format(score)}
-                    </button>
-                  ))}
-                  <span className="rv-score-high">{t(($) => $.reviewsHub.scoreHigh)}</span>
-                  {!hasNote && <span className="rv-score-hint">{t(($) => $.reviewsHub.scoreNeedsNote)}</span>}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="rv-actions">
-            {/* With a note, the verdict that the task already has can be given again. */}
-            {(verdict !== "approved" || hasNote) && (
-              <button
-                type="button"
-                // Only finished work asks for a verdict; for the rest it is possible, not expected.
-                className={`rv-btn is-approve ${task.executionStatus === "ready_for_deploy" ? "is-expected" : ""}`}
-                aria-disabled={busy}
-                onClick={() => decide("approved")}
-              >
-                <CheckIcon size={16} />
-                <span>{t(($) => $.reviewsHub.approveBtn)}</span>
-              </button>
-            )}
-            {(verdict !== "rejected" || hasNote) && (
-              <button type="button" className="rv-btn is-reject" aria-disabled={busy} onClick={() => decide("rejected")}>
-                <XIcon size={16} />
-                <span>{t(($) => $.reviewsHub.rejectBtn)}</span>
-              </button>
-            )}
-            {verdict !== "unverified" && (
-              <button
-                type="button"
-                className="rv-btn is-quiet"
-                aria-disabled={busy}
-                onClick={() => !busy && onVerdict("unverified")}
-              >
-                {t(($) => $.reviewsHub.resetBtnAria)}
-              </button>
-            )}
-            <button type="button" className="rv-btn is-quiet rv-open-task" onClick={onInspect}>
-              {t(($) => $.reviewsHub.openTask)}
-            </button>
-          </div>
         </div>
       )}
     </li>

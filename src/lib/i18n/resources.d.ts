@@ -3083,8 +3083,8 @@ export default interface Resources {
       "filtersTitle": "Filter and sort review queue",
       "lastNote": "Last review note",
       "lateUnfinished": "{{count, number(useGrouping: false)}} unfinished task is late." | "{{count, number(useGrouping: false)}} unfinished tasks are late.",
-      "noteInputLabel": "Note (optional)",
-      "noteInputPlaceholder": "What is good, or what must change?",
+      "noteInputLabel": "Review note",
+      "noteInputPlaceholder": "Note (optional): what is good, or what must change?",
       "notice": {
         "approved": "Approved: {{title}}",
         "rejected": "Rejected: {{title}}",
