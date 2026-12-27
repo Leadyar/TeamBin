@@ -342,7 +342,7 @@
    Icon-only until a verdict is set: the active one shows its label so the
    row's state stays readable. Dimmed at rest with a mouse, full on row
    hover or keyboard focus; touch screens keep them at full strength. */
-:root .reviews-stage .rv-btn:not(.is-active) {
+:root .reviews-stage .rv-row-actions .rv-btn:not(.is-active) {
   justify-content: center;
   width: 28px;
   padding: 0;
