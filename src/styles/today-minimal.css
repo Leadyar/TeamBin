@@ -63,6 +63,13 @@
   color: var(--muted);
 }
 
+/* Phones stack the title row; keep its title on the side of the text. */
+@media (max-width: 560px) {
+  :root :is(.daily-stage.task-board-stage, .app-page) .task-board-title-row {
+    align-items: flex-start;
+  }
+}
+
 :root :is(.daily-stage.task-board-stage, .app-page) .task-board-title-row h1 {
   font-size: var(--text-xl);
   font-weight: var(--weight-bold);
