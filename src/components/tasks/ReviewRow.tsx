@@ -67,6 +67,8 @@ export function ReviewRow({
   const numFmt = useMemo(() => new Intl.NumberFormat(intlLocale(locale), { useGrouping: false }), [locale]);
   const noteId = `review-note-drawer-${task.id}`;
   const noteToggleRef = useRef<HTMLButtonElement>(null);
+  /** Set by the click that opens the note: a row that comes back must not take the focus. */
+  const focusNote = useRef(false);
   const titleId = `review-title-${task.id}`;
 
   const hasNote = draft.note.trim() !== "";
@@ -182,6 +184,7 @@ export function ReviewRow({
             {lastReview.qualityScore !== null && (
               <span
                 className="rv-last-score"
+                role="img"
                 aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(lastReview.qualityScore) })}
               >
                 {numFmt.format(lastReview.qualityScore)}/{numFmt.format(5)}
@@ -210,7 +213,11 @@ export function ReviewRow({
               value={draft.note}
               readOnly={busy}
               onChange={(e) => onDraftChange({ ...draft, note: e.target.value })}
-              autoFocus
+              ref={(node) => {
+                if (!node || !focusNote.current) return;
+                focusNote.current = false;
+                node.focus();
+              }}
             />
             <div className="rv-note-footer">
               <div className="rv-score" role="group" aria-label={t(($) => $.reviewsHub.scoreGroupLabel)}>
@@ -232,7 +239,8 @@ export function ReviewRow({
                 <button
                   type="button"
                   className="rv-btn is-approve is-solid"
-                  disabled={busy || !hasNote}
+                  disabled={!hasNote}
+                  aria-disabled={busy}
                   onClick={() => onSubmitNote("approved", draft)}
                 >
                   <CheckIcon size={14} />
@@ -241,7 +249,8 @@ export function ReviewRow({
                 <button
                   type="button"
                   className="rv-btn is-reject"
-                  disabled={busy || !hasNote}
+                  disabled={!hasNote}
+                  aria-disabled={busy}
                   onClick={() => onSubmitNote("rejected", draft)}
                 >
                   <XIcon size={14} />
@@ -278,7 +287,6 @@ export function ReviewRow({
             <button
               type="button"
               aria-disabled={busy}
-              aria-pressed={task.verificationStatus === "approved"}
               className={`rv-btn is-approve ${task.verificationStatus === "approved" ? "is-active" : ""}`}
               onClick={() => onVerdict("approved")}
             >
@@ -292,7 +300,6 @@ export function ReviewRow({
             <button
               type="button"
               aria-disabled={busy}
-              aria-pressed={task.verificationStatus === "rejected"}
               className={`rv-btn is-reject ${task.verificationStatus === "rejected" ? "is-active" : ""}`}
               onClick={() => onVerdict("rejected")}
             >
@@ -313,7 +320,10 @@ export function ReviewRow({
           aria-controls={noteId}
           aria-label={t(($) => $.reviewsHub.noteTriggerTitle)}
           title={t(($) => $.reviewsHub.noteTriggerTitle)}
-          onClick={onToggleNote}
+          onClick={() => {
+            focusNote.current = !noteOpen;
+            onToggleNote();
+          }}
         >
           <EditIcon size={14} />
         </button>

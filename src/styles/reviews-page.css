@@ -435,8 +435,12 @@
   }
 
   :root .reviews-stage .rv-score-pip {
-    width: var(--control-h);
-    height: var(--control-h);
+    width: var(--control-h-lg);
+    height: var(--control-h-lg);
+  }
+
+  :root .reviews-stage button.rv-jira {
+    min-height: var(--control-h-lg);
   }
 }
 
@@ -449,5 +453,10 @@
   :root .reviews-stage .rv-row-actions {
     grid-column: 3;
     flex-wrap: wrap;
+  /* Five touch-sized scores fit on one line without their label. */
+  :root .reviews-stage .rv-score > span {
+    flex-basis: 100%;
+  }
+
   }
 }
