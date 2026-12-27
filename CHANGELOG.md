@@ -8,6 +8,30 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### A clearer follow-ups page (2026-12-27)
+
+- **Start**, **Complete**, **Log update** and **Resolve** are labelled buttons now, not
+  faint icons. After a change, a message names the follow-up and offers **Undo**.
+- A follow-up can be completed without a summary. If you open it again, its earlier
+  summary is kept.
+- The board shows blockers and owners, and stays selected when you open another tab.
+- High and urgent follow-ups say so in words, and the page uses one name, "follow-up",
+  everywhere.
+- Fixed: a click outside a dialog, or Escape, threw away what you had typed. The dialog
+  now asks first.
+- Fixed: when a dialog could not save, it showed "[object Object]" instead of the reason.
+- Fixed: a filter from one tab also hid items in tabs that do not show that filter, and
+  the filters could not be closed while one was active. The page now tells how many
+  items are shown.
+- Fixed: when follow-ups could not be loaded, the page looked empty. It now says so and
+  offers to try again.
+- Fixed: filters and open dialogs stayed when you changed the workspace, and changes made
+  in the task drawer were not shown until you came back to the page.
+- Fixed: a double click saved a change twice.
+- Overdue is checked every minute while the page is open.
+- The row menu works with the arrow keys, keyboard focus stays in an open dialog and
+  returns afterwards, and buttons are larger on touch screens.
+
 ### A clearer review page (2026-12-27)
 
 - **Approve** and **Reject** are labelled buttons now, not two faint icons. After a
