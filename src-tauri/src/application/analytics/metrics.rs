@@ -180,6 +180,11 @@ impl WorkingSchedule {
             24 * 60
         }
     }
+
+    /// A limit in working days, as working minutes.
+    pub fn working_days_minutes(&self, days: f64) -> i64 {
+        (days.max(0.0) * self.working_day_minutes() as f64).round() as i64
+    }
 }
 
 /// Working minutes a task spent in each stage of its life, summed over every

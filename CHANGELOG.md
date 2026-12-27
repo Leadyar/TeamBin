@@ -8,6 +8,20 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Scores for development, testing and deployment (2026-12-28)
+
+- Each stage is scored by the share of completed tasks that kept to a time limit. Set the
+  limits in Settings → Report thresholds. They start at 5 working days of waiting, 3 of
+  development, 2 of testing and 1 of deployment.
+- A stage that was not measured has no score, and each score says how many tasks it is
+  based on.
+- Waiting time is in the weekly report and never changes a personal score.
+- New blocker: "Long in testing".
+- Only tasks in progress can count as stalled. Before, tasks waiting for release made that
+  score look better.
+- Scores change with this version, so do not compare a new report with an older one. Saved
+  reports stay as they are.
+
 ### One way to measure stage times (2026-12-28)
 
 - Every report now measures the same four stages: waiting time, development time, testing

@@ -28,12 +28,17 @@ stage or placed a few minutes after it, and the reports scored the result.
 - **A time nobody recorded stays empty.** No stage is filled in from another
   one. Reports call it "not measured".
 - **Rework is kept.** Going back to an earlier status adds an event and never
-  removes the first round.
+  removes the first round. Every round counts in the stage it was in.
+- **A stage's score is the share of completed tasks within a time limit** that
+  the workspace sets. Stages nobody measured have no score. Waiting is shown for
+  the team and is never part of a personal score.
 
 ## Consequences
 
 - Migration 0034 rebuilds `task_instances` and `jira_status_mappings`, because
   SQLite cannot change a `CHECK`.
 - Paired devices must run a version with this migration before they can sync.
+- Scores changed with this decision. Saved reports keep the old ones, so do not
+  compare a new report with an older one.
 - Existing Jira mappings do not change on their own. Until someone maps the test
   statuses to Ready for QA, testing still counts as development.

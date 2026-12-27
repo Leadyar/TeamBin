@@ -73,14 +73,14 @@ export default interface Resources {
       "linkedJira": "Linked to Jira",
       "loadSavedReport": "View Report",
       "methodologyItems": {
-        "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress or waiting for deploy past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
+        "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress, long in testing or waiting for release past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
         "completion_scope": "Completed tasks use completed_at; due or original due dates keep a completed task cohort visible when completion was recorded later.",
         "duration_coverage": "Every task is measured in four stages: waiting (creation to in progress), development (in progress to ready for QA), testing (ready for QA to ready for release), and deployment (ready for release to done). Work that is sent back counts in the stage it returns to. Durations are working minutes; a stage that was skipped is not measured. Only days an assignee works count: holidays, time off, and days outside a part-time schedule are left out. With working hours off, durations are calendar minutes. Tasks without a known start count as missing and are never estimated.",
         "evidence_attribution": "Evidence follows its task or observation link. A multi-assignee task contributes to every assigned person.",
         "feedback_attribution": "Reviews attach to every task assignee. Observations attach to their subject, or to task assignees when no subject is set.",
         "on_time_definition": "On time means completed by the commitment: the deadline, else the first planned date. Postponing a task does not move its commitment. A commitment on a normal working day that the assignees have off (holiday, time off, part-time day) moves to the end of their next working day.",
         "score_formula": "The visible score weights delivery 35%, timeliness 20%, quality 20%, review coverage 10%, evidence 10%, recognition 5%, then subtracts unresolved-problem penalties.",
-        "scorecard_formula": "Each scorecard dimension is the average of its measured ratios, shown with their sample sizes. Unmeasured inputs are left out, never assumed. The overall score needs at least three measured dimensions.",
+        "scorecard_formula": "Each scorecard dimension is the average of its measured ratios, shown with their sample sizes. Unmeasured inputs are left out, never assumed. Flow counts the completed tasks whose development, testing and deployment time kept to the limits in the settings. Waiting time is shown for the team and is never part of a personal score. The overall score needs at least three measured dimensions.",
         "task_scope": "A task is in scope when it is assigned to the person and active at some point in the period: open at its start, created in it, or completed or cancelled in it."
       },
       "methodologyTitle": "How the calculation works",
@@ -137,7 +137,8 @@ export default interface Resources {
           "overdue_follow_up": "Overdue follow-up",
           "repeat_postponement": "Postponed repeatedly",
           "stalled_in_progress": "Stalled in progress",
-          "waiting_deploy": "Waiting for deploy"
+          "waiting_deploy": "Waiting for release",
+          "waiting_qa": "Long in testing"
         },
         "blockersDesc": "What is holding this person's work back, most severe first.",
         "blockersTitle": "Blockers",
@@ -174,13 +175,12 @@ export default interface Resources {
           "completionRate": "{{percent, number}}% of the work in scope",
           "delivery": "Delivered",
           "deliveryValue": "{{completed, number}} of {{assigned, number}}",
-          "deployOverLimit": "{{count, number}} deploy wait over the limit" | "{{count, number}} deploy waits over the limit",
           "evidence": "{{count, number}} evidence item" | "{{count, number}} evidence items",
           "firstPass": "{{percent, number}}% approved on the first review",
           "inProgressNow": "{{count, number}} task in progress now" | "{{count, number}} tasks in progress now",
           "lateBy": "Late ones usually by {{duration}}",
           "load": "Work in progress",
-          "medians": "Times are medians of working time, not sums: tasks overlap and waiting for deploy is not work.",
+          "medians": "Times are medians of working time, not sums: tasks overlap and waiting for release is not work.",
           "noCommitment": "No finished task had a committed date",
           "noFinished": "No finished task with a start date",
           "noRatings": "No rated reviews",
@@ -199,6 +199,7 @@ export default interface Resources {
           "slowOnes": "Slow ones (85%): {{duration}}",
           "speed": "Start to done",
           "stage": "{{stage}}: {{duration}}",
+          "stageOverLimit": "{{stage}}: {{duration}}, {{count, number}} task over the limit" | "{{stage}}: {{duration}}, {{count, number}} tasks over the limit",
           "stalled": "{{count, number}} stalled" | "{{count, number}} stalled",
           "year": "{{value, number(useGrouping: false)}}"
         },
@@ -215,7 +216,9 @@ export default interface Resources {
           "reliable_delivery": "Reliably delivers by the committed date",
           "reopened_work": "Completed work was reopened",
           "responsive_to_feedback": "Resolves review flags promptly",
-          "slow_deploy_handoff": "Finished work waits long for deploy",
+          "slow_deploy_handoff": "Finished work waits long for release",
+          "slow_development": "Development takes longer than the limit",
+          "slow_testing": "Testing takes longer than the limit",
           "stalled_work": "Work is stalled in progress",
           "well_documented": "Completed work is well documented"
         },
@@ -223,15 +226,17 @@ export default interface Resources {
         "improvementsTitle": "Improvement focus",
         "inputs": {
           "committed_delivered": "Tasks due in the period that were delivered",
-          "deploy_wait_within": "Deployed within the wait limit",
+          "deploy_wait_within": "Released within the time limit",
+          "development_within": "Developed within the time limit",
           "evidence_coverage": "Completed tasks with evidence",
           "first_pass": "Approved on the first review",
           "flag_response": "Review flags resolved",
           "follow_up_reliability": "Follow-ups closed by their due date",
-          "not_stalled": "Active tasks that are not stalled",
+          "not_stalled": "Tasks in progress that are not stalled",
           "on_time": "Delivered by the commitment",
           "plan_stability": "Not postponed in the period",
           "rating": "Average review rating",
+          "testing_within": "Tested within the time limit",
           "throughput": "Completed rather than carried over"
         },
         "labels": {
@@ -345,7 +350,7 @@ export default interface Resources {
         "waiting": "From creation to In progress, and any time back on the list"
       },
       "stageNotMeasured": "Not measured",
-      "stageSample": "{{count, number}} task measured" | "{{count, number}} tasks measured",
+      "stageWithinLimit": "{{within, number}} of {{count, number}} task within {{limit}}" | "{{within, number}} of {{count, number}} tasks within {{limit}}",
       "stages": {
         "development": "Development time",
         "release": "Deployment time",
@@ -2301,6 +2306,7 @@ export default interface Resources {
         "coverageEmpty": "No activity was found in this range.",
         "dateFields": {
           "completion": "completion",
+          "qa": "ready-for-QA",
           "ready": "ready-for-release",
           "start": "start"
         },
@@ -3455,8 +3461,12 @@ export default interface Resources {
       "popoverName": "Tray popover",
       "removeTaskLabel": "Remove",
       "reportThresholds": {
-        "description": "Limits the personal report uses to flag blockers and suggest improvements. They apply to this workspace on every synced device.",
+        "description": "Limits the reports use to score stages, flag blockers and suggest improvements. They apply to this workspace on every synced device.",
         "fields": {
+          "developmentWorkingDays": {
+            "hint": "All time in progress, rework included.",
+            "label": "Development time"
+          },
           "evidenceCoverageTarget": {
             "hint": "Share of completed tasks with evidence attached.",
             "label": "Evidence target"
@@ -3485,13 +3495,21 @@ export default interface Resources {
             "hint": "Work in progress this long without a status change is a blocker.",
             "label": "Stalled work"
           },
+          "testingWorkingDays": {
+            "hint": "From Ready for QA to Ready for release. Work that stays there this long is also a blocker.",
+            "label": "Testing time"
+          },
           "timeTrackingTarget": {
             "hint": "Share of completed tasks with a measurable duration.",
             "label": "Time tracking target"
           },
           "waitingDeployWorkingDays": {
-            "hint": "Work ready for deploy this long is a blocker.",
-            "label": "Waiting for deploy"
+            "hint": "From Ready for release to Completed. Work that waits this long is also a blocker.",
+            "label": "Deployment time"
+          },
+          "waitingWorkingDays": {
+            "hint": "From creation to In progress. Shown for the team, never part of a personal score.",
+            "label": "Waiting time"
           },
           "wipLimit": {
             "hint": "More tasks in progress at once than this is flagged.",
@@ -3515,6 +3533,8 @@ export default interface Resources {
       "schemaVersionLabel": "Schema version",
       "searchTasksPlaceholder": "Search tasks",
       "selectTaskLabelHint": "Create or select a label to manage its tasks.",
+      "stagesGroupDesc": "How long each stage should take. A stage's score is the share of completed tasks that kept to its limit.",
+      "stagesGroupTitle": "Stage time limits",
       "subtitle": "Everything here is stored on this device first. Tune how TeamBin looks, when it syncs, how reports judge work, and how your data is protected.",
       "targetsGroupDesc": "Goals each rate is measured against.",
       "targetsGroupTitle": "Quality targets",

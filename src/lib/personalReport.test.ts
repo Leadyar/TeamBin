@@ -63,8 +63,7 @@ describe("personal report figures", () => {
     expect(byKey.speed.details).toEqual([
       "Slow ones (85%): 5 working days",
       "Development time: 1 working day",
-      "Deployment time: 1 working day",
-      "1 deploy wait over the limit",
+      "Deployment time: 1 working day, 1 task over the limit",
     ]);
     expect(byKey.load.value).toBe("50%");
     expect(byKey.load.details[0]).toBe("10 working days of 20 working days available had work in development");
@@ -74,14 +73,18 @@ describe("personal report figures", () => {
 
   it("lists every measured stage between start and done", () => {
     const stages = [
-      { stage: "waiting", medianMinutes: 540, sampleSize: 4 },
-      { stage: "development", medianMinutes: 1080, sampleSize: 4 },
-      { stage: "testing", medianMinutes: 540, sampleSize: 2 },
-      { stage: "release", medianMinutes: null, sampleSize: 0 },
+      { stage: "waiting", medianMinutes: 540, sampleSize: 4, limitMinutes: 60, withinLimitCount: 0 },
+      { stage: "development", medianMinutes: 1080, sampleSize: 4, limitMinutes: 1620, withinLimitCount: 4 },
+      { stage: "testing", medianMinutes: 540, sampleSize: 5, limitMinutes: 1080, withinLimitCount: 3 },
+      { stage: "release", medianMinutes: null, sampleSize: 0, limitMinutes: 540, withinLimitCount: 0 },
     ] as const;
-    const flow = { ...row().flow, stages: [...stages], cycleTimeP85Minutes: null, deployWaitOverLimitCount: 0 };
+    const flow = { ...row().flow, stages: [...stages], cycleTimeP85Minutes: null };
     const speed = personHeadline(getTranslator("en"), row({ flow }), 540).find((tile) => tile.key === "speed");
-    expect(speed?.details).toEqual(["Development time: 2 working days", "Testing time: 1 working day"]);
+    expect(speed?.details).toEqual([
+      "Development time: 2 working days",
+      "Testing time: 1 working day, 2 tasks over the limit",
+    ]);
+    expect(speed?.tone).toBe("warn");
   });
 
   it("handles missing data and older saved reports", () => {

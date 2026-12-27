@@ -1435,7 +1435,12 @@ pub struct PersonEffectivenessSummary {
 pub struct PersonalReportThresholds {
     /// Working days in progress without a status change before work counts as stalled.
     pub stalled_working_days: f64,
-    /// Working days in ready-for-deploy before the handoff counts as waiting.
+    /// How long each stage should take, in working days. A stage's score is the
+    /// share of completed tasks within its limit; waiting is never scored for a
+    /// person. Testing and release past their limit are also blockers.
+    pub waiting_working_days: f64,
+    pub development_working_days: f64,
+    pub testing_working_days: f64,
     pub waiting_deploy_working_days: f64,
     /// Postponements of one task that make it a blocker.
     pub repeat_postponement_count: i64,
@@ -1454,6 +1459,9 @@ impl Default for PersonalReportThresholds {
     fn default() -> Self {
         Self {
             stalled_working_days: 3.0,
+            waiting_working_days: 5.0,
+            development_working_days: 3.0,
+            testing_working_days: 2.0,
             waiting_deploy_working_days: 1.0,
             repeat_postponement_count: 2,
             wip_limit: 3,
@@ -1502,8 +1510,8 @@ pub struct PersonalScorecard {
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PersonalBlocker {
-    /// stalled_in_progress | waiting_deploy | overdue | repeat_postponement |
-    /// open_problem | open_review_flag | overdue_follow_up
+    /// stalled_in_progress | waiting_qa | waiting_deploy | overdue |
+    /// repeat_postponement | open_problem | open_review_flag | overdue_follow_up
     pub kind: String,
     /// high | medium | low
     pub severity: String,
@@ -1556,6 +1564,9 @@ pub struct StageTimeSummary {
     pub stage: String,
     pub median_minutes: Option<f64>,
     pub sample_size: i64,
+    /// The stage's time limit, and how many of the tasks kept to it.
+    pub limit_minutes: i64,
+    pub within_limit_count: i64,
 }
 
 /// How work moved through the person's hands. Durations are working minutes

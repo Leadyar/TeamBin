@@ -164,11 +164,11 @@ export function WeeklyReportOverview({ report, t, locale, workspaceTimezone, cal
   ];
 
   // Older saved reports have no stage times.
-  const stages: Tile[] = (s.stages ?? []).map(({ stage, medianMinutes, sampleSize }) => ({
-    key: stage,
-    label: t(($) => $.analytics.stages[stage]),
-    value: medianMinutes === null ? t(($) => $.analytics.stageNotMeasured) : f.minutes(medianMinutes),
-    sub: medianMinutes === null ? undefined : t(($) => $.analytics.stageSample, { count: sampleSize }),
+  const stages: Tile[] = (s.stages ?? []).map((stage) => ({
+    key: stage.stage,
+    label: t(($) => $.analytics.stages[stage.stage]),
+    value: stage.medianMinutes === null ? t(($) => $.analytics.stageNotMeasured) : f.minutes(stage.medianMinutes),
+    sub: stage.medianMinutes === null ? undefined : f.withinLimit(stage),
   }));
 
   const health: Tile[] = [

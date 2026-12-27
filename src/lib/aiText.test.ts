@@ -54,6 +54,8 @@ describe("dateCheckFacts", () => {
       count: 4,
     });
     expect(dateCheckFacts("the ready for deploy date 2027-01-01 09:00 UTC is in the future").field).toBe("ready");
+    expect(dateCheckFacts("the ready for release date 2027-01-01 09:00 UTC is in the future").field).toBe("ready");
+    expect(dateCheckFacts("the ready for QA date 2027-01-01 09:00 UTC is in the future").field).toBe("qa");
     expect(dateCheckFacts("the task is completed but has no completion date")).toEqual({ dates: [] });
   });
 });

@@ -3,7 +3,7 @@
  * language, for pasting into chat or email. Pure: the same report and
  * translator always produce the same text.
  */
-import type { WeeklyReport, WeeklyRisk, WeeklyTask, WeeklyTeamRow } from "../../lib/tauri";
+import type { StageTimeSummary, WeeklyReport, WeeklyRisk, WeeklyTask, WeeklyTeamRow } from "../../lib/tauri";
 import { formatDateInWorkspaceTimezone, formatInWorkspaceTimezone } from "../../lib/format";
 import { formatList, translateValue, type CalendarSystem, type Translate } from "../../lib/i18n";
 import { formatMinutes } from "./personalReportFormat";
@@ -59,6 +59,13 @@ export function weeklyFormatters({ t, locale, workspaceTimezone, calendarSystem 
     value === null || value === undefined
       ? "—"
       : formatMinutes(value, t(($) => $.analytics.hourShort), t(($) => $.analytics.minuteShort));
+  /** "8 of 10 tasks within 27h": how a stage did against its time limit. */
+  const withinLimit = (stage: StageTimeSummary) =>
+    t(($) => $.analytics.stageWithinLimit, {
+      count: stage.sampleSize,
+      within: stage.withinLimitCount,
+      limit: minutes(stage.limitMinutes),
+    });
   const owners = (names: string[]) =>
     names.length > 0 ? formatList(locale, names, "conjunction") : t(($) => $.analytics.weeklyReport.unassigned);
   const ratio = (hit: number, total: number) =>
@@ -107,6 +114,7 @@ export function weeklyFormatters({ t, locale, workspaceTimezone, calendarSystem 
     range,
     period,
     minutes,
+    withinLimit,
     owners,
     riskOwner,
     ratio,
@@ -205,12 +213,12 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
     `${s.problemsOpen} · ${t(($) => w($).stats.problemsNew)}: ${s.problemsNew} · ${t(($) => w($).stats.problemsResolved)}: ${s.problemsResolved}`,
   );
   stat(t(($) => w($).stats.cycleMedian), f.minutes(s.cycleTimeMedianMinutes));
-  for (const { stage, medianMinutes, sampleSize } of s.stages ?? []) {
+  for (const stage of s.stages ?? []) {
     stat(
-      t(($) => $.analytics.stages[stage]),
-      medianMinutes === null
+      t(($) => $.analytics.stages[stage.stage]),
+      stage.medianMinutes === null
         ? t(($) => $.analytics.stageNotMeasured)
-        : `${f.minutes(medianMinutes)} (${t(($) => $.analytics.stageSample, { count: sampleSize })})`,
+        : `${f.minutes(stage.medianMinutes)} (${f.withinLimit(stage)})`,
     );
   }
 

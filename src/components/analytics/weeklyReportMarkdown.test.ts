@@ -227,6 +227,19 @@ describe("weeklyReportMarkdown", () => {
     expect(line).toContain("TP-42");
   });
 
+  it("shows how each stage did against its limit, and says when it was not measured", () => {
+    const base = makeReport({});
+    const stages = [
+      { stage: "development" as const, medianMinutes: 600, sampleSize: 10, limitMinutes: 1620, withinLimitCount: 8 },
+      { stage: "testing" as const, medianMinutes: null, sampleSize: 0, limitMinutes: 1080, withinLimitCount: 0 },
+    ];
+    const md = weeklyReportMarkdown({ ...base, summary: { ...base.summary, stages } }, context);
+    expect(md).toContain("**Development time:** 10h (8 of 10 tasks within 27h)");
+    expect(md).toContain("**Testing time:** Not measured");
+    // Reports saved before stage times say nothing about them.
+    expect(weeklyReportMarkdown(base, context)).not.toContain("Testing time");
+  });
+
   it("renders 'Nothing to report.' for empty sections", () => {
     const md = weeklyReportMarkdown(makeReport({ risks: [] }), context);
     expect(md).toContain(`## ${w.sections.risks}`);

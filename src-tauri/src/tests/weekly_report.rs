@@ -68,6 +68,18 @@ async fn weekly_report_has_every_section_for_the_team() {
     assert_eq!(summary["followUpsOverdue"], 1);
     assert_eq!(summary["problemsOpen"], 1);
     assert_eq!(summary["blockerCount"], 4);
+    // Three days of waiting, 27 hours of development and 27 of release; the
+    // task never went to QA.
+    let day = 24 * 60;
+    assert_eq!(
+        summary["stages"],
+        serde_json::json!([
+            { "stage": "waiting", "medianMinutes": 3.0 * day as f64, "sampleSize": 1, "limitMinutes": 5 * day, "withinLimitCount": 1 },
+            { "stage": "development", "medianMinutes": 1620.0, "sampleSize": 1, "limitMinutes": 3 * day, "withinLimitCount": 1 },
+            { "stage": "testing", "medianMinutes": null, "sampleSize": 0, "limitMinutes": 2 * day, "withinLimitCount": 0 },
+            { "stage": "release", "medianMinutes": 1620.0, "sampleSize": 1, "limitMinutes": day, "withinLimitCount": 0 },
+        ])
+    );
     assert_eq!(summary["cycleTimeMedianMinutes"], 54.0 * 60.0);
 
     // Delivered work, grouped by label and by Jira epic ("" means none).

@@ -16,6 +16,9 @@ type FieldKind = "days" | "count" | "percent";
 /** Edited fields in display order; percent fields hold 0–1 ratios. */
 export const THRESHOLD_FIELDS: Array<{ key: ThresholdKey; kind: FieldKind; min: number; max: number }> = [
   { key: "stalledWorkingDays", kind: "days", min: 0.5, max: 60 },
+  { key: "waitingWorkingDays", kind: "days", min: 0.5, max: 60 },
+  { key: "developmentWorkingDays", kind: "days", min: 0.5, max: 60 },
+  { key: "testingWorkingDays", kind: "days", min: 0.5, max: 60 },
   { key: "waitingDeployWorkingDays", kind: "days", min: 0.5, max: 60 },
   { key: "repeatPostponementCount", kind: "count", min: 1, max: 50 },
   { key: "wipLimit", kind: "count", min: 1, max: 50 },
@@ -51,8 +54,12 @@ export function draftToThresholds(draft: Draft): PersonalReportThresholds | null
   return result;
 }
 
-const THRESHOLD_GROUPS: Array<{ id: "blockers" | "targets" | "sample"; keys: ThresholdKey[] }> = [
-  { id: "blockers", keys: ["stalledWorkingDays", "waitingDeployWorkingDays", "repeatPostponementCount", "wipLimit"] },
+const THRESHOLD_GROUPS: Array<{ id: "stages" | "blockers" | "targets" | "sample"; keys: ThresholdKey[] }> = [
+  {
+    id: "stages",
+    keys: ["waitingWorkingDays", "developmentWorkingDays", "testingWorkingDays", "waitingDeployWorkingDays"],
+  },
+  { id: "blockers", keys: ["stalledWorkingDays", "repeatPostponementCount", "wipLimit"] },
   {
     id: "targets",
     keys: ["onTimeTarget", "firstPassTarget", "postponementRateLimit", "evidenceCoverageTarget", "timeTrackingTarget"],
@@ -116,17 +123,19 @@ export function SettingsReportThresholdsSection({ workspaceId }: { workspaceId: 
         : t(($) => $.settings.reportThresholds.unitCount);
 
   const groupTitle = (id: (typeof THRESHOLD_GROUPS)[number]["id"]) =>
-    id === "blockers"
-      ? t(($) => $.settings.blockersGroupTitle)
-      : id === "targets"
-        ? t(($) => $.settings.targetsGroupTitle)
-        : t(($) => $.settings.sampleGroupTitle);
+    ({
+      stages: t(($) => $.settings.stagesGroupTitle),
+      blockers: t(($) => $.settings.blockersGroupTitle),
+      targets: t(($) => $.settings.targetsGroupTitle),
+      sample: t(($) => $.settings.sampleGroupTitle),
+    })[id];
   const groupDesc = (id: (typeof THRESHOLD_GROUPS)[number]["id"]) =>
-    id === "blockers"
-      ? t(($) => $.settings.blockersGroupDesc)
-      : id === "targets"
-        ? t(($) => $.settings.targetsGroupDesc)
-        : t(($) => $.settings.sampleGroupDesc);
+    ({
+      stages: t(($) => $.settings.stagesGroupDesc),
+      blockers: t(($) => $.settings.blockersGroupDesc),
+      targets: t(($) => $.settings.targetsGroupDesc),
+      sample: t(($) => $.settings.sampleGroupDesc),
+    })[id];
 
   return (
     <form className="sx-form" onSubmit={handleSubmit} aria-label={t(($) => $.settings.reportThresholds.title)}>

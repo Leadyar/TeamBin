@@ -351,6 +351,10 @@ export type PersonEffectivenessSummary = {
 /** Limits for the personal report's blockers and improvement rules. */
 export type PersonalReportThresholds = {
   stalledWorkingDays: number;
+  /** How long each stage should take. The last one is the release stage. */
+  waitingWorkingDays: number;
+  developmentWorkingDays: number;
+  testingWorkingDays: number;
   waitingDeployWorkingDays: number;
   repeatPostponementCount: number;
   wipLimit: number;
@@ -389,6 +393,7 @@ export type PersonalScorecard = {
 
 export type PersonalBlockerKind =
   | "stalled_in_progress"
+  | "waiting_qa"
   | "waiting_deploy"
   | "overdue"
   | "repeat_postponement"
@@ -424,7 +429,14 @@ export type PersonalImprovement = {
 export type WorkStage = "waiting" | "development" | "testing" | "release";
 
 /** Time completed tasks spent in one stage. Only tasks that measured it count. */
-export type StageTimeSummary = { stage: WorkStage; medianMinutes: number | null; sampleSize: number };
+export type StageTimeSummary = {
+  stage: WorkStage;
+  medianMinutes: number | null;
+  sampleSize: number;
+  /** The stage's time limit in working minutes, and how many tasks kept to it. */
+  limitMinutes: number;
+  withinLimitCount: number;
+};
 
 export type PersonalFlowMetrics = {
   createdCount: number;

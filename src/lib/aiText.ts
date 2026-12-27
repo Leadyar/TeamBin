@@ -66,7 +66,7 @@ export type DateCheckFacts = {
   /** bulk_closed: how many tasks share the completion minute. */
   count?: number;
   /** in_future: which date is in the future. */
-  field?: "start" | "ready" | "completion";
+  field?: "start" | "qa" | "ready" | "completion";
 };
 
 const CHECK_DATE = /(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC/g;
@@ -82,7 +82,9 @@ export function dateCheckFacts(detail: string): DateCheckFacts {
   const count = /^(\d+) tasks/.exec(detail);
   if (count) facts.count = Number(count[1]);
   if (/the start date/.test(detail)) facts.field = "start";
-  else if (/the ready for deploy date/.test(detail)) facts.field = "ready";
+  else if (/the ready for QA date/.test(detail)) facts.field = "qa";
+  // "deploy" in analyses stored before the stage was renamed.
+  else if (/the ready for (release|deploy) date/.test(detail)) facts.field = "ready";
   else if (/the completion date/.test(detail)) facts.field = "completion";
   return facts;
 }

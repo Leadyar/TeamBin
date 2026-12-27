@@ -10,10 +10,11 @@ use chrono::{DateTime, Utc};
 
 use super::dataset::{AnalyticsDataset, FollowUpRecord, ObservationRecord, TaskRecord};
 use super::metrics::{effective_due_at, flag_resolved_at, WorkingSchedule};
-use super::timeline::{IN_PROGRESS, READY_FOR_DEPLOY};
+use super::timeline::{IN_PROGRESS, READY_FOR_DEPLOY, READY_FOR_QA};
 use crate::domain::types::{PersonalBlocker, PersonalReportThresholds};
 
 pub(super) const STALLED_IN_PROGRESS: &str = "stalled_in_progress";
+pub(super) const WAITING_QA: &str = "waiting_qa";
 pub(super) const WAITING_DEPLOY: &str = "waiting_deploy";
 pub(super) const OVERDUE: &str = "overdue";
 pub(super) const REPEAT_POSTPONEMENT: &str = "repeat_postponement";
@@ -32,11 +33,6 @@ pub(super) struct BlockerContext<'a> {
 }
 
 impl BlockerContext<'_> {
-    /// A threshold in working days, as working minutes.
-    pub fn working_days_minutes(&self, days: f64) -> i64 {
-        (days.max(0.0) * self.schedule.working_day_minutes() as f64).round() as i64
-    }
-
     fn age(&self, since: DateTime<Utc>) -> i64 {
         if since >= self.as_of {
             return 0;
@@ -111,18 +107,15 @@ fn task_blockers(ctx: &BlockerContext<'_>, task: &TaskRecord, out: &mut Vec<Pers
     let open = timeline.is_open_at(as_of);
 
     if let Some((status, since)) = timeline.status_since(as_of) {
-        let (kind, limit) = match status {
-            IN_PROGRESS => (
-                Some(STALLED_IN_PROGRESS),
-                ctx.working_days_minutes(ctx.thresholds.stalled_working_days),
-            ),
-            READY_FOR_DEPLOY => (
-                Some(WAITING_DEPLOY),
-                ctx.working_days_minutes(ctx.thresholds.waiting_deploy_working_days),
-            ),
-            _ => (None, 0),
+        let limits = ctx.thresholds;
+        let stuck = match status {
+            IN_PROGRESS => Some((STALLED_IN_PROGRESS, limits.stalled_working_days)),
+            READY_FOR_QA => Some((WAITING_QA, limits.testing_working_days)),
+            READY_FOR_DEPLOY => Some((WAITING_DEPLOY, limits.waiting_deploy_working_days)),
+            _ => None,
         };
-        if let Some(kind) = kind {
+        if let Some((kind, days)) = stuck {
+            let limit = ctx.schedule.working_days_minutes(days);
             let age = ctx.age(since);
             if age >= limit.max(1) {
                 let severity = if age >= limit.saturating_mul(2) {

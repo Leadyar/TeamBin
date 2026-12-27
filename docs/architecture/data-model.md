@@ -169,7 +169,7 @@ completed or cancelled in it. Open counts and blockers are measured at the
 report's `asOf` instant, the period end or now if that is earlier.
 
 - **Blockers** (`analytics/blockers.rs`) are derived, never stored: work in
-  progress or ready for release longer than the stall and wait thresholds,
+  progress, in testing, or ready for release longer than their thresholds,
   overdue open tasks, open tasks postponed repeatedly, unresolved problems
   about the person, open review flags, and overdue follow-ups assigned to the
   person. Each names its source record.
@@ -177,7 +177,10 @@ report's `asOf` instant, the period end or now if that is earlier.
   predictability, quality, flow, collaboration), each the mean of measured
   ratios returned with their sample sizes. Unmeasured inputs are left out
   rather than assumed; confidence follows the sample size; the overall score
-  needs three measured dimensions.
+  needs three measured dimensions. Flow is the share of tasks in progress that
+  are not stalled, and for development, testing, and release the share of
+  completed tasks within the stage's time limit. Waiting has a limit too, but it
+  only shows in the weekly report: it depends on how work is planned.
 - **Improvement rules** compare those ratios with `PersonalReportThresholds`.
   Rate and median rules need `minSample` items; count rules fire on any
   occurrence. Strengths are reported alongside.

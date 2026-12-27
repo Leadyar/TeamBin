@@ -79,10 +79,12 @@ fn parse_clock(value: &str) -> Option<u32> {
 
 fn validate_thresholds(t: &PersonalReportThresholds) -> bool {
     let ratio = |value: f64| (0.0..=1.0).contains(&value);
-    t.stalled_working_days > 0.0
-        && t.stalled_working_days <= 60.0
-        && t.waiting_deploy_working_days > 0.0
-        && t.waiting_deploy_working_days <= 60.0
+    let days = |value: f64| value > 0.0 && value <= 60.0;
+    days(t.stalled_working_days)
+        && days(t.waiting_working_days)
+        && days(t.development_working_days)
+        && days(t.testing_working_days)
+        && days(t.waiting_deploy_working_days)
         && (1..=50).contains(&t.repeat_postponement_count)
         && (1..=50).contains(&t.wip_limit)
         && ratio(t.on_time_target)

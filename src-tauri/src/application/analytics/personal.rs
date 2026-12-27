@@ -179,6 +179,37 @@ impl<'a> Report<'a> {
             .filter(move |review| in_period(review.created_at, self.start, self.end))
     }
 
+    /// The time in each stage over the completed tasks that measured it, in the
+    /// order of the work, and how many of them kept to the stage's limit.
+    pub(super) fn stage_summaries(&self, completed: &[&TaskFacts<'_>]) -> Vec<StageTimeSummary> {
+        type Pick = fn(&StageMinutes) -> Option<i64>;
+        let limits = &self.thresholds;
+        let stages: [(&str, Pick, f64); 4] = [
+            ("waiting", |s| s.waiting, limits.waiting_working_days),
+            (
+                "development",
+                |s| s.development,
+                limits.development_working_days,
+            ),
+            ("testing", |s| s.testing, limits.testing_working_days),
+            ("release", |s| s.release, limits.waiting_deploy_working_days),
+        ];
+        stages
+            .into_iter()
+            .map(|(stage, pick, days)| {
+                let limit = self.schedule.working_days_minutes(days);
+                let minutes: Vec<i64> = completed.iter().filter_map(|f| pick(&f.stages)).collect();
+                StageTimeSummary {
+                    stage: stage.to_owned(),
+                    median_minutes: median(&minutes),
+                    sample_size: minutes.len() as i64,
+                    limit_minutes: limit,
+                    within_limit_count: minutes.iter().filter(|m| **m <= limit).count() as i64,
+                }
+            })
+            .collect()
+    }
+
     /// When the task was in each working stage, every round included.
     fn stage_spans(&self, timeline: &TaskTimeline) -> Vec<TaskStageSpan> {
         timeline
@@ -505,34 +536,25 @@ impl<'a> Report<'a> {
         };
         let tasks: Vec<&TaskRecord> = facts.iter().map(|f| f.task).collect();
         let blockers = detect_blockers(&blocker_ctx, person_id, &tasks);
-        let waiting_deploy_minutes =
-            blocker_ctx.working_days_minutes(self.thresholds.waiting_deploy_working_days);
         let stalled: HashSet<&str> = blockers
             .iter()
             .filter(|b| b.kind == STALLED_IN_PROGRESS)
             .filter_map(|b| b.task_id.as_deref())
             .collect();
         for f in facts {
-            if f.is_active() {
+            if f.status_is(IN_PROGRESS) {
                 let is_stalled = stalled.contains(f.task.id.as_str());
                 signals.not_stalled.add(!is_stalled);
                 if is_stalled {
                     signals.stalled_task_ids.push(f.task.id.clone());
                 }
-            }
-            if f.status_is(IN_PROGRESS) {
                 signals.wip_count += 1;
                 signals.wip_task_ids.push(f.task.id.clone());
             }
         }
-        let deploy_waits: Vec<i64> = completed.iter().filter_map(|f| f.stages.release).collect();
-        for wait in &deploy_waits {
-            signals
-                .deploy_wait_within
-                .add(*wait <= waiting_deploy_minutes);
-        }
-        signals.deploy_wait_median_minutes = median(&deploy_waits);
-        signals.deploy_wait_sample = deploy_waits.len() as i64;
+        signals.stages = self.stage_summaries(&completed);
+        let stage = |name: &str| signals.stages.iter().find(|s| s.stage == name);
+        let stage_median = |name: &str| stage(name).and_then(|s| s.median_minutes);
 
         let cycle_times: Vec<i64> = completed.iter().filter_map(|f| f.total_minutes).collect();
         let lead_times: Vec<i64> = completed.iter().filter_map(|f| f.stages.lead).collect();
@@ -548,18 +570,11 @@ impl<'a> Report<'a> {
             cycle_time_median_minutes: median(&cycle_times),
             cycle_time_p85_minutes: percentile(&cycle_times, 85.0),
             lead_time_median_minutes: median(&lead_times),
-            deploy_wait_median_minutes: signals.deploy_wait_median_minutes,
-            dev_time_median_minutes: median(
-                &completed
-                    .iter()
-                    .filter_map(|f| f.stages.development)
-                    .collect::<Vec<_>>(),
-            ),
-            stages: stage_summaries(&completed),
-            deploy_wait_over_limit_count: deploy_waits
-                .iter()
-                .filter(|wait| **wait > waiting_deploy_minutes)
-                .count() as i64,
+            deploy_wait_median_minutes: stage_median("release"),
+            dev_time_median_minutes: stage_median("development"),
+            stages: signals.stages.clone(),
+            deploy_wait_over_limit_count: stage("release")
+                .map_or(0, |s| s.sample_size - s.within_limit_count),
             busy_minutes: self.busy_minutes(person_id, facts),
             available_minutes: self.schedule.minutes_between_for(
                 start,
@@ -569,7 +584,7 @@ impl<'a> Report<'a> {
         };
 
         let scorecard = build_scorecard(&signals, self.thresholds.min_sample);
-        let improvements = improvement_rules(&signals, &self.thresholds, waiting_deploy_minutes);
+        let improvements = improvement_rules(&signals, &self.thresholds);
 
         // Task list: open work first (soonest due), then completed (latest
         // first), then cancelled.
@@ -596,7 +611,8 @@ impl<'a> Report<'a> {
             .iter()
             .filter_map(|f| f.stages.development)
             .collect();
-        let deploy_durations = deploy_waits;
+        let deploy_durations: Vec<i64> =
+            completed.iter().filter_map(|f| f.stages.release).collect();
         let on_time_count = signals.on_time.hit;
         let jira_linked = facts
             .iter()
@@ -753,29 +769,6 @@ fn trend_buckets(
         current = next;
     }
     buckets
-}
-
-/// The median time in each stage over the tasks that measured it, in the order
-/// of the work.
-pub(super) fn stage_summaries(completed: &[&TaskFacts<'_>]) -> Vec<StageTimeSummary> {
-    type Pick = fn(&StageMinutes) -> Option<i64>;
-    let stages: [(&str, Pick); 4] = [
-        ("waiting", |stages| stages.waiting),
-        ("development", |stages| stages.development),
-        ("testing", |stages| stages.testing),
-        ("release", |stages| stages.release),
-    ];
-    stages
-        .into_iter()
-        .map(|(stage, pick)| {
-            let minutes: Vec<i64> = completed.iter().filter_map(|f| pick(&f.stages)).collect();
-            StageTimeSummary {
-                stage: stage.to_owned(),
-                median_minutes: median(&minutes),
-                sample_size: minutes.len() as i64,
-            }
-        })
-        .collect()
 }
 
 fn labels_breakdown(tasks: &[PersonalKpiTaskDetail]) -> Vec<PersonalKpiLabelSummary> {

@@ -31,19 +31,26 @@ function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** Median working minutes of the measured stages between start and done. */
-function workStageMedians(flow: PersonalFlowMetrics | undefined): Array<{ stage: WorkStage; minutes: number }> {
+type StageMedian = { stage: WorkStage; minutes: number; overLimit: number };
+
+/** The measured stages between start and done, with the tasks over their limit. */
+function workStageMedians(flow: PersonalFlowMetrics | undefined): StageMedian[] {
   if (!flow) return [];
-  const stages = flow.stages?.length
-    ? flow.stages.filter(({ stage }) => stage !== "waiting")
-    : ([
-        // Older saved reports.
-        { stage: "development", medianMinutes: flow.devTimeMedianMinutes ?? null },
-        { stage: "release", medianMinutes: flow.deployWaitMedianMinutes },
-      ] as const);
-  return stages.flatMap(({ stage, medianMinutes }) =>
-    medianMinutes === null ? [] : [{ stage, minutes: medianMinutes }],
-  );
+  if (flow.stages?.length) {
+    return flow.stages.flatMap(({ stage, medianMinutes, sampleSize, withinLimitCount }) =>
+      stage === "waiting" || medianMinutes === null
+        ? []
+        : [{ stage, minutes: medianMinutes, overLimit: sampleSize - withinLimitCount }],
+    );
+  }
+  // Older saved reports know two stages.
+  const { devTimeMedianMinutes, deployWaitMedianMinutes, deployWaitOverLimitCount } = flow;
+  const stages: StageMedian[] = [];
+  if (devTimeMedianMinutes != null) stages.push({ stage: "development", minutes: devTimeMedianMinutes, overLimit: 0 });
+  if (deployWaitMedianMinutes != null) {
+    stages.push({ stage: "release", minutes: deployWaitMedianMinutes, overLimit: deployWaitOverLimitCount ?? 0 });
+  }
+  return stages;
 }
 
 /** The measured stages of one task, in the order of the work. */
@@ -124,19 +131,21 @@ export function personHeadline(t: Translate, row: PersonalKpiPersonSummary, dayM
   };
 
   const cycle = flow?.cycleTimeMedianMinutes ?? null;
-  const overLimit = flow?.deployWaitOverLimitCount ?? 0;
+  const stages = workStageMedians(flow);
   const speed: HeadlineTile = {
     key: "speed",
     label: t(($) => h($).speed),
     value: cycle === null ? "—" : work(cycle),
     details: [
       ...(flow?.cycleTimeP85Minutes != null ? [t(($) => h($).slowOnes, { duration: work(flow.cycleTimeP85Minutes) })] : []),
-      ...workStageMedians(flow).map(({ stage, minutes }) =>
-        t(($) => h($).stage, { stage: t(($) => $.analytics.stages[stage]), duration: work(minutes) }),
-      ),
-      ...(overLimit > 0 ? [t(($) => h($).deployOverLimit, { count: overLimit })] : []),
+      ...stages.map(({ stage, minutes, overLimit }) => {
+        const values = { stage: t(($) => $.analytics.stages[stage]), duration: work(minutes) };
+        return overLimit > 0
+          ? t(($) => h($).stageOverLimit, { ...values, count: overLimit })
+          : t(($) => h($).stage, values);
+      }),
     ],
-    tone: overLimit > 0 ? "warn" : "neutral",
+    tone: stages.some(({ overLimit }) => overLimit > 0) ? "warn" : "neutral",
   };
   if (speed.details.length === 0) speed.details.push(t(($) => h($).noFinished));
 

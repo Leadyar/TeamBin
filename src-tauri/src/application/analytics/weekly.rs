@@ -23,7 +23,7 @@ use super::metrics::{
     commitment_at, currently_due_at, effective_commitment_at, effective_due_at, flag_resolved_at,
     median, moved, percentile,
 };
-use super::personal::{in_period, stage_summaries, Report, TaskFacts};
+use super::personal::{in_period, Report, TaskFacts};
 use super::timeline::{IN_PROGRESS, PENDING, READY_FOR_DEPLOY, READY_FOR_QA};
 use crate::domain::importance_rank;
 use crate::domain::types::{PersonalBlocker, PersonalKpiPersonSummary, StageTimeSummary};
@@ -940,7 +940,7 @@ pub(super) fn build_weekly_report(
             .count() as i64,
         cycle_time_median_minutes: median(&cycle_times),
         cycle_time_p85_minutes: percentile(&cycle_times, 85.0),
-        stages: stage_summaries(&completed),
+        stages: report.stage_summaries(&completed),
     };
 
     WeeklyReport {

@@ -6,8 +6,17 @@
 
 use crate::domain::types::{
     PersonalImprovement, PersonalReportThresholds, PersonalScoreDimension, PersonalScoreInput,
-    PersonalScorecard,
+    PersonalScorecard, StageTimeSummary,
 };
+
+/// The stages a person is scored on, with the score input and the improvement
+/// rule of each. Waiting is not one of them: when work starts depends on how it
+/// is planned, not on the person who does it.
+const SCORED_STAGES: [(&str, &str, &str); 3] = [
+    ("development", "development_within", "slow_development"),
+    ("testing", "testing_within", "slow_testing"),
+    ("release", "deploy_wait_within", "slow_deploy_handoff"),
+];
 
 /// `hit` out of `total` counted items.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -45,11 +54,10 @@ pub(super) struct PersonSignals {
     pub rating_count: i64,
     /// Tasks first reviewed in the period whose first review was a clean approval.
     pub first_pass: Ratio,
-    /// Tasks in progress, ready for QA, or ready for release at the as-of instant, not stalled.
+    /// Tasks in progress at the as-of instant, not stalled.
     pub not_stalled: Ratio,
-    /// Tasks completed in the period after waiting in ready-for-deploy no
-    /// longer than the threshold.
-    pub deploy_wait_within: Ratio,
+    /// Time in each stage of the tasks completed in the period.
+    pub stages: Vec<StageTimeSummary>,
     /// Completed tasks with at least one piece of evidence.
     pub evidence_coverage: Ratio,
     /// The person's follow-ups due in the period, closed by their due date.
@@ -59,8 +67,6 @@ pub(super) struct PersonSignals {
     /// Completed tasks with a known start, so their duration is measurable.
     pub time_tracking: Ratio,
     pub wip_count: i64,
-    pub deploy_wait_median_minutes: Option<f64>,
-    pub deploy_wait_sample: i64,
     pub unresolved_problem_count: i64,
     pub overdue_follow_up_count: i64,
     pub late_task_ids: Vec<String>,
@@ -79,6 +85,16 @@ impl PersonSignals {
         (self.rating_count > 0).then(|| {
             let average = self.rating_sum as f64 / self.rating_count as f64;
             ((average - 1.0) / 4.0, self.rating_count)
+        })
+    }
+
+    /// The stages a person is scored on, with their input key and rule code.
+    fn scored_stages(
+        &self,
+    ) -> impl Iterator<Item = (&'static str, &'static str, &StageTimeSummary)> {
+        SCORED_STAGES.iter().filter_map(|(stage, input, rule)| {
+            let summary = self.stages.iter().find(|s| s.stage == *stage)?;
+            Some((*input, *rule, summary))
         })
     }
 
@@ -189,10 +205,15 @@ pub(super) fn build_scorecard(signals: &PersonSignals, min_sample: i64) -> Perso
         ),
         dimension(
             "flow",
-            vec![
-                ratio_input("not_stalled", signals.not_stalled),
-                ratio_input("deploy_wait_within", signals.deploy_wait_within),
-            ],
+            std::iter::once(ratio_input("not_stalled", signals.not_stalled))
+                .chain(signals.scored_stages().map(|(input, _, stage)| {
+                    let within = Ratio {
+                        hit: stage.within_limit_count,
+                        total: stage.sample_size,
+                    };
+                    ratio_input(input, within)
+                }))
+                .collect(),
             min_sample,
         ),
         dimension(
@@ -256,7 +277,6 @@ const STRENGTH_LEVEL: f64 = 0.9;
 pub(super) fn improvement_rules(
     signals: &PersonSignals,
     thresholds: &PersonalReportThresholds,
-    waiting_deploy_minutes: i64,
 ) -> Vec<PersonalImprovement> {
     let mut items = Vec::new();
     let enough = |ratio: Ratio| ratio.total >= thresholds.min_sample.max(1);
@@ -368,19 +388,21 @@ pub(super) fn improvement_rules(
         ));
     }
 
-    if let (true, Some(median)) = (
-        signals.deploy_wait_sample >= thresholds.min_sample.max(1),
-        signals.deploy_wait_median_minutes,
-    ) {
-        if median > waiting_deploy_minutes as f64 {
+    for (_, rule, stage) in signals.scored_stages() {
+        let limit = stage.limit_minutes as f64;
+        let measured = stage.sample_size >= thresholds.min_sample.max(1);
+        if let Some(median) = stage
+            .median_minutes
+            .filter(|median| measured && *median > limit)
+        {
             items.push(item(
-                "slow_deploy_handoff",
+                rule,
                 "improvement",
                 "low",
                 "minutes",
                 median,
-                waiting_deploy_minutes as f64,
-                signals.deploy_wait_sample,
+                limit,
+                stage.sample_size,
                 &[],
             ));
         }
@@ -548,6 +570,68 @@ mod tests {
         assert_eq!(card.overall, None);
     }
 
+    fn stage(stage: &str, median: f64, within: i64, sample: i64) -> StageTimeSummary {
+        StageTimeSummary {
+            stage: stage.to_owned(),
+            median_minutes: (sample > 0).then_some(median),
+            sample_size: sample,
+            limit_minutes: 540,
+            within_limit_count: within,
+        }
+    }
+
+    #[test]
+    fn flow_scores_the_share_of_tasks_within_each_stage_limit() {
+        let signals = PersonSignals {
+            not_stalled: ratio(4, 4),
+            stages: vec![
+                // Waiting is shown to the team but never scored.
+                stage("waiting", 9000.0, 0, 10),
+                stage("development", 300.0, 8, 10),
+                stage("testing", 900.0, 1, 5),
+                // Two tasks are too few to score.
+                stage("release", 900.0, 0, 2),
+            ],
+            ..PersonSignals::default()
+        };
+        let flow = &build_scorecard(&signals, 3).dimensions[3];
+        let inputs: Vec<(&str, i64)> = flow
+            .inputs
+            .iter()
+            .map(|input| (input.key.as_str(), input.sample_size))
+            .collect();
+        assert_eq!(
+            inputs,
+            [
+                ("not_stalled", 4),
+                ("development_within", 10),
+                ("testing_within", 5),
+                ("deploy_wait_within", 2)
+            ]
+        );
+        // (100 + 80 + 20) / 3
+        assert_eq!(flow.score, Some(66.7));
+
+        let rules = improvement_rules(&signals, &PersonalReportThresholds::default());
+        let codes: Vec<&str> = rules.iter().map(|rule| rule.code.as_str()).collect();
+        assert_eq!(codes, ["slow_testing"]);
+        assert_eq!((rules[0].value, rules[0].threshold), (900.0, 540.0));
+    }
+
+    #[test]
+    fn a_stage_nobody_measured_has_no_score() {
+        let signals = PersonSignals {
+            stages: vec![
+                stage("development", 300.0, 3, 3),
+                stage("testing", 0.0, 0, 0),
+            ],
+            ..PersonSignals::default()
+        };
+        let flow = &build_scorecard(&signals, 3).dimensions[3];
+        assert_eq!(flow.inputs.len(), 1);
+        assert_eq!(flow.score, Some(100.0));
+    }
+
     #[test]
     fn rules_wait_for_a_sample_and_report_strengths_last() {
         let thresholds = PersonalReportThresholds::default();
@@ -555,7 +639,7 @@ mod tests {
             on_time: ratio(0, 2),
             ..PersonSignals::default()
         };
-        assert!(improvement_rules(&small, &thresholds, 540).is_empty());
+        assert!(improvement_rules(&small, &thresholds).is_empty());
 
         let signals = PersonSignals {
             on_time: ratio(1, 4),
@@ -567,7 +651,7 @@ mod tests {
             wip_task_ids: vec!["w".into()],
             ..PersonSignals::default()
         };
-        let items = improvement_rules(&signals, &thresholds, 540);
+        let items = improvement_rules(&signals, &thresholds);
         let codes: Vec<&str> = items.iter().map(|i| i.code.as_str()).collect();
         assert_eq!(
             codes,

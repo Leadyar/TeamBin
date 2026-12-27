@@ -20,6 +20,9 @@ export const REPORT_THRESHOLDS_CHANGED_EVENT = "teambin:report-thresholds-change
 /** Mirrors `PersonalReportThresholds::default()` in the backend. */
 export const DEFAULT_REPORT_THRESHOLDS: PersonalReportThresholds = {
   stalledWorkingDays: 3,
+  waitingWorkingDays: 5,
+  developmentWorkingDays: 3,
+  testingWorkingDays: 2,
   waitingDeployWorkingDays: 1,
   repeatPostponementCount: 2,
   wipLimit: 3,

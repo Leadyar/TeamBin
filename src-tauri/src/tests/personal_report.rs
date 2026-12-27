@@ -171,11 +171,13 @@ async fn personal_report_covers_open_completed_and_cancelled_work() {
             ("delivery", Some(75.0)),
             ("predictability", Some(25.0)),
             ("quality", Some(25.0)),
-            ("flow", Some(0.0)),
+            // Stalled (0), developed within three days (100), and released
+            // after more than one (0).
+            ("flow", Some(33.3)),
             ("collaboration", Some(66.7)),
         ]
     );
-    assert_eq!(small.people[0].scorecard.overall, Some(38.3));
+    assert_eq!(small.people[0].scorecard.overall, Some(45.0));
     assert_eq!(small.people[0].scorecard.overall_confidence, "low");
 
     // Rate rules wait for three samples; count rules fire at once.
@@ -214,6 +216,50 @@ async fn personal_report_thresholds_change_what_counts_as_a_blocker() {
     assert_eq!(ana.flow.stalled_count, 0);
     // A 27-hour deploy wait is within two days, so flow is fully healthy.
     assert_eq!(ana.scorecard.dimensions[3].score, Some(100.0));
+}
+
+#[tokio::test]
+async fn work_long_in_testing_is_a_blocker_but_not_stalled_development() {
+    let pool = temp_pool().await;
+    seed(&pool).await;
+    for statement in [
+        "INSERT INTO task_instances (id, workspace_id, template_id, assignee_ids, original_due_at, due_at, start_at, execution_status, created_at, updated_at)
+         VALUES ('in-qa', 'w', 'tpl', '[\"ana\"]', '2026-03-20T18:00:00+00:00', '2026-03-20T18:00:00+00:00', '2026-03-08T09:00:00+00:00', 'ready_for_qa', '2026-03-08T08:00:00+00:00', '2026-03-11T00:00:00+00:00')",
+        "INSERT INTO task_events (id, workspace_id, task_instance_id, event_type, from_execution_status, to_execution_status, occurred_at)
+         VALUES ('qa1', 'w', 'in-qa', 'execution_status_changed', 'pending', 'in_progress', '2026-03-08T09:00:00+00:00')",
+        "INSERT INTO task_events (id, workspace_id, task_instance_id, event_type, from_execution_status, to_execution_status, occurred_at)
+         VALUES ('qa2', 'w', 'in-qa', 'execution_status_changed', 'in_progress', 'ready_for_qa', '2026-03-11T00:00:00+00:00')",
+    ] {
+        sqlx::query(statement).execute(&pool).await.unwrap();
+    }
+
+    let analysis = report(&pool, "custom", None).await;
+    let ana = &analysis.people[0];
+    let testing: Vec<_> = ana
+        .blockers
+        .iter()
+        .filter(|b| b.kind == "waiting_qa")
+        .collect();
+    assert_eq!(testing.len(), 1);
+    assert_eq!(testing[0].task_id.as_deref(), Some("in-qa"));
+    // Three days in testing against a limit of two.
+    assert_eq!(testing[0].age_minutes, 3 * 24 * 60);
+    // Only work in progress can stall, so the task is not counted there.
+    let not_stalled = &ana.scorecard.dimensions[3].inputs[0];
+    assert_eq!(
+        (not_stalled.key.as_str(), not_stalled.sample_size),
+        ("not_stalled", 1)
+    );
+
+    let patient = PersonalReportThresholds {
+        testing_working_days: 5.0,
+        ..PersonalReportThresholds::default()
+    };
+    let relaxed = report(&pool, "custom", Some(patient)).await;
+    assert!(relaxed.people[0]
+        .blockers
+        .iter()
+        .all(|b| b.kind != "waiting_qa"));
 }
 
 #[tokio::test]

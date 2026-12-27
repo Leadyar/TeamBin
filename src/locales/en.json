@@ -1357,8 +1357,8 @@
       "evidence_attribution": "Evidence follows its task or observation link. A multi-assignee task contributes to every assigned person.",
       "score_formula": "The visible score weights delivery 35%, timeliness 20%, quality 20%, review coverage 10%, evidence 10%, recognition 5%, then subtracts unresolved-problem penalties.",
       "on_time_definition": "On time means completed by the commitment: the deadline, else the first planned date. Postponing a task does not move its commitment. A commitment on a normal working day that the assignees have off (holiday, time off, part-time day) moves to the end of their next working day.",
-      "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress or waiting for deploy past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
-      "scorecard_formula": "Each scorecard dimension is the average of its measured ratios, shown with their sample sizes. Unmeasured inputs are left out, never assumed. The overall score needs at least three measured dimensions."
+      "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress, long in testing or waiting for release past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
+      "scorecard_formula": "Each scorecard dimension is the average of its measured ratios, shown with their sample sizes. Unmeasured inputs are left out, never assumed. Flow counts the completed tasks whose development, testing and deployment time kept to the limits in the settings. Waiting time is shown for the team and is never part of a personal score. The overall score needs at least three measured dimensions."
     },
     "defineKpi": "Define KPI",
     "kpiKey": "Key (e.g. weekly_completion)",
@@ -1448,8 +1448,8 @@
       "release": "From Ready for release to Completed"
     },
     "stageNotMeasured": "Not measured",
-    "stageSample_one": "{{count, number}} task measured",
-    "stageSample_other": "{{count, number}} tasks measured",
+    "stageWithinLimit_one": "{{within, number}} of {{count, number}} task within {{limit}}",
+    "stageWithinLimit_other": "{{within, number}} of {{count, number}} tasks within {{limit}}",
     "labelsBreakdown": "Breakdown by Labels",
     "labelName": "Label",
     "unlabeledTask": "No label",
@@ -1558,8 +1558,10 @@
         "plan_stability": "Not postponed in the period",
         "rating": "Average review rating",
         "first_pass": "Approved on the first review",
-        "not_stalled": "Active tasks that are not stalled",
-        "deploy_wait_within": "Deployed within the wait limit",
+        "not_stalled": "Tasks in progress that are not stalled",
+        "development_within": "Developed within the time limit",
+        "testing_within": "Tested within the time limit",
+        "deploy_wait_within": "Released within the time limit",
         "evidence_coverage": "Completed tasks with evidence",
         "follow_up_reliability": "Follow-ups closed by their due date",
         "flag_response": "Review flags resolved"
@@ -1569,7 +1571,8 @@
       "noBlockers": "No blockers found.",
       "blockerKinds": {
         "stalled_in_progress": "Stalled in progress",
-        "waiting_deploy": "Waiting for deploy",
+        "waiting_qa": "Long in testing",
+        "waiting_deploy": "Waiting for release",
         "overdue": "Overdue",
         "repeat_postponement": "Postponed repeatedly",
         "open_problem": "Open problem",
@@ -1599,7 +1602,9 @@
         "clean_first_pass": "Work usually passes the first review",
         "stalled_work": "Work is stalled in progress",
         "high_wip": "Too many tasks in progress at once",
-        "slow_deploy_handoff": "Finished work waits long for deploy",
+        "slow_development": "Development takes longer than the limit",
+        "slow_testing": "Testing takes longer than the limit",
+        "slow_deploy_handoff": "Finished work waits long for release",
         "reopened_work": "Completed work was reopened",
         "overdue_follow_ups": "Follow-ups are overdue",
         "recurring_problems": "Several problems are still unresolved",
@@ -1646,8 +1651,8 @@
         "speed": "Start to done",
         "slowOnes": "Slow ones (85%): {{duration}}",
         "stage": "{{stage}}: {{duration}}",
-        "deployOverLimit_one": "{{count, number}} deploy wait over the limit",
-        "deployOverLimit_other": "{{count, number}} deploy waits over the limit",
+        "stageOverLimit_one": "{{stage}}: {{duration}}, {{count, number}} task over the limit",
+        "stageOverLimit_other": "{{stage}}: {{duration}}, {{count, number}} tasks over the limit",
         "noFinished": "No finished task with a start date",
         "load": "Work in progress",
         "busyOf": "{{busy}} of {{available}} available had work in development",
@@ -1668,7 +1673,7 @@
         "reopened_other": "{{count, number}} reopened",
         "evidence_one": "{{count, number}} evidence item",
         "evidence_other": "{{count, number}} evidence items",
-        "medians": "Times are medians of working time, not sums: tasks overlap and waiting for deploy is not work.",
+        "medians": "Times are medians of working time, not sums: tasks overlap and waiting for release is not work.",
         "year": "{{value, number(useGrouping: false)}}"
       },
       "oneOnOnes": {
@@ -2161,7 +2166,7 @@
     "loadingMigration": "Loading migration status…",
     "reportThresholds": {
       "title": "Report thresholds",
-      "description": "Limits the personal report uses to flag blockers and suggest improvements. They apply to this workspace on every synced device.",
+      "description": "Limits the reports use to score stages, flag blockers and suggest improvements. They apply to this workspace on every synced device.",
       "save": "Save thresholds",
       "reset": "Reset to defaults",
       "saved": "Report thresholds saved.",
@@ -2174,9 +2179,21 @@
           "label": "Stalled work",
           "hint": "Work in progress this long without a status change is a blocker."
         },
+        "waitingWorkingDays": {
+          "label": "Waiting time",
+          "hint": "From creation to In progress. Shown for the team, never part of a personal score."
+        },
+        "developmentWorkingDays": {
+          "label": "Development time",
+          "hint": "All time in progress, rework included."
+        },
+        "testingWorkingDays": {
+          "label": "Testing time",
+          "hint": "From Ready for QA to Ready for release. Work that stays there this long is also a blocker."
+        },
         "waitingDeployWorkingDays": {
-          "label": "Waiting for deploy",
-          "hint": "Work ready for deploy this long is a blocker."
+          "label": "Deployment time",
+          "hint": "From Ready for release to Completed. Work that waits this long is also a blocker."
         },
         "repeatPostponementCount": {
           "label": "Repeated postponements",
@@ -2262,6 +2279,8 @@
     "toggleWidgetBtn": "Toggle",
     "hoursGroupTitle": "Hours & days",
     "hoursGroupDesc": "When your team is working. Sync runs inside this window only.",
+    "stagesGroupTitle": "Stage time limits",
+    "stagesGroupDesc": "How long each stage should take. A stage's score is the share of completed tasks that kept to its limit.",
     "blockersGroupTitle": "Blocker rules",
     "blockersGroupDesc": "When work is flagged as stuck in the personal report.",
     "targetsGroupTitle": "Quality targets",
@@ -3680,6 +3699,7 @@
       "unsure": "Claude is not sure about this one.",
       "dateFields": {
         "start": "start",
+        "qa": "ready-for-QA",
         "ready": "ready-for-release",
         "completion": "completion"
       },
