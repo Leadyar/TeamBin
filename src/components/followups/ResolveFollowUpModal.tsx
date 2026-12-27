@@ -163,6 +163,7 @@ export function ResolveFollowUpModal({
     <FollowUpModalShell
       isOpen={isOpen}
       onClose={onClose}
+      busy={isSubmitting}
       titleId="resolve-modal-title"
       title={title}
       subtitle={subtitle}

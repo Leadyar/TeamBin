@@ -590,7 +590,10 @@
       "today": "سررسید امروز",
       "week": "۷ روز آینده",
       "later": "بعداً"
-    }
+    },
+    "discardQuestion": "از نوشته‌تان صرف‌نظر می‌کنید؟",
+    "keepEditing": "ادامه ویرایش",
+    "discardBtn": "صرف‌نظر"
   },
   "reviewsHub": {
     "tabsLabel": "تب‌های وضعیت مرور",

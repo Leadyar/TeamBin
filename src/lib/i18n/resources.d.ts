@@ -1810,6 +1810,8 @@ export default interface Resources {
       "deleteUpdateConfirmTitle": "Delete this update?",
       "descriptionOptionalLabel": "Details (optional)",
       "descriptionPlaceholder": "Context, next step, or who you are waiting on...",
+      "discardBtn": "Discard",
+      "discardQuestion": "Discard what you wrote?",
       "dueBucket": {
         "later": "Later",
         "overdue": "Overdue",
@@ -1840,6 +1842,7 @@ export default interface Resources {
       "filterStandalone": "Standalone",
       "filterTaskLinked": "Task-linked",
       "filterUrgentTasks": "High & Urgent",
+      "keepEditing": "Keep editing",
       "linkModeLinked": "Link to task",
       "linkModeStandalone": "Standalone",
       "linkTaskOptionalLabel": "Linked task (optional)",

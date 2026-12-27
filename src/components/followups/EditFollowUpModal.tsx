@@ -139,6 +139,7 @@ export function EditFollowUpModal({
     <FollowUpModalShell
       isOpen={isOpen}
       onClose={onClose}
+      busy={isSubmitting}
       titleId="edit-followup-title"
       title={t(($) => $.followupsHub.editAction)}
       subtitle={item.taskTitle ? `${t(($) => $.followupsHub.parentTask)}: ${item.taskTitle}` : undefined}

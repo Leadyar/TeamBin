@@ -1,9 +1,8 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef } from "react";
+import { trapTab } from "../../lib/focusTrap";
 import { useI18n } from "../../lib/i18n";
 import { XIcon } from "../shared/Icons";
 import { DocumentsView, type DocumentsViewProps } from "./DocumentsView";
-
-const FOCUSABLE = "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex='0']";
 
 /** The file manager in a layer above the current screen, which stays as it was. */
 export function DocumentsOverlay({ onClose, ...view }: DocumentsViewProps & { onClose: () => void }) {
@@ -30,19 +29,10 @@ export function DocumentsOverlay({ onClose, ...view }: DocumentsViewProps & { on
     };
   }, []);
 
-  function trapFocus(event: ReactKeyboardEvent) {
-    if (event.key !== "Tab") return;
-    const stops = [...(panelRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((element) => element.offsetParent !== null);
-    const edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
-    if (document.activeElement !== edge && !(event.shiftKey && document.activeElement === panelRef.current)) return;
-    event.preventDefault();
-    (event.shiftKey ? stops[stops.length - 1] : stops[0])?.focus();
-  }
-
   return (
     <div className="docs-overlay">
       <div className="docs-overlay-scrim" onClick={onClose} aria-hidden="true" />
-      <div ref={panelRef} className="docs-overlay-panel" role="dialog" aria-modal="true" aria-label={t(($) => $.documents.pageTitle)} tabIndex={-1} onKeyDown={trapFocus}>
+      <div ref={panelRef} className="docs-overlay-panel" role="dialog" aria-modal="true" aria-label={t(($) => $.documents.pageTitle)} tabIndex={-1} onKeyDown={(event) => trapTab(event, panelRef.current)}>
         <button type="button" className="tm-icon-btn docs-overlay-close" onClick={onClose} aria-label={t(($) => $.common.close)} title={t(($) => $.common.close)}>
           <XIcon size={17} />
         </button>

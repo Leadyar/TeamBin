@@ -590,7 +590,10 @@
       "today": "Due today",
       "week": "Next 7 days",
       "later": "Later"
-    }
+    },
+    "discardQuestion": "Discard what you wrote?",
+    "keepEditing": "Keep editing",
+    "discardBtn": "Discard"
   },
   "reviewsHub": {
     "tabsLabel": "Review status tabs",

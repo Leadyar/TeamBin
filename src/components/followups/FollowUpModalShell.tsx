@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { trapTab } from "../../lib/focusTrap";
 import { useI18n } from "../../lib/i18n";
 import { XIcon } from "../shared/Icons";
 
@@ -8,6 +9,8 @@ const INNER_POPOVER_SELECTOR =
 export interface FollowUpModalShellProps {
   isOpen: boolean;
   onClose: () => void;
+  /** While it saves, the dialog stays open so that an error is not lost. */
+  busy?: boolean;
   titleId: string;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -22,6 +25,7 @@ export interface FollowUpModalShellProps {
 export function FollowUpModalShell({
   isOpen,
   onClose,
+  busy = false,
   titleId,
   title,
   subtitle,
@@ -34,6 +38,37 @@ export function FollowUpModalShell({
 }: FollowUpModalShellProps) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
+  /** True once something was typed: then Escape or a click outside asks first. */
+  const edited = useRef(false);
+  const [askDiscard, setAskDiscard] = useState(false);
+  const keepEditingRef = useRef<HTMLButtonElement>(null);
+  /** Read while rendering, because a field inside takes the focus before any effect runs. */
+  const opener = useRef<Element | null>(null);
+  if (!isOpen) opener.current = null;
+  else if (typeof document !== "undefined") opener.current ??= document.activeElement;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = opener.current;
+    edited.current = false;
+    setAskDiscard(false);
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (askDiscard) keepEditingRef.current?.focus();
+  }, [askDiscard]);
+
+  function close() {
+    if (!busy) onClose();
+  }
+
+  function leave() {
+    if (edited.current && !busy) setAskDiscard(true);
+    else close();
+  }
 
   useEffect(() => {
     if (!isOpen) return;
@@ -48,7 +83,8 @@ export function FollowUpModalShell({
         }
         event.preventDefault();
         event.stopPropagation();
-        onClose();
+        if (askDiscard) setAskDiscard(false);
+        else leave();
         return;
       }
 
@@ -60,7 +96,7 @@ export function FollowUpModalShell({
 
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
-  }, [isOpen, onClose, onSubmitShortcut]);
+  });
 
   if (!isOpen) return null;
 
@@ -75,7 +111,12 @@ export function FollowUpModalShell({
     <div
       className="modal-backdrop followups-modal-backdrop"
       role="presentation"
-      onClick={onClose}
+      // Not onClick: a text selection that ends outside the card is not a click on the backdrop.
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        leave();
+      }}
     >
       <div
         ref={panelRef}
@@ -83,7 +124,10 @@ export function FollowUpModalShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onClick={(e) => e.stopPropagation()}
+        onInput={() => {
+          edited.current = true;
+        }}
+        onKeyDown={(event) => trapTab(event, panelRef.current)}
       >
         <div className="modal-header followup-modal-header">
           <div className="modal-title-with-icon">
@@ -101,7 +145,7 @@ export function FollowUpModalShell({
           <button
             type="button"
             className="modal-close-btn"
-            onClick={onClose}
+            onClick={close}
             aria-label={t(($) => $.common.close)}
           >
             <XIcon size={16} />
@@ -110,7 +154,23 @@ export function FollowUpModalShell({
 
         <div className="followup-modal-body">{children}</div>
 
-        {footer && <div className="followup-modal-footer">{footer}</div>}
+        {askDiscard ? (
+          <div className="followup-modal-footer" role="alert">
+            <div className="followup-modal-footer-row">
+              <span>{t(($) => $.followupsHub.discardQuestion)}</span>
+              <div className="followup-modal-footer-actions">
+                <button ref={keepEditingRef} type="button" className="btn-ghost" onClick={() => setAskDiscard(false)}>
+                  {t(($) => $.followupsHub.keepEditing)}
+                </button>
+                <button type="button" className="btn-danger-solid" onClick={close}>
+                  {t(($) => $.followupsHub.discardBtn)}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          footer && <div className="followup-modal-footer">{footer}</div>
+        )}
       </div>
     </div>
   );

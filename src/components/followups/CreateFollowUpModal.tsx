@@ -246,6 +246,7 @@ export function CreateFollowUpModal({
     <FollowUpModalShell
       isOpen={isOpen}
       onClose={onClose}
+      busy={isSubmitting}
       titleId="create-followup-title"
       title={t(($) => $.followupsHub.newActionBtn)}
       subtitle={t(($) => $.followupsHub.subtitle)}

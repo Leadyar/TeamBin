@@ -93,6 +93,7 @@ export function AddFollowUpUpdateModal({
     <FollowUpModalShell
       isOpen={isOpen}
       onClose={onClose}
+      busy={isSubmitting}
       titleId="add-update-modal-title"
       title={t(($) => $.followupsHub.addUpdateTitle)}
       subtitle={contextSubtitle}
