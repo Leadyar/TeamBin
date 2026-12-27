@@ -5,6 +5,7 @@ import * as api from "../../lib/tauri";
 import type { Review, TaskInstance, TaskTemplate } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { button, click, mount, press, type as typeInto, unmount } from "../../testing";
+import type { ReviewDraft } from "./ReviewRow";
 import { TaskReviewView } from "./TaskReviewView";
 
 vi.mock("../../lib/tauri", async (original) => ({
@@ -42,14 +43,22 @@ const sampleReview = { id: "r1", workspaceId: "w1", taskInstanceId: "a" } as Rev
 let stored: TaskInstance[];
 let reviews: Review[];
 const onReviewsChanged = vi.fn();
+/** Leaves the page or comes back to it, as the navigation does. */
+let showPage: (shown: boolean) => void;
 /** Changes a task from outside the page, as the drawer or a sync does. */
 let changeTask: (id: string, over: Partial<TaskInstance>) => void;
 
 /** Holds the tasks like App does, so a verdict moves the row between tabs. */
 function Host() {
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, ReviewDraft>>(new Map());
+  const [shown, setShown] = useState(true);
+  showPage = setShown;
   const [tasks, setTasks] = useState(stored);
   changeTask = (id, over) => setTasks((curr) => curr.map((item) => (item.id === id ? { ...item, ...over } : item)));
+  if (!shown) return null;
   return createElement(TaskReviewView, {
+    drafts,
+    onDraftsChange: setDrafts,
     workspaceId: "w1",
     workspaceTimezone: "UTC",
     todayKey: "2026-12-27",
@@ -110,6 +119,16 @@ describe("a review with a note", () => {
     expect(document.activeElement).toBe(inRow("Alpha", "[aria-controls^=review-note]"));
     await click(document.querySelector<HTMLElement>("#review-tab-approved")!);
     await click(document.querySelector<HTMLElement>("#review-tab-unverified")!);
+    await openNote("Alpha");
+    expect(noteInput().value).toBe("Half a thought");
+  });
+
+  it("keeps an unsent note when another page is opened", async () => {
+    await open();
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Half a thought");
+    await act(async () => showPage(false));
+    await act(async () => showPage(true));
     await openNote("Alpha");
     expect(noteInput().value).toBe("Half a thought");
   });
@@ -286,6 +305,18 @@ describe("undo while other things change", () => {
     expect(document.querySelector("[role=alert]")).toBeNull();
   });
 
+  it("does not replace a score that was chosen after the verdict", async () => {
+    await open();
+    await rejectWithNote("Too early");
+    await click(document.querySelector<HTMLElement>("#review-tab-rejected")!);
+    await openNote("Alpha");
+    await click(button("Score 4 of 5"));
+    await click(button("Undo"));
+    await click(document.querySelector<HTMLElement>("#review-tab-unverified")!);
+    expect(noteInput().value).toBe("");
+    expect(button("Score 4 of 5").getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("does not replace a note that was started after the verdict", async () => {
     await open();
     await rejectWithNote("Too early");
@@ -299,6 +330,16 @@ describe("undo while other things change", () => {
 });
 
 describe("errors of several tasks", () => {
+  it("drops an error once the task has that verdict from elsewhere", async () => {
+    vi.mocked(api.setTaskVerificationStatus).mockRejectedValueOnce(new Error("First failure"));
+    await open();
+    await click(inRow("Alpha", ".rv-row-actions .is-approve"));
+    await act(async () => changeTask("a", { verificationStatus: "approved" }));
+    expect(document.body.textContent).not.toContain("First failure");
+    await click(document.querySelector<HTMLElement>("#review-tab-approved")!);
+    expect(row("Alpha")!.textContent).not.toContain("First failure");
+  });
+
   it("shows each error until that task is tried again", async () => {
     vi.mocked(api.setTaskVerificationStatus)
       .mockRejectedValueOnce(new Error("First failure"))

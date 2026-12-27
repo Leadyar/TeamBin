@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type SetStateAction,
+} from "react";
 import {
   createReview,
   deleteReview,
@@ -53,6 +61,9 @@ export interface TaskReviewViewProps {
   /** Newest first, as the backend lists them. */
   reviews?: Review[];
   onReviewsChanged?: () => void;
+  /** Unsent notes by task. The parent keeps them, so leaving the page does not lose the text. */
+  drafts: ReadonlyMap<string, ReviewDraft>;
+  onDraftsChange: Dispatch<SetStateAction<ReadonlyMap<string, ReviewDraft>>>;
   onInspectTask: (taskId: string) => void;
   onTaskUpdated: (task: TaskInstance) => void;
 }
@@ -70,6 +81,8 @@ export function TaskReviewView({
   jiraLinks,
   reviews = NO_REVIEWS,
   onReviewsChanged,
+  drafts,
+  onDraftsChange,
   onInspectTask,
   onTaskUpdated,
 }: TaskReviewViewProps) {
@@ -89,10 +102,10 @@ export function TaskReviewView({
 
   const [busyTaskIds, setBusyTaskIds] = useState<ReadonlySet<string>>(new Set());
   const [noteTaskId, setNoteTaskId] = useState<string | null>(null);
-  /** Unsent notes by task, so closing a note or changing the tab does not lose the text. */
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, ReviewDraft>>(new Map());
-  /** Why the last change of a task failed, by task. */
-  const [errors, setErrors] = useState<ReadonlyMap<string, string>>(new Map());
+  /** The last failed change by task: the verdict it was for, and why it failed. */
+  const [errors, setErrors] = useState<
+    ReadonlyMap<string, { verdict: TaskInstance["verificationStatus"]; message: string }>
+  >(new Map());
 
   /** The last verdict, so it can be confirmed and undone after its row has left the tab. */
   const [notice, setNotice] = useState<{
@@ -219,14 +232,18 @@ export function TaskReviewView({
   }
 
   /** Runs one change of a task: its row is busy meanwhile and shows the error. */
-  async function runForTask(taskId: string, change: () => Promise<void>) {
+  async function runForTask(
+    taskId: string,
+    verdict: TaskInstance["verificationStatus"],
+    change: () => Promise<void>,
+  ) {
     if (busyTaskIds.has(taskId)) return;
     setBusyTaskIds((curr) => new Set(curr).add(taskId));
     clearError(taskId);
     try {
       await change();
     } catch (reason) {
-      setErrors((curr) => new Map(curr).set(taskId, formatCommandError(reason)));
+      setErrors((curr) => new Map(curr).set(taskId, { verdict, message: formatCommandError(reason) }));
     } finally {
       setBusyTaskIds((curr) => {
         const next = new Set(curr);
@@ -257,7 +274,7 @@ export function TaskReviewView({
   function handleUndo() {
     if (!currentNotice) return;
     const { task, review } = currentNotice;
-    void runForTask(task.id, async () => {
+    void runForTask(task.id, task.verificationStatus, async () => {
       if (review) {
         await deleteReview(workspaceId, review.id).catch((reason: unknown) => {
           // Already deleted in the task drawer: nothing is left to take back.
@@ -266,7 +283,10 @@ export function TaskReviewView({
         // Undo can be tried again if the verdict fails below, but the review is gone.
         setNotice((curr) => (curr?.task.id === task.id ? { ...curr, review: null } : curr));
         // A note that was started since then is newer than the one that comes back.
-        setDrafts((curr) => (curr.get(task.id)?.note.trim() ? curr : new Map(curr).set(task.id, review.draft)));
+        onDraftsChange((curr) => {
+          const { note, score } = curr.get(task.id) ?? EMPTY_REVIEW_DRAFT;
+          return note.trim() || score !== null ? curr : new Map(curr).set(task.id, review.draft);
+        });
         onReviewsChanged?.();
       }
       const updated = await setTaskVerificationStatus(workspaceId, task.id, task.verificationStatus);
@@ -276,12 +296,12 @@ export function TaskReviewView({
   }
 
   function setDraft(taskId: string, draft: ReviewDraft) {
-    setDrafts((curr) => new Map(curr).set(taskId, draft));
+    onDraftsChange((curr) => new Map(curr).set(taskId, draft));
   }
 
   async function handleQuickVerdict(task: TaskInstance, verdict: TaskInstance["verificationStatus"]) {
     if (task.verificationStatus === verdict) return;
-    return runForTask(task.id, async () => {
+    return runForTask(task.id, verdict, async () => {
       const updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
       setNotice({ task, verdict, review: null });
       applyVerdict(updated);
@@ -293,7 +313,7 @@ export function TaskReviewView({
     verdict: "approved" | "rejected",
     draft: ReviewDraft,
   ) {
-    return runForTask(task.id, async () => {
+    return runForTask(task.id, verdict, async () => {
       const review = await createReview(workspaceId, task.id, verdict, draft.note.trim(), null, {
         qualityScore: draft.score,
         issueFlag: verdict === "rejected",
@@ -397,8 +417,14 @@ export function TaskReviewView({
     ? `${t(($) => $.common.filters)} · ${showingCount}`
     : t(($) => $.common.filters);
 
+  /** An error is out of date once the task got that verdict in another way, e.g. in the drawer. */
+  function errorOf(task: TaskInstance) {
+    const error = errors.get(task.id);
+    return error && error.verdict !== task.verificationStatus ? error.message : null;
+  }
+
   /** Errors whose row is not on screen, e.g. after the tab was changed. */
-  const hiddenErrors = tasks.filter((task) => errors.has(task.id) && !sortedTasks.includes(task));
+  const hiddenErrors = tasks.filter((task) => errorOf(task) && !sortedTasks.includes(task));
 
   const summary = t(($) => $.reviewsHub.summary, {
     waiting: numFmt.format(stats.unverified),
@@ -612,7 +638,7 @@ export function TaskReviewView({
                         ageTitle={age.title}
                         workspaceTimezone={workspaceTimezone}
                         busy={busyTaskIds.has(task.id)}
-                        error={errors.get(task.id) ?? null}
+                        error={errorOf(task)}
                         noteOpen={noteTaskId === task.id}
                         draft={drafts.get(task.id) ?? EMPTY_REVIEW_DRAFT}
                         onDraftChange={(draft) => setDraft(task.id, draft)}
@@ -630,11 +656,11 @@ export function TaskReviewView({
         </section>
       </div>
 
-      <div className="rv-notice-region" role="status">
+      <div className="rv-notice-region" role="status" aria-atomic="false">
         {hiddenErrors.map((task) => (
           <div key={task.id} className="rv-notice is-error">
             <span className="rv-notice-text">
-              <bdi dir="auto">{titleOf(task)}</bdi>: {errors.get(task.id)}
+              <bdi dir="auto">{titleOf(task)}</bdi>: {errorOf(task)}
             </span>
             <button
               type="button"

@@ -15,7 +15,7 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
   review note and returns its text.
 - The page marks overdue tasks, shows the last review note with its score, and opens
   a Jira issue from its key.
-- An unsent review note is kept when you close it or change the tab.
+- An unsent review note is kept when you close it or open another page.
 - Fixed: a review score is saved only when you choose one. Before, every note was
   saved with 5 of 5 unless you changed it, even a rejection. Older reviews keep
   their score; you can edit it in the task.

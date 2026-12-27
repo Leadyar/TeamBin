@@ -34,6 +34,7 @@ import { reporting, useNotifications } from "../components/notifications/useNoti
 import type { AppNotification } from "../lib/tauri/notifications";
 import { parseNotificationPayload } from "../components/notifications/notificationUtils";
 import { CreateTaskModal, TaskLabelsView, TaskDetailDrawer, TaskReviewView, type DrawerTab, type CreateTaskModalProps } from "../components/tasks";
+import type { ReviewDraft } from "../components/tasks/ReviewRow";
 import { PRIMARY_NAV } from "./navigation";
 import { AppHeader } from "./AppHeader";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -152,6 +153,8 @@ export default function App() {
     setMyTeam,
   } = useWorkspaceData();
   const [activeScreen, setActiveScreen] = useState<ScreenId>("today");
+  /** Unsent notes of the review page by task ID, kept while another page is open. */
+  const [reviewDrafts, setReviewDrafts] = useState<ReadonlyMap<string, ReviewDraft>>(new Map());
   /** The workspace on screen now, to drop a response that arrives after a switch. */
   const shownWorkspaceId = useRef(activeWorkspaceId);
   useEffect(() => {
@@ -930,6 +933,8 @@ export default function App() {
                 jiraLinks={taskJiraLinks}
                 reviews={reviews}
                 onReviewsChanged={refreshReviews}
+                drafts={reviewDrafts}
+                onDraftsChange={setReviewDrafts}
                 onInspectTask={(taskId) => {
                   setSelectedTaskId(taskId);
                   setSelectedTaskTab("quality");
