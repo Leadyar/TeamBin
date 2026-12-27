@@ -3,7 +3,7 @@ import { act, createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/tauri";
 import type { Review, TaskInstance, TaskTemplate } from "../../lib/tauri";
-import { button, click, mount, type as typeInto, unmount } from "../../testing";
+import { button, click, mount, press, type as typeInto, unmount } from "../../testing";
 import { TaskReviewView } from "./TaskReviewView";
 
 vi.mock("../../lib/tauri", async (original) => ({
@@ -88,6 +88,19 @@ describe("a review with a note", () => {
       qualityScore: null,
       issueFlag: true,
     });
+  });
+
+  it("keeps an unsent note when it is closed or the tab changes", async () => {
+    await open();
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Half a thought");
+    await press(noteInput(), "Escape");
+    expect(noteInput()).toBeNull();
+    expect(document.activeElement).toBe(inRow("Alpha", "[aria-controls^=review-note]"));
+    await click(document.querySelector<HTMLElement>("#review-tab-approved")!);
+    await click(document.querySelector<HTMLElement>("#review-tab-unverified")!);
+    await openNote("Alpha");
+    expect(noteInput().value).toBe("Half a thought");
   });
 
   it("removes the saved review when the verdict fails, so a retry does not add a second one", async () => {

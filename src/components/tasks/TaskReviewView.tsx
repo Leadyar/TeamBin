@@ -33,7 +33,7 @@ import {
 } from "../../lib/taskReview";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { FilterIcon, SearchIcon, XIcon } from "../shared/Icons";
-import { ReviewRow } from "./ReviewRow";
+import { EMPTY_REVIEW_DRAFT, ReviewRow, type ReviewDraft } from "./ReviewRow";
 
 export interface TaskReviewViewProps {
   workspaceId: string;
@@ -82,6 +82,8 @@ export function TaskReviewView({
 
   const [busyTaskIds, setBusyTaskIds] = useState<ReadonlySet<string>>(new Set());
   const [noteTaskId, setNoteTaskId] = useState<string | null>(null);
+  /** Unsent notes by task, so closing a note or changing the tab does not lose the text. */
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, ReviewDraft>>(new Map());
   const [error, setError] = useState<{ taskId: string; message: string } | null>(null);
 
   const tabRefs = useRef<Partial<Record<ReviewFilterTab, HTMLButtonElement | null>>>({});
@@ -195,6 +197,10 @@ export function TaskReviewView({
     }
   }
 
+  function setDraft(taskId: string, draft: ReviewDraft) {
+    setDrafts((curr) => new Map(curr).set(taskId, draft));
+  }
+
   async function handleQuickVerdict(task: TaskInstance, verdict: TaskInstance["verificationStatus"]) {
     if (task.verificationStatus === verdict) return;
     return runForTask(task.id, async () => {
@@ -205,12 +211,11 @@ export function TaskReviewView({
   function handleSubmitNoteReview(
     task: TaskInstance,
     verdict: "approved" | "rejected",
-    note: string,
-    score: number | null,
+    draft: ReviewDraft,
   ) {
     return runForTask(task.id, async () => {
-      const review = await createReview(workspaceId, task.id, verdict, note, null, {
-        qualityScore: score,
+      const review = await createReview(workspaceId, task.id, verdict, draft.note.trim(), null, {
+        qualityScore: draft.score,
         issueFlag: verdict === "rejected",
       });
       let updated: TaskInstance;
@@ -222,6 +227,7 @@ export function TaskReviewView({
         throw reason;
       }
       onTaskUpdated(updated);
+      setDraft(task.id, EMPTY_REVIEW_DRAFT);
       setNoteTaskId((curr) => (curr === task.id ? null : curr));
     });
   }
@@ -514,10 +520,12 @@ export function TaskReviewView({
                         busy={busyTaskIds.has(task.id)}
                         error={error?.taskId === task.id ? error.message : null}
                         noteOpen={noteTaskId === task.id}
+                        draft={drafts.get(task.id) ?? EMPTY_REVIEW_DRAFT}
+                        onDraftChange={(draft) => setDraft(task.id, draft)}
                         onInspect={() => onInspectTask(task.id)}
                         onVerdict={(verdict) => void handleQuickVerdict(task, verdict)}
                         onToggleNote={() => setNoteTaskId((curr) => (curr === task.id ? null : task.id))}
-                        onSubmitNote={(verdict, note, score) => void handleSubmitNoteReview(task, verdict, note, score)}
+                        onSubmitNote={(verdict, draft) => void handleSubmitNoteReview(task, verdict, draft)}
                       />
                     );
                   })}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef } from "react";
 import type { Person, TaskInstance, Team } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { formatInWorkspaceTimezone } from "../../lib/format";
@@ -6,6 +6,14 @@ import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
 import { CheckIcon, ClockIcon, EditIcon, JiraIcon, RotateCcwIcon, UserIcon, XIcon } from "../shared/Icons";
 import { PersonAvatar } from "../shared/PersonAvatar";
 import { getPersonDisplayName } from "../../lib/people";
+
+/** What the lead writes in the note form of a task before a verdict is chosen. */
+export interface ReviewDraft {
+  note: string;
+  score: number | null;
+}
+
+export const EMPTY_REVIEW_DRAFT: ReviewDraft = { note: "", score: null };
 
 export interface ReviewRowProps {
   task: TaskInstance;
@@ -21,10 +29,12 @@ export interface ReviewRowProps {
   /** Why the last change of this task failed. */
   error: string | null;
   noteOpen: boolean;
+  draft: ReviewDraft;
+  onDraftChange: (draft: ReviewDraft) => void;
   onInspect: () => void;
   onVerdict: (verdict: TaskInstance["verificationStatus"]) => void;
   onToggleNote: () => void;
-  onSubmitNote: (verdict: "approved" | "rejected", note: string, score: number | null) => void;
+  onSubmitNote: (verdict: "approved" | "rejected", draft: ReviewDraft) => void;
 }
 
 /** One task in the review queue as a compact row, in the Home task-row style. */
@@ -41,6 +51,8 @@ export function ReviewRow({
   busy,
   error,
   noteOpen,
+  draft,
+  onDraftChange,
   onInspect,
   onVerdict,
   onToggleNote,
@@ -48,17 +60,11 @@ export function ReviewRow({
 }: ReviewRowProps) {
   const { t, locale, calendarSystem } = useI18n();
   const numFmt = useMemo(() => new Intl.NumberFormat(intlLocale(locale), { useGrouping: false }), [locale]);
-  const [note, setNote] = useState("");
-  const [score, setScore] = useState<number | null>(null);
   const noteId = `review-note-drawer-${task.id}`;
+  const noteToggleRef = useRef<HTMLButtonElement>(null);
   const titleId = `review-title-${task.id}`;
 
-  useEffect(() => {
-    if (!noteOpen) {
-      setNote("");
-      setScore(null);
-    }
-  }, [noteOpen]);
+  const hasNote = draft.note.trim() !== "";
   const lead = assignees[0] ?? null;
   const when = task.dueAt ?? task.startAt;
   const nonObservable = task.outcomeVisibility === "non_observable";
@@ -144,6 +150,7 @@ export function ReviewRow({
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.stopPropagation();
+                noteToggleRef.current?.focus();
                 onToggleNote();
               }
             }}
@@ -153,8 +160,9 @@ export function ReviewRow({
               rows={2}
               aria-label={t(($) => $.reviewsHub.noteInputLabel)}
               placeholder={t(($) => $.reviewsHub.noteInputPlaceholder)}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
+              value={draft.note}
+              readOnly={busy}
+              onChange={(e) => onDraftChange({ ...draft, note: e.target.value })}
               autoFocus
             />
             <div className="rv-note-footer">
@@ -164,10 +172,10 @@ export function ReviewRow({
                   <button
                     key={s}
                     type="button"
-                    aria-pressed={score === s}
+                    aria-pressed={draft.score === s}
                     aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(s) })}
-                    className={`rv-score-pip ${score === s ? "is-active" : ""}`}
-                    onClick={() => setScore((curr) => (curr === s ? null : s))}
+                    className={`rv-score-pip ${draft.score === s ? "is-active" : ""}`}
+                    onClick={() => onDraftChange({ ...draft, score: draft.score === s ? null : s })}
                   >
                     {numFmt.format(s)}
                   </button>
@@ -176,21 +184,21 @@ export function ReviewRow({
               <div className="rv-note-btns">
                 <button
                   type="button"
-                  className="rv-btn is-reject"
-                  disabled={busy || !note.trim()}
-                  onClick={() => onSubmitNote("rejected", note.trim(), score)}
-                >
-                  <XIcon size={14} />
-                  <span>{t(($) => $.reviewsHub.rejectWithNoteBtn)}</span>
-                </button>
-                <button
-                  type="button"
                   className="rv-btn is-approve is-solid"
-                  disabled={busy || !note.trim()}
-                  onClick={() => onSubmitNote("approved", note.trim(), score)}
+                  disabled={busy || !hasNote}
+                  onClick={() => onSubmitNote("approved", draft)}
                 >
                   <CheckIcon size={14} />
                   <span>{t(($) => $.reviewsHub.approveWithNoteBtn)}</span>
+                </button>
+                <button
+                  type="button"
+                  className="rv-btn is-reject"
+                  disabled={busy || !hasNote}
+                  onClick={() => onSubmitNote("rejected", draft)}
+                >
+                  <XIcon size={14} />
+                  <span>{t(($) => $.reviewsHub.rejectWithNoteBtn)}</span>
                 </button>
               </div>
             </div>
@@ -205,49 +213,55 @@ export function ReviewRow({
       </div>
 
       <div className="rv-row-actions" role="group" aria-labelledby={titleId}>
-        {task.verificationStatus !== "unverified" && (
-          <button
-            type="button"
-            aria-disabled={busy}
-            className="rv-icon-btn"
-            aria-label={t(($) => $.reviewsHub.resetBtnAria)}
-            title={t(($) => $.reviewsHub.resetBtnAria)}
-            onClick={() => onVerdict("unverified")}
-          >
-            <RotateCcwIcon size={14} />
-          </button>
+        {/* The note form has its own verdict buttons. */}
+        {!noteOpen && (
+          <>
+            {task.verificationStatus !== "unverified" && (
+              <button
+                type="button"
+                aria-disabled={busy}
+                className="rv-icon-btn"
+                aria-label={t(($) => $.reviewsHub.resetBtnAria)}
+                title={t(($) => $.reviewsHub.resetBtnAria)}
+                onClick={() => onVerdict("unverified")}
+              >
+                <RotateCcwIcon size={14} />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-disabled={busy}
+              aria-pressed={task.verificationStatus === "approved"}
+              className={`rv-btn is-approve ${task.verificationStatus === "approved" ? "is-active" : ""}`}
+              onClick={() => onVerdict("approved")}
+            >
+              <CheckIcon size={14} />
+              <span>
+                {task.verificationStatus === "approved"
+                  ? t(($) => $.reviewsHub.tabApproved)
+                  : t(($) => $.reviewsHub.approveBtn)}
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-disabled={busy}
+              aria-pressed={task.verificationStatus === "rejected"}
+              className={`rv-btn is-reject ${task.verificationStatus === "rejected" ? "is-active" : ""}`}
+              onClick={() => onVerdict("rejected")}
+            >
+              <XIcon size={14} />
+              <span>
+                {task.verificationStatus === "rejected"
+                  ? t(($) => $.reviewsHub.tabRejected)
+                  : t(($) => $.reviewsHub.rejectBtn)}
+              </span>
+            </button>
+          </>
         )}
         <button
+          ref={noteToggleRef}
           type="button"
-          aria-disabled={busy}
-          aria-pressed={task.verificationStatus === "approved"}
-          className={`rv-btn is-approve ${task.verificationStatus === "approved" ? "is-active" : ""}`}
-          onClick={() => onVerdict("approved")}
-        >
-          <CheckIcon size={14} />
-          <span>
-            {task.verificationStatus === "approved"
-              ? t(($) => $.reviewsHub.tabApproved)
-              : t(($) => $.reviewsHub.approveBtn)}
-          </span>
-        </button>
-        <button
-          type="button"
-          aria-disabled={busy}
-          aria-pressed={task.verificationStatus === "rejected"}
-          className={`rv-btn is-reject ${task.verificationStatus === "rejected" ? "is-active" : ""}`}
-          onClick={() => onVerdict("rejected")}
-        >
-          <XIcon size={14} />
-          <span>
-            {task.verificationStatus === "rejected"
-              ? t(($) => $.reviewsHub.tabRejected)
-              : t(($) => $.reviewsHub.rejectBtn)}
-          </span>
-        </button>
-        <button
-          type="button"
-          className={`rv-icon-btn ${noteOpen ? "is-active" : ""}`}
+          className={`rv-icon-btn ${noteOpen || hasNote ? "is-active" : ""}`}
           aria-expanded={noteOpen}
           aria-controls={noteId}
           aria-label={t(($) => $.reviewsHub.noteTriggerTitle)}
