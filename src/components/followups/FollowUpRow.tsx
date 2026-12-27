@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import type { FollowUpAction, FollowUpActionItem, FollowUpUpdate, Person } from "../../lib/tauri";
 import { followUpPriorityToImportance, isFollowUpOverdue } from "../../lib/followups";
 import { formatInWorkspaceTimezone } from "../../lib/format";
@@ -28,8 +35,10 @@ export interface FollowUpRowProps {
   updates: FollowUpUpdate[];
   people: Person[];
   workspaceTimezone: string;
-  /** Board columns: hide the status-implied primary button text. */
+  /** Board columns: the actions are below the text, and the column already tells the status. */
   compact?: boolean;
+  /** A change of its status is being saved. */
+  busy?: boolean;
   onAdvanceStatus: (item: FollowUpActionItem, nextStatus: FollowUpAction["status"]) => void;
   onOpenResolveModal: (item: FollowUpActionItem, defaultCreateTask?: boolean) => void;
   onOpenAddUpdateModal: (item: FollowUpActionItem) => void;
@@ -47,6 +56,7 @@ export function FollowUpRow({
   people,
   workspaceTimezone,
   compact = false,
+  busy = false,
   onAdvanceStatus,
   onOpenResolveModal,
   onOpenAddUpdateModal,
@@ -60,28 +70,55 @@ export function FollowUpRow({
   const [expanded, setExpanded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const titleId = `followup-title-${item.id}`;
 
   useEffect(() => {
     if (!menuOpen) return;
     function onPointer(event: PointerEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
     }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
+    menuRef.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
     document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("pointerdown", onPointer);
   }, [menuOpen]);
+
+  function closeMenu() {
+    // The dialog that a menu item opens gives the focus back to this button.
+    menuButtonRef.current?.focus();
+    setMenuOpen(false);
+  }
+
+  function handleMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      closeMenu();
+      return;
+    }
+    if (event.key === "Tab") {
+      setMenuOpen(false);
+      return;
+    }
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const next = {
+      ArrowDown: (at + 1) % items.length,
+      ArrowUp: (at - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    items[next].focus();
+  }
 
   const isOverdue = isFollowUpOverdue(item);
   const isActive = item.status === "open" || item.status === "in_progress";
   const actionUpdates = useMemo(() => updates.filter((u) => u.followUpActionId === item.id), [updates, item.id]);
   const assignee = item.assigneePersonId ? (people.find((p) => p.id === item.assigneePersonId) ?? null) : null;
-  const hasDetail = Boolean(item.description.trim() || item.resolutionNotes || actionUpdates.length > 0);
+  const hasDetail = Boolean(
+    item.description.trim() || (!isActive && item.resolutionNotes) || actionUpdates.length > 0,
+  );
   const tone = followUpPriorityToImportance(item.priority);
   const fmt = (iso: string) => formatInWorkspaceTimezone(iso, workspaceTimezone, locale, calendarSystem);
 
@@ -104,9 +141,10 @@ export function FollowUpRow({
       key={key}
       type="button"
       role="menuitem"
+      tabIndex={-1}
       className={`fu-menu-item ${danger ? "is-danger" : ""}`}
       onClick={() => {
-        setMenuOpen(false);
+        closeMenu();
         onClick();
       }}
     >
@@ -117,6 +155,7 @@ export function FollowUpRow({
 
   return (
     <li
+      data-id={item.id}
       className={[
         "fu-row",
         `priority-${tone}`,
@@ -143,7 +182,7 @@ export function FollowUpRow({
       <div className="fu-row-main">
         <div className="fu-row-title-line">
           <span className="fu-row-title">
-            <bdi dir="auto">{item.title}</bdi>
+            <bdi id={titleId} dir="auto">{item.title}</bdi>
           </span>
           {item.status === "in_progress" && !compact && (
             <span className="fu-tag is-progress">{t(($) => $.followupsHub.stageInProgress)}</span>
@@ -184,7 +223,7 @@ export function FollowUpRow({
               <span>{fmt(item.completedAt && !isActive ? item.completedAt : item.dueAt)}</span>
             </span>
           )}
-          {!compact && <span className="fu-meta-muted">{ownerLabel}</span>}
+          <span className="fu-meta-muted">{ownerLabel}</span>
           {hasDetail && (
             <button
               type="button"
@@ -217,58 +256,45 @@ export function FollowUpRow({
         )}
       </div>
 
-      <div className={`fu-row-actions ${menuOpen ? "is-menu-open" : ""}`}>
+      <div className="fu-row-actions" role="group" aria-labelledby={titleId}>
         {item.status === "open" && (
           <button
             type="button"
             className="fu-btn"
+            aria-disabled={busy}
             onClick={() => onAdvanceStatus(item, "in_progress")}
-            title={t(($) => $.drawer.followUpStart)}
-            aria-label={t(($) => $.drawer.followUpStart)}
           >
-            <PlayIcon size={12} />
-            <span className="fu-btn-label" aria-hidden="true">{t(($) => $.drawer.followUpStart)}</span>
+            <PlayIcon size={14} />
+            <span>{t(($) => $.drawer.followUpStart)}</span>
           </button>
         )}
         {item.status === "in_progress" && (
-          <button
-            type="button"
-            className="fu-btn"
-            onClick={() => onOpenAddUpdateModal(item)}
-            title={t(($) => $.followupsHub.addUpdateBtn)}
-            aria-label={t(($) => $.followupsHub.addUpdateBtn)}
-          >
-            <MessageSquareIcon size={12} />
-            <span className="fu-btn-label" aria-hidden="true">{t(($) => $.followupsHub.addUpdateShort)}</span>
+          <button type="button" className="fu-btn" onClick={() => onOpenAddUpdateModal(item)}>
+            <MessageSquareIcon size={14} />
+            <span>{t(($) => $.followupsHub.addUpdateBtn)}</span>
           </button>
         )}
         {isActive && (
           <button
             type="button"
             className="fu-btn is-primary"
-            onClick={() => onOpenResolveModal(item)}
-            title={t(($) => $.followupsHub.completeWithNotes)}
-            aria-label={t(($) => $.followupsHub.completeWithNotes)}
+            aria-disabled={busy}
+            onClick={() => !busy && onOpenResolveModal(item)}
           >
-            <CheckIcon size={12} />
-            <span className="fu-btn-label" aria-hidden="true">{t(($) => $.followupsHub.completeWithNotes)}</span>
+            <CheckIcon size={14} />
+            <span>{t(($) => $.followupsHub.completeWithNotes)}</span>
           </button>
         )}
         {item.status === "completed" && !item.resultingTaskInstanceId && onOpenCreateTaskModal && (
-          <button
-            type="button"
-            className="fu-btn"
-            title={t(($) => $.common.createTask)}
-            aria-label={t(($) => $.common.createTask)}
-            onClick={() => onOpenCreateTaskModal(item)}
-          >
-            <PlusIcon size={12} />
-            <span className="fu-btn-label" aria-hidden="true">{t(($) => $.common.createTask)}</span>
+          <button type="button" className="fu-btn" onClick={() => onOpenCreateTaskModal(item)}>
+            <PlusIcon size={14} />
+            <span>{t(($) => $.common.createTask)}</span>
           </button>
         )}
 
         <div className="fu-menu-wrap" ref={menuRef}>
           <button
+            ref={menuButtonRef}
             type="button"
             className="fu-icon-btn"
             aria-label={t(($) => $.followupsHub.moreActionsAria)}
@@ -279,7 +305,7 @@ export function FollowUpRow({
             <MoreVerticalIcon size={15} />
           </button>
           {menuOpen && (
-            <div className="fu-menu" role="menu">
+            <div className="fu-menu" role="menu" aria-labelledby={titleId} onKeyDown={handleMenuKeyDown}>
               {menuItem("edit", <EditIcon size={14} />, t(($) => $.followupsHub.editAction), () => onOpenEditModal(item))}
               {isActive &&
                 menuItem("update", <MessageSquareIcon size={14} />, t(($) => $.followupsHub.addUpdateBtn), () =>
@@ -291,7 +317,7 @@ export function FollowUpRow({
                   onOpenCreateTaskModal(item),
                 )}
               {isActive
-                ? menuItem("cancel", <XIcon size={14} />, t(($) => $.followupsHub.stageCancelled), () =>
+                ? menuItem("cancel", <XIcon size={14} />, t(($) => $.followupsHub.cancelAction), () =>
                     onAdvanceStatus(item, "cancelled"),
                   )
                 : menuItem("reopen", <RotateCcwIcon size={14} />, t(($) => $.drawer.followUpReopen), () =>

@@ -56,7 +56,7 @@ export function BlockerRow({
     item.itemKind === "review_flag" ? t(($) => $.followupsHub.sourceReview) : t(($) => $.followupsHub.sourceObservation);
 
   return (
-    <li className={`fu-row is-blocker priority-${level} ${isResolved ? "status-completed" : ""}`}>
+    <li data-id={item.id} className={`fu-row is-blocker priority-${level} ${isResolved ? "status-completed" : ""}`}>
       <span className="fu-row-bar" aria-hidden="true" />
 
       <span className="fu-row-owner" title={(reporter ? getPersonDisplayName(reporter) : undefined) ?? source}>
@@ -137,19 +137,17 @@ export function BlockerRow({
             type="button"
             className="fu-btn"
             onClick={() => onAddFollowUpForBlocker(item)}
-            title={t(($) => $.followupsHub.addLinkedAction)}
           >
-            <PlusIcon size={12} />
-            <span className="fu-btn-label">{t(($) => $.followupsHub.addLinkedAction)}</span>
+            <PlusIcon size={14} />
+            <span>{t(($) => $.followupsHub.addLinkedAction)}</span>
           </button>
           <button
             type="button"
             className="fu-btn is-primary"
             onClick={() => onOpenResolveBlockerModal(item)}
-            title={t(($) => $.followupsHub.resolveBlockerBtn)}
           >
-            <CheckIcon size={12} />
-            <span className="fu-btn-label">{t(($) => $.followupsHub.resolveBlockerBtn)}</span>
+            <CheckIcon size={14} />
+            <span>{t(($) => $.followupsHub.resolveBlockerBtn)}</span>
           </button>
         </div>
       )}

@@ -30,6 +30,8 @@ export function FollowUpThread({
     [updates],
   );
   const description = item.description.trim();
+  // An open follow-up can keep the outcome from before it was opened again.
+  const outcome = item.status === "completed" || item.status === "cancelled" ? item.resolutionNotes : null;
 
   return (
     <div className="fu-thread">
@@ -39,7 +41,7 @@ export function FollowUpThread({
         </p>
       )}
 
-      {(ordered.length > 0 || item.resolutionNotes) && (
+      {(ordered.length > 0 || outcome) && (
         <ol className="fu-log" aria-label={t(($) => $.followupsHub.updatesHistory)}>
           {ordered.map((update) => {
             const author = people.find((p) => p.id === update.authorPersonId);
@@ -73,7 +75,7 @@ export function FollowUpThread({
               </li>
             );
           })}
-          {item.resolutionNotes && (
+          {outcome && (
             <li className="fu-log-item is-outcome">
               <span className="fu-log-node" aria-hidden="true">
                 <CheckIcon size={12} />
@@ -83,7 +85,7 @@ export function FollowUpThread({
                   <strong>{t(($) => $.followupsHub.resolutionNotesLabel)}</strong>
                 </div>
                 <p className="fu-log-text">
-                  <bdi dir="auto">{item.resolutionNotes}</bdi>
+                  <bdi dir="auto">{outcome}</bdi>
                 </p>
               </div>
             </li>

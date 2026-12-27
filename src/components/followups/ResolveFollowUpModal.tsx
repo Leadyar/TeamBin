@@ -17,6 +17,8 @@ export interface ResolveFollowUpModalProps {
   confirmLabel?: string;
   isAction?: boolean;
   defaultCreateTask?: boolean;
+  /** The summary from before, when a completed follow-up was opened again. */
+  initialNotes?: string;
   initialTaskTitle?: string;
   initialTaskDescription?: string;
   initialPriority?: string;
@@ -44,6 +46,7 @@ export function ResolveFollowUpModal({
   confirmLabel,
   isAction = false,
   defaultCreateTask = false,
+  initialNotes = "",
   initialTaskTitle = "",
   initialTaskDescription = "",
   initialPriority = "medium",
@@ -72,7 +75,7 @@ export function ResolveFollowUpModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setNotes("");
+    setNotes(initialNotes);
     setShouldCreateTask(defaultCreateTask || mode === "create_task_only");
     setNewTaskTitle(initialTaskTitle ? t(($) => $.followupsHub.createTaskDefaultPrefix, { title: initialTaskTitle }) : "");
     setNewTaskDescription(initialTaskDescription || "");
@@ -88,18 +91,17 @@ export function ResolveFollowUpModal({
       }
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [isOpen, mode, defaultCreateTask, initialTaskTitle, initialTaskDescription, initialPriority, t]);
+  }, [isOpen, mode, defaultCreateTask, initialNotes, initialTaskTitle, initialTaskDescription, initialPriority, t]);
 
   if (!isOpen) return null;
 
   const canSubmit = isCreateOnly
     ? Boolean(newTaskTitle.trim()) && !isSubmitting
-    : Boolean(notes.trim()) && (!shouldCreateTask || Boolean(newTaskTitle.trim())) && !isSubmitting;
+    : (isAction || Boolean(notes.trim())) && (!shouldCreateTask || Boolean(newTaskTitle.trim())) && !isSubmitting;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (isSubmitting) return;
-    if (!isCreateOnly && !notes.trim()) return;
+    if (!canSubmit) return;
     if ((shouldCreateTask || isCreateOnly) && !newTaskTitle.trim()) {
       setError(t(($) => $.followupsHub.createTaskTitleRequiredError));
       return;
@@ -182,14 +184,18 @@ export function ResolveFollowUpModal({
       <form ref={formRef} className="followup-modal-form" onSubmit={(e) => void handleSubmit(e)}>
         {!isCreateOnly && (
           <label className="drawer-prop-field">
-            <span>{t(($) => $.followupsHub.resolutionNotesLabel)}</span>
+            <span>
+              {isAction
+                ? t(($) => $.followupsHub.resolutionNotesOptionalLabel)
+                : t(($) => $.followupsHub.resolutionNotesLabel)}
+            </span>
             <textarea
               ref={notesRef}
               placeholder={t(($) => $.followupsHub.resolveNotesPlaceholder)}
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              required
+              required={!isAction}
             />
           </label>
         )}

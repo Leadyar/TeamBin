@@ -505,10 +505,9 @@
     "addLinkedAction": "Add follow-up",
     "resolveBlockerBtn": "Resolve",
     "resolveBlockerTitle": "Resolve blocker",
-    "resolveNotesPlaceholder": "Summarize how this blocker was resolved...",
+    "resolveNotesPlaceholder": "What was the result?",
     "updatesHistory": "Progress log",
     "addUpdateBtn": "Log update",
-    "addUpdateShort": "Update",
     "addUpdateTitle": "Log progress update",
     "updateNotesPlaceholder": "e.g. Synced with DevOps, access scheduled for 4 PM...",
     "updateAuthorLabel": "Logged by",
@@ -593,7 +592,9 @@
     },
     "discardQuestion": "Discard what you wrote?",
     "keepEditing": "Keep editing",
-    "discardBtn": "Discard"
+    "discardBtn": "Discard",
+    "resolutionNotesOptionalLabel": "Resolution summary (optional)",
+    "cancelAction": "Cancel follow-up"
   },
   "reviewsHub": {
     "tabsLabel": "Review status tabs",

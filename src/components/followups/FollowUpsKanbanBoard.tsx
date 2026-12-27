@@ -6,6 +6,7 @@ import { FollowUpRow } from "./FollowUpRow";
 export interface FollowUpsKanbanBoardProps {
   items: FollowUpActionItem[];
   updates: FollowUpUpdate[];
+  busyIds?: ReadonlySet<string>;
   people: Person[];
   workspaceTimezone: string;
   onAdvanceStatus: (item: FollowUpActionItem, nextStatus: FollowUpAction["status"]) => void;
@@ -23,6 +24,7 @@ type BoardStageId = "open" | "in_progress" | "completed";
 export function FollowUpsKanbanBoard({
   items,
   updates,
+  busyIds,
   people,
   workspaceTimezone,
   onAdvanceStatus,
@@ -125,6 +127,7 @@ export function FollowUpsKanbanBoard({
                     people={people}
                     workspaceTimezone={workspaceTimezone}
                     compact
+                    busy={busyIds?.has(item.id)}
                     onAdvanceStatus={onAdvanceStatus}
                     onOpenResolveModal={onOpenResolveModal}
                     onOpenAddUpdateModal={onOpenAddUpdateModal}

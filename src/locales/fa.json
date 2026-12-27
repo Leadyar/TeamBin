@@ -505,10 +505,9 @@
     "addLinkedAction": "ثبت اقدام",
     "resolveBlockerBtn": "رفع مانع",
     "resolveBlockerTitle": "ثبت رفع مانع",
-    "resolveNotesPlaceholder": "توضیح دهید این مانع چگونه برطرف شد...",
+    "resolveNotesPlaceholder": "نتیجه چه شد؟",
     "updatesHistory": "تاریخچه پیگیری",
     "addUpdateBtn": "ثبت گزارش",
-    "addUpdateShort": "گزارش",
     "addUpdateTitle": "ثبت گزارش پیشرفت",
     "updateNotesPlaceholder": "مثلاً: با تیم زیرساخت هماهنگ شد، دسترسی تا ساعت ۱۶ باز می‌شود...",
     "updateAuthorLabel": "ثبت‌کننده",
@@ -593,7 +592,9 @@
     },
     "discardQuestion": "از نوشته‌تان صرف‌نظر می‌کنید؟",
     "keepEditing": "ادامه ویرایش",
-    "discardBtn": "صرف‌نظر"
+    "discardBtn": "صرف‌نظر",
+    "resolutionNotesOptionalLabel": "خلاصه نتیجه (اختیاری)",
+    "cancelAction": "لغو پیگیری"
   },
   "reviewsHub": {
     "tabsLabel": "تب‌های وضعیت مرور",
