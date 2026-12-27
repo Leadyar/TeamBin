@@ -35,11 +35,18 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ### A clearer review page (2026-12-27)
 
+- The page has a new, calm layout. Each row shows only the task, its people and the
+  time left. One task is open at a time, with its details, a note and the verdict.
+  The first finished task opens by itself, and the next one follows after a verdict.
+- The header says how many finished tasks wait for your decision. If unfinished work
+  is late, it says so too, and a click opens the task that is late the longest.
+- Unfinished tasks are sorted by due date, the nearest first.
 - **Approve** and **Reject** are labelled buttons now, not two faint icons. After a
   verdict, a message names the task and offers **Undo**, which also takes back the
   review note and returns its text.
-- The page marks overdue tasks, shows the last review note with its score, and opens
-  a Jira issue from its key.
+- The quality score appears once you write a note, because the two are saved together.
+- An open task shows the last review note with its score, and opens a Jira issue from
+  its key.
 - An unsent review note is kept when you close it or open another page.
 - Fixed: a review score is saved only when you choose one. Before, every note was
   saved with 5 of 5 unless you changed it, even a rejection. Older reviews keep
