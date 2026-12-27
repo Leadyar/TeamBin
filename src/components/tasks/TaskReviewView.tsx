@@ -6,6 +6,7 @@ import {
   getTaskLabels,
   setTaskVerificationStatus,
   type Person,
+  type Review,
   type TaskInstance,
   type TaskLabel,
   type TaskTemplate,
@@ -36,6 +37,8 @@ import { AssigneePicker } from "../shared/AssigneePicker";
 import { FilterIcon, RotateCcwIcon, SearchIcon, XIcon } from "../shared/Icons";
 import { EMPTY_REVIEW_DRAFT, ReviewRow, type ReviewDraft } from "./ReviewRow";
 
+const NO_REVIEWS: Review[] = [];
+
 export interface TaskReviewViewProps {
   workspaceId: string;
   workspaceName?: string;
@@ -46,6 +49,9 @@ export interface TaskReviewViewProps {
   teams?: Team[];
   taskLabels: TaskLabel[];
   jiraLinks: TaskJiraLink[];
+  /** Newest first, as the backend lists them. */
+  reviews?: Review[];
+  onReviewsChanged?: () => void;
   onInspectTask: (taskId: string) => void;
   onTaskUpdated: (task: TaskInstance) => void;
 }
@@ -60,6 +66,8 @@ export function TaskReviewView({
   teams,
   taskLabels,
   jiraLinks,
+  reviews = NO_REVIEWS,
+  onReviewsChanged,
   onInspectTask,
   onTaskUpdated,
 }: TaskReviewViewProps) {
@@ -124,6 +132,14 @@ export function TaskReviewView({
     }
     return map;
   }, [jiraLinks]);
+
+  const lastReviewByTaskId = useMemo(() => {
+    const map = new Map<string, Review>();
+    for (const review of reviews) {
+      if (!map.has(review.taskInstanceId)) map.set(review.taskInstanceId, review);
+    }
+    return map;
+  }, [reviews]);
 
   const stats = useMemo(() => computeReviewStats(tasks), [tasks]);
 
@@ -231,6 +247,7 @@ export function TaskReviewView({
       if (review) {
         await deleteReview(workspaceId, review.id);
         setDraft(task.id, review.draft);
+        onReviewsChanged?.();
       }
     });
   }
@@ -266,6 +283,7 @@ export function TaskReviewView({
         await deleteReview(workspaceId, review.id).catch(() => undefined);
         throw reason;
       }
+      onReviewsChanged?.();
       setNotice({ task, verdict, review: { id: review.id, draft } });
       applyVerdict(updated);
       setDraft(task.id, EMPTY_REVIEW_DRAFT);
@@ -361,7 +379,7 @@ export function TaskReviewView({
 
   const summary = t(($) => $.reviewsHub.summary, {
     waiting: numFmt.format(stats.unverified),
-    ready: numFmt.format(stats.readyForDeploy),
+    ready: numFmt.format(stats.readyToReview),
     rejected: numFmt.format(stats.rejected),
   });
 
@@ -565,6 +583,7 @@ export function TaskReviewView({
                           labelName ? { name: labelName, color: labelColorMap.get(labelName) ?? "var(--accent)" } : null
                         }
                         overdue={getTaskPlanState(task, workspaceTimezone, todayKey) === "overdue"}
+                        lastReview={lastReviewByTaskId.get(task.id) ?? null}
                         jiraLinks={jiraByTaskId.get(task.id) ?? []}
                         ageText={age.text}
                         ageTitle={age.title}

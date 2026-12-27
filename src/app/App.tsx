@@ -6,6 +6,7 @@ import {
   globalSearch,
   listTasks,
   getFollowUpsOverview,
+  listWorkspaceReviews,
   listWorkspaces,
   postponeTask,
   reorderTasks,
@@ -125,6 +126,7 @@ export default function App() {
     evidence,
     setEvidence,
     reviews,
+    setReviews,
     jiraConnections,
     setJiraConnections,
     jiraIssues,
@@ -664,6 +666,11 @@ export default function App() {
     setActiveScreen("notifications");
   }
 
+  /** Loads the reviews again: task rows show their count, the review page the last note. */
+  function refreshReviews() {
+    if (activeWorkspaceId) void listWorkspaceReviews(activeWorkspaceId).then(setReviews).catch(() => undefined);
+  }
+
   const pendingReviewCount = useMemo(
     () =>
       tasks.filter(
@@ -909,6 +916,8 @@ export default function App() {
                 teams={teams}
                 taskLabels={taskLabels}
                 jiraLinks={taskJiraLinks}
+                reviews={reviews}
+                onReviewsChanged={refreshReviews}
                 onInspectTask={(taskId) => {
                   setSelectedTaskId(taskId);
                   setSelectedTaskTab("quality");
@@ -1283,7 +1292,11 @@ export default function App() {
           jiraIssues={jiraIssues}
           jiraConnections={jiraConnections}
           taskLabels={taskLabels}
-          onClose={() => setSelectedTaskId(null)}
+          onClose={() => {
+            setSelectedTaskId(null);
+            // The drawer keeps its own list of reviews and can change it.
+            refreshReviews();
+          }}
           onTaskUpdated={(updated) => {
             setTasks((curr) => {
               const exists = curr.some((t) => t.id === updated.id);

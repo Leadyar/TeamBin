@@ -143,7 +143,10 @@ export function computeReviewStats(tasks: TaskInstance[]) {
     unverified: reviewable.filter((t) => t.verificationStatus === "unverified").length,
     rejected: reviewable.filter((t) => t.verificationStatus === "rejected").length,
     approved: reviewable.filter((t) => t.verificationStatus === "approved").length,
-    readyForDeploy: reviewable.filter((t) => t.executionStatus === "ready_for_deploy").length,
+    /** Ready to deploy and still without a verdict: the ones that block a release. */
+    readyToReview: reviewable.filter(
+      (t) => t.executionStatus === "ready_for_deploy" && t.verificationStatus === "unverified",
+    ).length,
     inProgress: reviewable.filter((t) => t.executionStatus === "in_progress").length,
   };
 }

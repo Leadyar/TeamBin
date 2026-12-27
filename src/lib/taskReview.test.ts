@@ -164,16 +164,17 @@ describe("taskReview", () => {
     const stats = computeReviewStats([
       makeTask({ id: "1", executionStatus: "in_progress", verificationStatus: "unverified" }),
       makeTask({ id: "2", executionStatus: "ready_for_deploy", verificationStatus: "rejected" }),
+      makeTask({ id: "5", executionStatus: "ready_for_deploy", verificationStatus: "unverified" }),
       makeTask({ id: "3", executionStatus: "completed", verificationStatus: "unverified" }),
       makeTask({ id: "4", executionStatus: "cancelled", verificationStatus: "approved" }),
     ]);
 
     expect(stats).toEqual({
-      total: 2,
-      unverified: 1,
+      total: 3,
+      unverified: 2,
       rejected: 1,
       approved: 0,
-      readyForDeploy: 1,
+      readyToReview: 1,
       inProgress: 1,
     });
   });

@@ -1,9 +1,9 @@
 import { useMemo, useRef } from "react";
-import { openExternalUrl, type Person, type TaskInstance, type Team } from "../../lib/tauri";
+import { openExternalUrl, type Person, type Review, type TaskInstance, type Team } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { formatInWorkspaceTimezone } from "../../lib/format";
 import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
-import { CheckIcon, ClockIcon, EditIcon, JiraIcon, RotateCcwIcon, UserIcon, XIcon } from "../shared/Icons";
+import { CheckIcon, ClockIcon, EditIcon, JiraIcon, MessageSquareIcon, RotateCcwIcon, UserIcon, XIcon } from "../shared/Icons";
 import { VisibilityBadge } from "../shared/Badges";
 import { PersonAvatar } from "../shared/PersonAvatar";
 import { getPersonDisplayName } from "../../lib/people";
@@ -23,6 +23,7 @@ export interface ReviewRowProps {
   teams?: Team[];
   label: { name: string; color: string } | null;
   jiraLinks: TaskJiraLink[];
+  lastReview: Review | null;
   overdue: boolean;
   ageText?: string;
   ageTitle?: string;
@@ -47,6 +48,7 @@ export function ReviewRow({
   teams,
   label,
   jiraLinks,
+  lastReview,
   overdue,
   ageText,
   ageTitle,
@@ -171,6 +173,22 @@ export function ReviewRow({
             );
           })}
         </div>
+
+        {lastReview && (
+          <p className="rv-last-note" title={lastReview.notes}>
+            <span className="sr-only">{t(($) => $.reviewsHub.lastNote)} </span>
+            <MessageSquareIcon size={12} aria-hidden="true" />
+            <bdi dir="auto">{lastReview.notes}</bdi>
+            {lastReview.qualityScore !== null && (
+              <span
+                className="rv-last-score"
+                aria-label={t(($) => $.reviewsHub.scorePipAria, { score: numFmt.format(lastReview.qualityScore) })}
+              >
+                {numFmt.format(lastReview.qualityScore)}/{numFmt.format(5)}
+              </span>
+            )}
+          </p>
+        )}
 
         {noteOpen && (
           <div

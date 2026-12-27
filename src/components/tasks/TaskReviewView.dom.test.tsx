@@ -40,6 +40,8 @@ function task(id: string, over: Partial<TaskInstance> = {}): TaskInstance {
 
 const sampleReview = { id: "r1", workspaceId: "w1", taskInstanceId: "a" } as Review;
 let stored: TaskInstance[];
+let reviews: Review[];
+const onReviewsChanged = vi.fn();
 
 /** Holds the tasks like App does, so a verdict moves the row between tabs. */
 function Host() {
@@ -52,6 +54,8 @@ function Host() {
     people: [],
     taskLabels: [],
     jiraLinks: [{ id: "j1", taskInstanceId: "a", issueKey: "TP-1", issueUrl: "https://jira.test/TP-1" } as TaskJiraLink],
+    reviews,
+    onReviewsChanged,
     onInspectTask: vi.fn(),
     onTaskUpdated: (updated) => setTasks((curr) => curr.map((item) => (item.id === updated.id ? updated : item))),
   });
@@ -67,6 +71,7 @@ const openNote = (name: string) => click(inRow(name, "[aria-controls^=review-not
 beforeEach(() => {
   vi.clearAllMocks();
   stored = [task("a"), task("b"), task("c")];
+  reviews = [];
   vi.mocked(api.createReview).mockResolvedValue(sampleReview);
   vi.mocked(api.deleteReview).mockResolvedValue();
   vi.mocked(api.setTaskVerificationStatus).mockImplementation(async (_workspace, id, status) => ({
@@ -202,5 +207,24 @@ describe("the details of a row", () => {
     await open();
     await click(inRow("Alpha", "button.rv-jira"));
     expect(api.openExternalUrl).toHaveBeenCalledWith("https://jira.test/TP-1");
+  });
+
+  it("shows the newest review note and its score", async () => {
+    reviews = [
+      { ...sampleReview, id: "r3", notes: "Still flaky", qualityScore: 2 },
+      { ...sampleReview, id: "r2", notes: "Older note", qualityScore: null },
+    ];
+    await open();
+    expect(inRow("Alpha", ".rv-last-note").textContent).toContain("Still flaky");
+    expect(inRow("Alpha", ".rv-last-note").textContent).toContain("2/5");
+    expect(document.body.textContent).not.toContain("Older note");
+  });
+
+  it("asks for the reviews again after a note is saved", async () => {
+    await open();
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Good");
+    await click(button("Approve with note"));
+    expect(onReviewsChanged).toHaveBeenCalledOnce();
   });
 });

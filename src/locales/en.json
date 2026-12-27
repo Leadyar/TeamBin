@@ -625,9 +625,10 @@
     "rejectWithNoteBtn": "Reject with note",
     "approveWithNoteBtn": "Approve with note",
     "d": "Age {{ageDays, number(useGrouping: false)}}d",
-    "summary": "{{waiting}} to review · {{ready}} ready to deploy · {{rejected}} rejected",
+    "summary": "{{waiting}} to review ({{ready}} ready to deploy) · {{rejected}} rejected",
     "approveBtn": "Approve",
     "rejectBtn": "Reject",
+    "lastNote": "Last review note:",
     "undoBtn": "Undo",
     "notice": {
       "approved": "Approved: {{title}}",

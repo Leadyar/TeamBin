@@ -625,9 +625,10 @@
     "rejectWithNoteBtn": "رد با یادداشت",
     "approveWithNoteBtn": "تایید با یادداشت",
     "d": "عمر {{ageDays, number(useGrouping: false)}} روز",
-    "summary": "{{waiting}} نیاز به مرور · {{ready}} آماده دیپلوی · {{rejected}} رد شده",
+    "summary": "{{waiting}} نیاز به مرور ({{ready}} آماده دیپلوی) · {{rejected}} رد شده",
     "approveBtn": "تایید",
     "rejectBtn": "رد",
+    "lastNote": "آخرین یادداشت مرور:",
     "undoBtn": "واگرد",
     "notice": {
       "approved": "تایید شد: {{title}}",
