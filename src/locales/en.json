@@ -632,7 +632,13 @@
     "d": "Age {{ageDays, number(useGrouping: false)}}d",
     "summary": "{{waiting}} to review · {{ready}} ready to deploy · {{rejected}} rejected",
     "approveBtn": "Approve",
-    "rejectBtn": "Reject"
+    "rejectBtn": "Reject",
+    "undoBtn": "Undo",
+    "notice": {
+      "approved": "Approved: {{title}}",
+      "rejected": "Rejected: {{title}}",
+      "unverified": "Back in the queue: {{title}}"
+    }
   },
   "today": {
     "filterBtn": "Filter",

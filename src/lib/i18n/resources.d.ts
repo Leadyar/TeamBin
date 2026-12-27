@@ -3072,6 +3072,11 @@ export default interface Resources {
       "noteInputLabel": "Review note",
       "noteInputPlaceholder": "Write your review comment, bug note, or feedback...",
       "noteTriggerTitle": "Reject or approve with note and score",
+      "notice": {
+        "approved": "Approved: {{title}}",
+        "rejected": "Rejected: {{title}}",
+        "unverified": "Back in the queue: {{title}}"
+      },
       "rejectBtn": "Reject",
       "rejectWithNoteBtn": "Reject with note",
       "resetBtnAria": "Reset to unverified",
@@ -3092,7 +3097,8 @@ export default interface Resources {
       "tabApproved": "Approved",
       "tabRejected": "Rejected",
       "tabUnverified": "Needs review",
-      "tabsLabel": "Review status tabs"
+      "tabsLabel": "Review status tabs",
+      "undoBtn": "Undo"
     },
     "richEditor": {
       "code": "Code",

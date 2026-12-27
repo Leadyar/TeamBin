@@ -632,7 +632,13 @@
     "d": "عمر {{ageDays, number(useGrouping: false)}} روز",
     "summary": "{{waiting}} نیاز به مرور · {{ready}} آماده دیپلوی · {{rejected}} رد شده",
     "approveBtn": "تایید",
-    "rejectBtn": "رد"
+    "rejectBtn": "رد",
+    "undoBtn": "واگرد",
+    "notice": {
+      "approved": "تایید شد: {{title}}",
+      "rejected": "رد شد: {{title}}",
+      "unverified": "به صف مرور برگشت: {{title}}"
+    }
   },
   "today": {
     "filterBtn": "فیلتر",

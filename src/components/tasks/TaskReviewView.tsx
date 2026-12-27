@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   createReview,
   deleteReview,
@@ -32,7 +32,7 @@ import {
   type ReviewStageFilter,
 } from "../../lib/taskReview";
 import { AssigneePicker } from "../shared/AssigneePicker";
-import { FilterIcon, SearchIcon, XIcon } from "../shared/Icons";
+import { FilterIcon, RotateCcwIcon, SearchIcon, XIcon } from "../shared/Icons";
 import { EMPTY_REVIEW_DRAFT, ReviewRow, type ReviewDraft } from "./ReviewRow";
 
 export interface TaskReviewViewProps {
@@ -86,6 +86,15 @@ export function TaskReviewView({
   const [drafts, setDrafts] = useState<ReadonlyMap<string, ReviewDraft>>(new Map());
   const [error, setError] = useState<{ taskId: string; message: string } | null>(null);
 
+  /** The last verdict, so it can be confirmed and undone after its row has left the tab. */
+  const [notice, setNotice] = useState<{
+    task: TaskInstance;
+    verdict: TaskInstance["verificationStatus"];
+    review: { id: string; draft: ReviewDraft } | null;
+  } | null>(null);
+
+  /** Tasks to focus after a change, best first: its row may be gone with the focused button. */
+  const focusAfterChange = useRef<string[] | null>(null);
   const tabRefs = useRef<Partial<Record<ReviewFilterTab, HTMLButtonElement | null>>>({});
 
   const templateMap = useMemo(
@@ -197,6 +206,35 @@ export function TaskReviewView({
     }
   }
 
+  function applyVerdict(updated: TaskInstance) {
+    const ids = groups.flatMap((group) => group.items.map((item) => item.id));
+    const at = ids.indexOf(updated.id);
+    focusAfterChange.current = [updated.id, ...ids.slice(at + 1), ...ids.slice(0, Math.max(at, 0)).reverse()];
+    onTaskUpdated(updated);
+  }
+
+  useEffect(() => {
+    const ids = focusAfterChange.current;
+    focusAfterChange.current = null;
+    if (!ids || (document.activeElement && document.activeElement !== document.body)) return;
+    const next = ids.map((id) => document.getElementById(`review-title-${id}`)).find(Boolean);
+    (next?.closest("button") ?? tabRefs.current[activeTab])?.focus();
+  });
+
+  function handleUndo() {
+    if (!notice) return;
+    const { task, review } = notice;
+    void runForTask(task.id, async () => {
+      const updated = await setTaskVerificationStatus(workspaceId, task.id, task.verificationStatus);
+      setNotice(null);
+      applyVerdict(updated);
+      if (review) {
+        await deleteReview(workspaceId, review.id);
+        setDraft(task.id, review.draft);
+      }
+    });
+  }
+
   function setDraft(taskId: string, draft: ReviewDraft) {
     setDrafts((curr) => new Map(curr).set(taskId, draft));
   }
@@ -204,7 +242,9 @@ export function TaskReviewView({
   async function handleQuickVerdict(task: TaskInstance, verdict: TaskInstance["verificationStatus"]) {
     if (task.verificationStatus === verdict) return;
     return runForTask(task.id, async () => {
-      onTaskUpdated(await setTaskVerificationStatus(workspaceId, task.id, verdict));
+      const updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
+      setNotice({ task, verdict, review: null });
+      applyVerdict(updated);
     });
   }
 
@@ -226,10 +266,15 @@ export function TaskReviewView({
         await deleteReview(workspaceId, review.id).catch(() => undefined);
         throw reason;
       }
-      onTaskUpdated(updated);
+      setNotice({ task, verdict, review: { id: review.id, draft } });
+      applyVerdict(updated);
       setDraft(task.id, EMPTY_REVIEW_DRAFT);
       setNoteTaskId((curr) => (curr === task.id ? null : curr));
     });
+  }
+
+  function titleOf(task: TaskInstance) {
+    return templateMap.get(task.templateId)?.name ?? t(($) => $.taskRow.fallbackTask);
   }
 
   const tabs: Array<{ id: ReviewFilterTab; label: string; count: number; dot?: string }> = [
@@ -301,6 +346,9 @@ export function TaskReviewView({
   const groups = (["ready_for_deploy", "in_progress"] as const)
     .map((stage) => ({ stage, items: sortedTasks.filter((task) => task.executionStatus === stage) }))
     .filter((group) => group.items.length > 0);
+
+  /** An error whose row is not on screen, e.g. after the tab was changed. */
+  const hiddenError = error && !sortedTasks.some((task) => task.id === error.taskId) ? error.message : null;
 
   const summary = t(($) => $.reviewsHub.summary, {
     waiting: numFmt.format(stats.unverified),
@@ -458,7 +506,6 @@ export function TaskReviewView({
           id="reviews-main-panel"
           role="tabpanel"
           aria-labelledby={`review-tab-${activeTab}`}
-          aria-live="polite"
           className="task-board-list-section rv-panel"
         >
           {groups.length === 0 ? (
@@ -505,7 +552,7 @@ export function TaskReviewView({
                       <ReviewRow
                         key={task.id}
                         task={task}
-                        title={templateMap.get(task.templateId)?.name ?? t(($) => $.taskRow.fallbackTask)}
+                        title={titleOf(task)}
                         assignees={getTaskAssigneeIds(task)
                           .map((id) => personMap.get(id))
                           .filter((p): p is Person => Boolean(p))}
@@ -534,6 +581,47 @@ export function TaskReviewView({
             ))
           )}
         </section>
+      </div>
+
+      <div className="rv-notice-region" role="status">
+        {hiddenError ? (
+          <div className="rv-notice is-error">
+            <span className="rv-notice-text">{hiddenError}</span>
+            <button
+              type="button"
+              className="rv-icon-btn"
+              aria-label={t(($) => $.common.dismissError)}
+              onClick={() => setError(null)}
+            >
+              <XIcon size={14} />
+            </button>
+          </div>
+        ) : (
+          notice && (
+            <div className="rv-notice">
+              <span className="rv-notice-text">
+                {t(($) => $.reviewsHub.notice[notice.verdict], { title: titleOf(notice.task) })}
+              </span>
+              <button
+                type="button"
+                className="rv-btn"
+                aria-disabled={busyTaskIds.has(notice.task.id)}
+                onClick={handleUndo}
+              >
+                <RotateCcwIcon size={14} />
+                <span>{t(($) => $.reviewsHub.undoBtn)}</span>
+              </button>
+              <button
+                type="button"
+                className="rv-icon-btn"
+                aria-label={t(($) => $.common.dismissFeedback)}
+                onClick={() => setNotice(null)}
+              >
+                <XIcon size={14} />
+              </button>
+            </div>
+          )
+        )}
       </div>
     </section>
   );

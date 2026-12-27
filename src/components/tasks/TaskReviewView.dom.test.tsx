@@ -145,4 +145,32 @@ describe("a verdict from the row", () => {
     expect(inRow("Beta", "[role=alert]").textContent).toContain("Database is locked");
     expect(document.querySelectorAll("[role=alert]")).toHaveLength(1);
   });
+
+  it("moves the focus to the next task when the row leaves the tab", async () => {
+    await open();
+    inRow("Beta", ".rv-row-actions .is-approve").focus();
+    await approve("Beta");
+    expect(document.activeElement).toBe(inRow("Gamma", ".rv-row-title"));
+  });
+
+  it("confirms a verdict and undoes it", async () => {
+    await open();
+    await approve("Beta");
+    expect(document.querySelector("[role=status]")!.textContent).toContain("Approved: Beta");
+    await click(button("Undo"));
+    expect(api.setTaskVerificationStatus).toHaveBeenLastCalledWith("w1", "b", "unverified");
+    expect(row("Beta")).toBeDefined();
+    expect(document.querySelector("[role=status]")!.textContent).toBe("");
+  });
+
+  it("undoes a review with its note and gives the text back", async () => {
+    await open();
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Too early");
+    await click(button("Reject with note"));
+    await click(button("Undo"));
+    expect(api.deleteReview).toHaveBeenCalledWith("w1", "r1");
+    await openNote("Alpha");
+    expect(noteInput().value).toBe("Too early");
+  });
 });
