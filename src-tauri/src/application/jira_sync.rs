@@ -2640,6 +2640,12 @@ pub async fn jira_get_issue_for_task(
         )
     });
     let utc = |at: chrono::DateTime<Utc>| at.to_rfc3339();
+    let first_reached = |status: &str| {
+        history
+            .as_ref()
+            .and_then(|history| history.first_reached(status))
+            .map(utc)
+    };
     let completed_at = history
         .as_ref()
         .and_then(IssueHistory::completed_at)
@@ -2671,10 +2677,8 @@ pub async fn jira_get_issue_for_task(
         connection_id: connection.id.clone(),
         created_at: Some(issue_record.created_at),
         start_at: history.as_ref().and_then(IssueHistory::started_at).map(utc),
-        ready_at: history
-            .as_ref()
-            .and_then(|history| history.first_reached("ready_for_deploy"))
-            .map(utc),
+        qa_at: first_reached("ready_for_qa"),
+        ready_at: first_reached("ready_for_deploy"),
         completed_at,
         execution_status: mapped_execution_status,
         labels,

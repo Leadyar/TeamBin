@@ -1,6 +1,7 @@
 # 0005. Task board stages are view filters, not persisted statuses
 
-- Status: Accepted
+- Status: Accepted; the stored stages are extended by
+  [0017](0017-ready-for-qa-status-and-stage-times.md)
 - Date: 2026-11-13
 
 ## Context

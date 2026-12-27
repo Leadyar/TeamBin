@@ -87,10 +87,10 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
   const [calendarConnections, setCalendarConnections] = useState<CalendarConnection[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [now, setNow] = useState(() => new Date());
-  const [activeStage, setActiveStage] = useState<"open" | "in_progress" | "ready_for_deploy">(() => {
+  const [activeStage, setActiveStage] = useState<"open" | "in_progress" | "ready_for_qa" | "ready_for_deploy">(() => {
     try {
       const saved = localStorage.getItem("teambin.widgetActiveStage");
-      if (saved === "open" || saved === "in_progress" || saved === "ready_for_deploy") {
+      if (saved === "open" || saved === "in_progress" || saved === "ready_for_qa" || saved === "ready_for_deploy") {
         return saved;
       }
     } catch {
@@ -315,6 +315,11 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
         dotClass: "task-board-dot-progress",
       },
       {
+        id: "ready_for_qa" as const,
+        label: t(($) => $.today.boardStages.ready_for_qa),
+        dotClass: "task-board-dot-ready-for-qa",
+      },
+      {
         id: "ready_for_deploy" as const,
         label: t(($) => $.today.boardStages.ready_for_deploy),
         dotClass: "task-board-dot-ready-for-deploy",
@@ -329,11 +334,9 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
 
   const allReorderableIds = useMemo(
     () =>
-      activeStage === "in_progress"
-        ? tasks.filter((t) => t.executionStatus === "in_progress").map((t) => t.id)
-        : activeStage === "ready_for_deploy"
-          ? tasks.filter((t) => t.executionStatus === "ready_for_deploy").map((t) => t.id)
-          : tasks.filter((t) => t.executionStatus === "pending").map((t) => t.id),
+      tasks
+        .filter((t) => t.executionStatus === (activeStage === "open" ? "pending" : activeStage))
+        .map((t) => t.id),
     [activeStage, tasks],
   );
 

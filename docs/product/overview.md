@@ -73,8 +73,8 @@ app users.
 - Workspace-scoped data for all domain entities, with UUID identifiers.
 - Recurring and one-time scheduling evaluated in the workspace IANA timezone;
   timestamps stored in UTC.
-- Separate execution status (`pending`, `in_progress`, `ready_for_deploy`,
-  `completed`, `cancelled`) and verification status.
+- Separate execution status (`pending`, `in_progress`, `ready_for_qa`,
+  `ready_for_deploy`, `completed`, `cancelled`) and verification status.
 - `original_due_at` is never overwritten; each postponement is an event.
 - Planned date (`due_at`) and hard deadline (`deadline_at`) are distinct.
 - Observations may be linked to a task or stand alone.

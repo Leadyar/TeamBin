@@ -982,6 +982,7 @@ pub async fn calendar_event_create_task(
             assignee_ids: None,
             labels: None,
             start_at: None,
+            qa_at: None,
             ready_at: None,
             due_at: event.ends_at.clone(),
             deadline_at: None,

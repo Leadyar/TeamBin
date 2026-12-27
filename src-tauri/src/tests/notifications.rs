@@ -442,6 +442,7 @@ async fn jira_sync_status_change_creates_notification_and_supports_individual_re
             assignee_ids: None,
             labels: None,
             start_at: None,
+            qa_at: None,
             ready_at: None,
             due_at: "2026-12-01T18:00:00Z".to_owned(),
             deadline_at: None,
@@ -944,6 +945,7 @@ async fn deleted_jira_issue_404_marks_link_and_emits_single_notification() {
             assignee_ids: None,
             labels: None,
             start_at: None,
+            qa_at: None,
             ready_at: None,
             due_at: "2026-12-01T18:00:00Z".to_owned(),
             deadline_at: None,
@@ -1228,7 +1230,7 @@ async fn jira_sync_with_many_status_changes_records_one_batch_notification() {
     assert_eq!(recorded.len(), 1, "one sync, one notification");
     let batch = &recorded[0];
     assert_eq!(batch.title, "3 tasks changed status in Jira");
-    assert_eq!(batch.body, "Done: 2 · Deployment: 1");
+    assert_eq!(batch.body, "Done: 2 · Ready for release: 1");
     assert_eq!(batch.source_type, "custom");
     let payload: serde_json::Value = serde_json::from_str(&batch.payload_json).unwrap();
     assert_eq!(payload["batch"], true);
@@ -1360,6 +1362,7 @@ async fn jira_linked_task_sync_batches_status_changes_of_all_tasks() {
                 assignee_ids: None,
                 labels: None,
                 start_at: None,
+                qa_at: None,
                 ready_at: None,
                 due_at: "2026-12-01T18:00:00Z".to_owned(),
                 deadline_at: None,

@@ -108,7 +108,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(applied_count, 3);
+    assert_eq!(applied_count, 4);
 
     let max_version: i64 = sqlx::query_scalar(
         "SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1",
@@ -116,7 +116,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(max_version, 33);
+    assert_eq!(max_version, 34);
 
     let sync_device_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sync_device_state'",
@@ -347,6 +347,102 @@ async fn upgrading_from_the_baseline_keeps_meetings_and_their_status() {
             .await
             .unwrap();
     assert_eq!(event, ("attending".to_owned(), None, 0));
+}
+
+#[tokio::test]
+async fn adding_the_qa_status_keeps_tasks_with_everything_that_refers_to_them() {
+    let temp_dir = TempDirGuard::new("test-upgrade-qa-status");
+    let path = temp_dir.0.join("test.sqlite3");
+    let pool = crate::state::open_sqlite_migration_pool(&path)
+        .await
+        .unwrap();
+    let before = sqlx::migrate::Migrator {
+        migrations: MIGRATOR
+            .iter()
+            .filter(|m| m.version <= 33)
+            .cloned()
+            .collect(),
+        ..sqlx::migrate::Migrator::DEFAULT
+    };
+    before.run(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO workspaces (id, name, timezone, created_at)
+         VALUES ('w', 'Alpha', 'UTC', '2026-12-01T00:00:00Z');
+         INSERT INTO task_templates (id, workspace_id, name, recurrence_type, created_at)
+         VALUES ('t', 'w', 'Task', 'one_time', '2026-12-01T00:00:00Z');
+         INSERT INTO task_instances
+             (id, workspace_id, template_id, original_due_at, due_at, start_at, execution_status,
+              labels_json, created_at)
+         VALUES ('i', 'w', 't', '2026-12-05', '2026-12-06', '2026-12-02', 'ready_for_deploy',
+                 '[\"api\"]', '2026-12-01');
+         INSERT INTO task_events (id, workspace_id, task_instance_id, event_type, occurred_at)
+         VALUES ('e', 'w', 'i', 'created', '2026-12-01');
+         INSERT INTO follow_up_actions
+             (id, workspace_id, task_instance_id, title, description, due_at, created_at,
+              updated_at)
+         VALUES ('f', 'w', 'i', 'Ask', '', '2026-12-05', '2026-12-01', '2026-12-01');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let objects = "SELECT type, name FROM sqlite_master
+         WHERE tbl_name IN ('task_instances', 'jira_status_mappings') ORDER BY type, name";
+    let objects_before: Vec<(String, String)> =
+        sqlx::query_as(objects).fetch_all(&pool).await.unwrap();
+
+    crate::state::run_migrations(&pool).await.unwrap();
+    pool.close().await;
+
+    let pool = crate::state::open_sqlite_pool(&path).await.unwrap();
+    let objects_after: Vec<(String, String)> =
+        sqlx::query_as(objects).fetch_all(&pool).await.unwrap();
+    assert_eq!(objects_after, objects_before);
+    let task: (String, String, String, String, String) = sqlx::query_as(
+        "SELECT original_due_at, due_at, start_at, execution_status, labels_json
+         FROM task_instances WHERE id = 'i'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        task,
+        (
+            "2026-12-05".to_owned(),
+            "2026-12-06".to_owned(),
+            "2026-12-02".to_owned(),
+            "ready_for_deploy".to_owned(),
+            "[\"api\"]".to_owned()
+        )
+    );
+    let linked: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM task_events WHERE task_instance_id = 'i'),
+                (SELECT COUNT(*) FROM follow_up_actions WHERE task_instance_id = 'i')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(linked, (1, 1));
+    let broken = sqlx::query("PRAGMA foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(broken.is_empty());
+
+    // The new status is accepted, and the change is still announced to sync.
+    let queued = "SELECT COUNT(*) FROM sync_changelog WHERE table_name = 'task_instances'";
+    let queued_before: i64 = sqlx::query_scalar(queued).fetch_one(&pool).await.unwrap();
+    sqlx::query("UPDATE task_instances SET execution_status = 'ready_for_qa' WHERE id = 'i'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let queued_after: i64 = sqlx::query_scalar(queued).fetch_one(&pool).await.unwrap();
+    assert_eq!(queued_after, queued_before + 1);
+    assert!(
+        sqlx::query("UPDATE task_instances SET execution_status = 'testing' WHERE id = 'i'")
+            .execute(&pool)
+            .await
+            .is_err()
+    );
 }
 
 /// Beta users have these migrations applied. An edit would never reach their

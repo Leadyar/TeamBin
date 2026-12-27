@@ -274,7 +274,8 @@
 }
 
 :root .palette-status.is-in_progress { background: var(--info-soft); color: var(--info-text); }
-:root .palette-status.is-ready_for_deploy { background: var(--purple-soft); color: var(--purple-text); }
+:root .palette-status.is-ready_for_qa { background: var(--purple-soft); color: var(--purple-text); }
+:root .palette-status.is-ready_for_deploy { background: var(--warning-soft); color: var(--warning-text); }
 :root .palette-status.is-completed { background: var(--success-soft); color: var(--success-text); }
 :root .palette-status.is-cancelled { color: var(--muted); text-decoration: line-through; }
 

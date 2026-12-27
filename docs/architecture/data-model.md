@@ -43,9 +43,10 @@ The schema is defined only by the ordered SQLx migrations in
 - `original_due_at` is copied at creation and never changes. `due_at` (the
   planned date) moves only through `task_postpone`, which appends a
   `postponement_events` row. `deadline_at` is a separate hard deadline.
-- `execution_status`: `pending`, `in_progress`, `ready_for_deploy`,
-  `completed`, `cancelled`. `ready_for_deploy` is an optional checkpoint;
-  `in_progress → completed` is also valid.
+- `execution_status`: `pending`, `in_progress`, `ready_for_qa`,
+  `ready_for_deploy` (shown as "Ready for release"), `completed`, `cancelled`.
+  The two `ready_` statuses are optional checkpoints; `in_progress → completed`
+  is also valid ([ADR 0017](../decisions/0017-ready-for-qa-status-and-stage-times.md)).
 - `verification_status`: `unverified`, `approved`, `rejected`.
 - Every task gets a `created` event; status changes and postponements append
   `task_events`. Rework adds new entries and keeps the earlier ones. Only a

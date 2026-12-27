@@ -1,8 +1,8 @@
 import type { TaskLabel } from "../../lib/tauri";
+import type { JiraBoardStage, JiraStageFilter } from "../../lib/taskBoard";
 import { useI18n } from "../../lib/i18n";
 import { SearchIcon, XIcon } from "../shared/Icons";
 
-type StatusFilter = "all" | "open" | "in_progress" | "ready_for_deploy" | "done";
 type LinkFilter = "all" | "linked" | "unlinked";
 type AssigneeFilter = "all" | "assigned" | "unassigned";
 type KindFilter = "all" | "standard" | "subtask";
@@ -12,8 +12,8 @@ export interface JiraIssuesFilterBarProps {
   filteredCount: number;
   issueSearchQuery: string;
   onIssueSearchQueryChange: (query: string) => void;
-  issueStatusFilter: StatusFilter;
-  onIssueStatusFilterChange: (filter: StatusFilter) => void;
+  issueStatusFilter: JiraStageFilter;
+  onIssueStatusFilterChange: (filter: JiraStageFilter) => void;
   issueLinkFilter: LinkFilter;
   onIssueLinkFilterChange: (filter: LinkFilter) => void;
   issueAssigneeFilter: AssigneeFilter;
@@ -25,10 +25,7 @@ export interface JiraIssuesFilterBarProps {
   onIssueLabelFilterChange?: (label: string) => void;
   labelCounts?: Map<string, number>;
   issueCounts: {
-    open: number;
-    inProgress: number;
-    ready_for_deploy: number;
-    done: number;
+    stages: Record<JiraBoardStage, number>;
     linked: number;
     unlinked: number;
     assigned: number;
@@ -111,15 +108,18 @@ export function JiraIssuesFilterBar({
         className="quiet-select"
         aria-label={t(($) => $.integrations.filterStatusLabel)}
         value={issueStatusFilter}
-        onChange={(e) => onIssueStatusFilterChange(e.target.value as StatusFilter)}
+        onChange={(e) => onIssueStatusFilterChange(e.target.value as JiraStageFilter)}
       >
         <option value="all">{withCount(t(($) => $.integrations.filterStatusAll), importedCount)}</option>
-        <option value="open">{withCount(t(($) => $.integrations.filterOpenIssues), issueCounts.open)}</option>
-        <option value="in_progress">{withCount(t(($) => $.integrations.filterInProgressIssues), issueCounts.inProgress)}</option>
-        <option value="ready_for_deploy">
-          {withCount(t(($) => $.integrations.filterDeploymentIssues), issueCounts.ready_for_deploy)}
+        <option value="open">{withCount(t(($) => $.integrations.filterOpenIssues), issueCounts.stages.open)}</option>
+        <option value="in_progress">{withCount(t(($) => $.integrations.filterInProgressIssues), issueCounts.stages.in_progress)}</option>
+        <option value="ready_for_qa">
+          {withCount(t(($) => $.badges.execution.ready_for_qa), issueCounts.stages.ready_for_qa)}
         </option>
-        <option value="done">{withCount(t(($) => $.integrations.filterDoneIssues), issueCounts.done)}</option>
+        <option value="ready_for_deploy">
+          {withCount(t(($) => $.integrations.filterDeploymentIssues), issueCounts.stages.ready_for_deploy)}
+        </option>
+        <option value="completed">{withCount(t(($) => $.integrations.filterDoneIssues), issueCounts.stages.completed)}</option>
       </select>
 
       <select

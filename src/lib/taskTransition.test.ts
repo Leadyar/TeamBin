@@ -11,16 +11,19 @@ describe("taskTransition", () => {
   it("computes multi-stage forward transitions, same-stage edits, and backward/cancel transitions", () => {
     expect(computeTransitionStages("pending", "completed")).toEqual([
       "in_progress",
+      "ready_for_qa",
       "ready_for_deploy",
       "completed",
     ]);
     expect(computeTransitionStages("completed", "completed")).toEqual([
       "in_progress",
+      "ready_for_qa",
       "ready_for_deploy",
       "completed",
     ]);
     expect(computeTransitionStages("in_progress", "ready_for_deploy")).toEqual([
       "in_progress",
+      "ready_for_qa",
       "ready_for_deploy",
     ]);
     expect(computeTransitionStages("completed", "in_progress")).toEqual(["in_progress"]);
@@ -38,6 +41,7 @@ describe("taskTransition", () => {
     );
     expect(drafts).toEqual([
       { status: "in_progress", localDateTime: "2026-05-01T09:00", optional: false },
+      { status: "ready_for_qa", localDateTime: "", optional: true },
       { status: "ready_for_deploy", localDateTime: "", optional: true },
       { status: "completed", localDateTime: "2026-05-08T15:00", optional: false },
     ]);
@@ -59,7 +63,7 @@ describe("taskTransition", () => {
         recorded,
         now,
       ).map((draft) => draft.localDateTime),
-    ).toEqual(["2026-05-01T09:00", "2026-05-08T15:00"]);
+    ).toEqual(["2026-05-01T09:00", "", "2026-05-08T15:00"]);
   });
 
   it("keeps equal times as entered and leaves out empty optional stages", () => {

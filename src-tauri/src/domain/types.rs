@@ -304,6 +304,10 @@ pub struct TaskInstance {
     pub assignee_ids: String,
     pub labels_json: String,
     pub start_at: Option<String>,
+    /// When the task was first ready for QA.
+    #[sqlx(default)]
+    pub qa_at: Option<String>,
+    /// When the task was first ready for release.
     #[sqlx(default)]
     pub ready_at: Option<String>,
     pub original_due_at: String,
@@ -339,6 +343,8 @@ pub struct QuickCreateTaskInput {
     pub labels: Option<Vec<String>>,
     #[serde(default)]
     pub start_at: Option<String>,
+    #[serde(default)]
+    pub qa_at: Option<String>,
     #[serde(default)]
     pub ready_at: Option<String>,
     pub due_at: String,
@@ -1126,6 +1132,7 @@ pub struct JiraIssueForTask {
     pub execution_status: String,
     /// Stage times from the Jira history; empty when it could not be read.
     pub start_at: Option<String>,
+    pub qa_at: Option<String>,
     pub ready_at: Option<String>,
     pub completed_at: Option<String>,
     #[serde(default)]

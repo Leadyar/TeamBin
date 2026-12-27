@@ -442,6 +442,10 @@
   color: var(--blue);
 }
 
+.compact-status-icon.step-ready-for-qa {
+  color: var(--purple);
+}
+
 .compact-status-icon.step-ready-for-deploy {
   color: var(--warning);
 }

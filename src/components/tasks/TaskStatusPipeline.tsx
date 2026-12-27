@@ -20,6 +20,7 @@ type TaskStatusPipelineProps = {
 const STATUS_CLASS_MAP: Record<TaskInstance["executionStatus"], string> = {
   pending: "step-pending",
   in_progress: "step-progress",
+  ready_for_qa: "step-ready-for-qa",
   ready_for_deploy: "step-ready-for-deploy",
   completed: "step-done",
   cancelled: "step-cancelled",
@@ -37,6 +38,7 @@ export function TaskStatusPipeline({
   const labels = {
     pending: t(($) => $.today.boardStages.open),
     in_progress: t(($) => $.today.boardStages.in_progress),
+    ready_for_qa: t(($) => $.today.boardStages.ready_for_qa),
     ready_for_deploy: t(($) => $.today.boardStages.ready_for_deploy),
     completed: t(($) => $.today.boardStages.completed),
   } as const;

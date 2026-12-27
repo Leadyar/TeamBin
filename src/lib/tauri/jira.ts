@@ -33,7 +33,7 @@ export type JiraConnection = {
 export type JiraBoard = { id: string; name: string };
 export type JiraBoardStatus = { id: string; name: string };
 export type JiraBoardColumn = { name: string; statuses: JiraBoardStatus[] };
-export type JiraExecutionStatus = "pending" | "in_progress" | "ready_for_deploy" | "completed" | "cancelled";
+export type JiraExecutionStatus = TaskInstance["executionStatus"];
 export type JiraStatusMapping = {
   id: string;
   connectionId: string;
@@ -447,6 +447,7 @@ export type JiraIssueForTask = {
   executionStatus: TaskInstance["executionStatus"];
   /** Stage times from the Jira history, or null when it does not have them. */
   startAt: string | null;
+  qaAt: string | null;
   readyAt: string | null;
   completedAt: string | null;
 };

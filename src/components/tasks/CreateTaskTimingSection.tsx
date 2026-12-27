@@ -1,16 +1,19 @@
 import { formatDurationHuman, localDateTimeToIso } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { type ExecutionStatus, hasReachedStage } from "../../lib/taskTransition";
 import { DatePicker } from "../shared/DatePicker";
 import { ClockIcon } from "../shared/Icons";
 
 export interface CreateTaskTimingSectionProps {
   enabled: boolean;
   onToggle: (enabled: boolean) => void;
-  initialStatus: "pending" | "in_progress" | "ready_for_deploy" | "completed";
+  initialStatus: ExecutionStatus;
   customCreatedAt: string;
   onCustomCreatedAtChange: (val: string) => void;
   customStartAt: string;
   onCustomStartAtChange: (val: string) => void;
+  customQaAt: string;
+  onCustomQaAtChange: (val: string) => void;
   customReadyAt: string;
   onCustomReadyAtChange: (val: string) => void;
   customCompletedAt: string;
@@ -26,6 +29,8 @@ export function CreateTaskTimingSection({
   onCustomCreatedAtChange,
   customStartAt,
   onCustomStartAtChange,
+  customQaAt,
+  onCustomQaAtChange,
   customReadyAt,
   onCustomReadyAtChange,
   customCompletedAt,
@@ -87,9 +92,7 @@ export function CreateTaskTimingSection({
           />
         </div>
 
-        {(initialStatus === "in_progress" ||
-          initialStatus === "ready_for_deploy" ||
-          initialStatus === "completed") && (
+        {hasReachedStage(initialStatus, "in_progress") && (
           <div className="create-task-timing-cell">
             <label>{t(($) => $.createTaskModal.startAtCustomLabel)}</label>
             <DatePicker
@@ -105,7 +108,23 @@ export function CreateTaskTimingSection({
           </div>
         )}
 
-        {(initialStatus === "ready_for_deploy" || initialStatus === "completed") && (
+        {hasReachedStage(initialStatus, "ready_for_qa") && (
+          <div className="create-task-timing-cell">
+            <label>{t(($) => $.badges.execution.ready_for_qa)}</label>
+            <DatePicker
+              mode="datetime"
+              compact
+              clearable
+              placeholder={t(($) => $.drawer.transitionTimeUnknown)}
+              value={customQaAt}
+              onChange={onCustomQaAtChange}
+              ariaLabel={t(($) => $.badges.execution.ready_for_qa)}
+              workingHoursTimezone={workingHoursTimezone}
+            />
+          </div>
+        )}
+
+        {hasReachedStage(initialStatus, "ready_for_deploy") && (
           <div className="create-task-timing-cell">
             <label>{t(($) => $.createTaskModal.readyAtCustomLabel)}</label>
             <DatePicker

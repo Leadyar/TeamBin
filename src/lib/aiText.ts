@@ -37,7 +37,7 @@ export function asciiDigits(text: string): string {
     .replace(/[\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0))
     .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660));
 }
-const STATUS_CODES = /\b(in_progress|ready_for_deploy|waiting_deploy|not_started|pending|completed|cancelled)\b/g;
+const STATUS_CODES = /\b(in_progress|ready_for_qa|ready_for_deploy|waiting_qa|waiting_deploy|not_started|pending|completed|cancelled)\b/g;
 
 function toIso(date: string, time: string | undefined): string {
   return `${date}T${time ?? "00:00"}:00Z`;

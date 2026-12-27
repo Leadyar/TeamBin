@@ -22,6 +22,7 @@ that supersedes the old one and update the old one's status line only.
 | [0014](0014-document-references-and-app-files.md) | Permanent `DOC-<n>` references, app files shown next to the library, copying, and the file manager as a layer | Accepted |
 | [0015](0015-one-search-over-the-folder-tree.md) | The folder tree is the only navigation; categories, tags, type, and review state are filters in one search field that narrows the tree | Accepted |
 | [0016](0016-library-folder-sync.md) | Changes made in the library folder outside the app are picked up on opening Documents, on returning to the app, and by a button; nothing is deleted | Accepted |
+| [0017](0017-ready-for-qa-status-and-stage-times.md) | Ready for QA is a stored status, and stage times are never guessed | Accepted |
 
 ## Template
 

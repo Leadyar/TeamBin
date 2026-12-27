@@ -28,7 +28,9 @@ and never call a live Jira server.
 4. Map Jira users to local people explicitly (`jira_user_map`). Avatars can be
    downloaded locally.
 5. Map every discovered Jira status to a TeamBin execution status
-   (`pending`, `in_progress`, `ready_for_deploy`, `completed`, `cancelled`).
+   (`pending`, `in_progress`, `ready_for_qa`, `ready_for_deploy`, `completed`,
+   `cancelled`). Map test statuses to `ready_for_qa`, or testing counts as
+   development.
 
 Some installations restrict Jira Software (GreenHopper) board configuration
 while exposing `/rest/api/2/status`. Board discovery then falls back to a

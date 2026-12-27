@@ -16,11 +16,12 @@ fn valid_execution_status(raw: &str) -> Result<&'static str, AppError> {
     match raw.trim() {
         "pending" => Ok("pending"),
         "in_progress" => Ok("in_progress"),
+        "ready_for_qa" => Ok("ready_for_qa"),
         "ready_for_deploy" => Ok("ready_for_deploy"),
         "completed" => Ok("completed"),
         "cancelled" => Ok("cancelled"),
         _ => Err(AppError::InvalidInput(format!(
-            "Unsupported TeamBin task status '{}'; use pending, in_progress, ready_for_deploy, completed, or cancelled",
+            "Unsupported TeamBin task status '{}'; use pending, in_progress, ready_for_qa, ready_for_deploy, completed, or cancelled",
             raw.trim()
         ))),
     }

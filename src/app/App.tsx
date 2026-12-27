@@ -24,6 +24,7 @@ import { setTasksAutoSyncPausedError } from "../lib/taskSync";
 import { dateKeyInTimezone, formatCommandError } from "../lib/format";
 import { isInDailyCheck } from "../lib/taskDate";
 import { useI18n } from "../lib/i18n";
+import { isReviewableTask } from "../lib/taskReview";
 import { type ScreenId } from "../components/shared";
 import { SearchPalette, type SearchScope } from "../components/search/SearchPalette";
 import { TodayView } from "../components/today";
@@ -698,8 +699,7 @@ export default function App() {
     () =>
       tasks.filter(
         (task) =>
-          (task.executionStatus === "in_progress" || task.executionStatus === "ready_for_deploy") &&
-          task.verificationStatus === "unverified",
+          isReviewableTask(task) && task.verificationStatus === "unverified",
       ).length,
     [tasks],
   );

@@ -6,9 +6,15 @@ export type ExecutionStatus = TaskInstance["executionStatus"];
 export const EXECUTION_STAGE_ORDER: ExecutionStatus[] = [
   "pending",
   "in_progress",
+  "ready_for_qa",
   "ready_for_deploy",
   "completed",
 ];
+
+/** Whether a task with `status` has reached `stage` in the normal order of the work. */
+export function hasReachedStage(status: ExecutionStatus, stage: ExecutionStatus): boolean {
+  return EXECUTION_STAGE_ORDER.indexOf(status) >= EXECUTION_STAGE_ORDER.indexOf(stage);
+}
 
 export interface StageDraft {
   status: ExecutionStatus;

@@ -373,6 +373,12 @@
   color: var(--high-text);
 }
 
+.drawer-hero-status.tone-purple {
+  border-color: var(--purple-border);
+  background: var(--purple-soft);
+  color: var(--purple-text);
+}
+
 .drawer-hero-status.tone-red {
   border-color: color-mix(in srgb, var(--critical) 36%, var(--border) 64%);
   background: color-mix(in srgb, var(--critical) 10%, var(--surface) 90%);
@@ -772,8 +778,8 @@
   background: color-mix(in srgb, var(--surface-2) 86%, var(--surface) 14%);
 }
 
-.drawer-stage-track.drawer-stage-track-5 {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.drawer-stage-track.drawer-stage-track-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .drawer-stage-step.is-draft {
@@ -923,7 +929,7 @@
 }
 
 @media (max-width: 860px) {
-  .drawer-stage-track.drawer-stage-track-5 {
+  .drawer-stage-track.drawer-stage-track-6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

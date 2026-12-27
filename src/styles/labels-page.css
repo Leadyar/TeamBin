@@ -217,6 +217,8 @@
 }
 
 :root .lb-status.is-in_progress { --st: var(--info-text); --st-soft: color-mix(in srgb, var(--info) 11%, var(--surface)); }
+:root .lb-status.is-ready_for_qa { --st: var(--purple-text); --st-soft: var(--purple-soft); }
+
 :root .lb-status.is-ready_for_deploy { --st: var(--warning-text); --st-soft: var(--warning-soft); }
 :root .lb-status.is-completed { --st: var(--success-text); --st-soft: var(--success-soft); }
 :root .lb-status.is-cancelled { --st: var(--muted); text-decoration: line-through; }

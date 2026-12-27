@@ -18,6 +18,7 @@ import {
   type Team,
 } from "../../lib/tauri";
 import { intlLocale, useI18n } from "../../lib/i18n";
+import { classifyJiraStatus, countJiraBoardStages, type JiraStageFilter } from "../../lib/taskBoard";
 import { PlusIcon, SearchIcon, XIcon } from "../shared/Icons";
 import { JiraIssueCard } from "./JiraIssueCard";
 import { JiraIssuesFilterBar } from "./JiraIssuesFilterBar";
@@ -70,9 +71,7 @@ export function JiraIssuesTab({
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<JiraIssuePreview[]>([]);
   const [issueSearchQuery, setIssueSearchQuery] = useState("");
-  const [issueStatusFilter, setIssueStatusFilter] = useState<
-    "all" | "open" | "in_progress" | "ready_for_deploy" | "done"
-  >("all");
+  const [issueStatusFilter, setIssueStatusFilter] = useState<JiraStageFilter>("all");
   const [issueLinkFilter, setIssueLinkFilter] = useState<"all" | "linked" | "unlinked">("all");
   const [issueAssigneeFilter, setIssueAssigneeFilter] = useState<"all" | "assigned" | "unassigned">("all");
   const [issueKindFilter, setIssueKindFilter] = useState<"all" | "standard" | "subtask">("all");
@@ -165,10 +164,6 @@ export function JiraIssuesTab({
   };
 
   const issueCounts = useMemo(() => {
-    let open = 0;
-    let inProgress = 0;
-    let ready_for_deploy = 0;
-    let done = 0;
     let linked = 0;
     let unlinked = 0;
     let assigned = 0;
@@ -190,23 +185,9 @@ export function JiraIssuesTab({
       const isSub = isJiraSubtask(iss);
       if (isSub) subtask++;
       else standard++;
-
-      const s = (iss.status ?? "").toLowerCase();
-      if (s.includes("done") || s.includes("close") || s.includes("resolved")) {
-        done++;
-      } else if (s.includes("deploy") || s.includes("release") || s.includes("test")) {
-        ready_for_deploy++;
-      } else if (s.includes("progress") || s.includes("doing") || s.includes("review")) {
-        inProgress++;
-      } else {
-        open++;
-      }
     }
     return {
-      open,
-      inProgress,
-      ready_for_deploy,
-      done,
+      stages: countJiraBoardStages(importedIssues),
       linked,
       unlinked,
       assigned,
@@ -267,30 +248,7 @@ export function JiraIssuesTab({
         }
       }
 
-      if (issueStatusFilter !== "all") {
-        const s = (iss.status ?? "").toLowerCase();
-        if (issueStatusFilter === "done") {
-          if (!s.includes("done") && !s.includes("close") && !s.includes("resolved")) return false;
-        } else if (issueStatusFilter === "ready_for_deploy") {
-          if (!s.includes("deploy") && !s.includes("release") && !s.includes("test")) return false;
-        } else if (issueStatusFilter === "in_progress") {
-          if (!s.includes("progress") && !s.includes("doing") && !s.includes("review")) return false;
-        } else if (issueStatusFilter === "open") {
-          if (
-            s.includes("done") ||
-            s.includes("close") ||
-            s.includes("resolved") ||
-            s.includes("deploy") ||
-            s.includes("release") ||
-            s.includes("test") ||
-            s.includes("progress") ||
-            s.includes("doing") ||
-            s.includes("review")
-          ) {
-            return false;
-          }
-        }
-      }
+      if (issueStatusFilter !== "all" && classifyJiraStatus(iss.status) !== issueStatusFilter) return false;
 
       if (issueLinkFilter !== "all") {
         const isLinked = getIssueLinkedTasks(iss).length > 0;

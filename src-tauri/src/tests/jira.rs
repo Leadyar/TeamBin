@@ -803,6 +803,7 @@ async fn jira_fixture_sync_is_idempotent_redacts_secrets_and_supports_user_and_t
             assignee_ids: None,
             labels: None,
             start_at: Some("2026-10-10T08:00:00Z".to_owned()),
+            qa_at: None,
             ready_at: None,
             due_at: "2026-10-10T09:00:00Z".to_owned(),
             deadline_at: None,
@@ -1052,6 +1053,7 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
             mappings: [
                 ("1", "In Progress", "in_progress"),
                 ("2", "Ready for Release", "ready_for_deploy"),
+                ("3", "Testing", "ready_for_qa"),
             ]
             .map(|(id, name, status)| JiraStatusMappingInput {
                 jira_status_id: id.to_owned(),
@@ -1106,6 +1108,7 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
             assignee_ids: None,
             labels: None,
             start_at: None,
+            qa_at: None,
             ready_at: None,
             due_at: "2026-10-20T09:00:00Z".to_owned(),
             deadline_at: None,
@@ -1155,7 +1158,8 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
         entry("1", "2026-10-02T08:00:00.000+0000", "To Do", "In Progress"),
         entry("2", "2026-10-03T08:00:00.000+0000", "In Progress", "Ready for Release"),
         entry("3", "2026-10-04T08:00:00.000+0000", "Ready for Release", "In Progress"),
-        entry("4", "2026-10-05T08:00:00.000+0000", "In Progress", "Ready for Release"),
+        entry("4", "2026-10-04T20:00:00.000+0000", "In Progress", "Testing"),
+        entry("5", "2026-10-05T08:00:00.000+0000", "Testing", "Ready for Release"),
     ]}));
     for _ in 0..2 {
         let result = jira_sync::sync_linked_jira_tasks_with_client(
@@ -1169,6 +1173,10 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
         .unwrap();
         assert!(result.history_failed_keys.is_empty());
         assert_eq!(result.tasks[0].execution_status, "ready_for_deploy");
+        assert_eq!(
+            result.tasks[0].qa_at.as_deref(),
+            Some("2026-10-04T20:00:00+00:00")
+        );
         assert_eq!(
             result.tasks[0].start_at.as_deref(),
             Some("2026-10-02T08:00:00+00:00")
@@ -1192,6 +1200,7 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
                 "in_progress 2026-10-02",
                 "ready_for_deploy 2026-10-03",
                 "in_progress 2026-10-04",
+                "ready_for_qa 2026-10-04",
                 "ready_for_deploy 2026-10-05",
             ]
         );
@@ -1391,6 +1400,7 @@ async fn jira_create_issue_from_task_works_offline() {
             assignee_ids: Some(vec![person.id.clone()]),
             labels: None,
             start_at: None,
+            qa_at: None,
             ready_at: None,
             due_at: "2026-01-05T18:00:00Z".to_owned(),
             deadline_at: None,
@@ -1502,6 +1512,7 @@ async fn sync_linked_jira_tasks_reports_missing_local_credential_instead_of_sile
             assignee_ids: None,
             labels: None,
             start_at: None,
+            qa_at: None,
             ready_at: None,
             due_at: "2026-06-01T12:00:00Z".to_owned(),
             deadline_at: None,

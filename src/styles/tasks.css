@@ -2094,6 +2094,12 @@
   color: var(--accent);
 }
 
+.create-task-choice.status-ready-for-qa.active {
+  border-color: var(--purple-border);
+  background: var(--purple-soft);
+  color: var(--purple-text);
+}
+
 .create-task-choice.status-ready-for-deploy.active {
   border-color: var(--warning-border);
   background: var(--warning-soft);

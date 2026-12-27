@@ -148,6 +148,7 @@ export function TodayView({
       if (
         saved === "open" ||
         saved === "in_progress" ||
+        saved === "ready_for_qa" ||
         saved === "ready_for_deploy" ||
         saved === "done" ||
         saved === "all"
@@ -418,6 +419,11 @@ export function TodayView({
         dotClass: "task-board-dot-progress",
       },
       {
+        id: "ready_for_qa" as const,
+        label: t(($) => $.today.boardStages.ready_for_qa),
+        dotClass: "task-board-dot-ready-for-qa",
+      },
+      {
         id: "ready_for_deploy" as const,
         label: t(($) => $.today.boardStages.ready_for_deploy),
         dotClass: "task-board-dot-ready-for-deploy",
@@ -481,14 +487,16 @@ export function TodayView({
     [activeStage, stageOptions, t(($) => $.today.boardStages.open)],
   );
 
-  const isReorderable = activeStage === "open" || activeStage === "in_progress" || activeStage === "ready_for_deploy";
+  const isReorderable =
+    activeStage === "open" ||
+    activeStage === "in_progress" ||
+    activeStage === "ready_for_qa" ||
+    activeStage === "ready_for_deploy";
   const allReorderableIds = useMemo(
     () =>
-      activeStage === "in_progress"
-        ? tasks.filter((task) => task.executionStatus === "in_progress").map((task) => task.id)
-        : activeStage === "ready_for_deploy"
-          ? tasks.filter((task) => task.executionStatus === "ready_for_deploy").map((task) => task.id)
-          : tasks.filter((task) => task.executionStatus === "pending").map((task) => task.id),
+      tasks
+        .filter((task) => task.executionStatus === (activeStage === "open" ? "pending" : activeStage))
+        .map((task) => task.id),
     [activeStage, tasks],
   );
 

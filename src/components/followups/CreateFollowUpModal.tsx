@@ -166,6 +166,8 @@ export function CreateFollowUpModal({
     switch (status) {
       case "in_progress":
         return t(($) => $.followupsHub.stageInProgress);
+      case "ready_for_qa":
+        return t(($) => $.badges.execution.ready_for_qa);
       case "ready_for_deploy":
         return t(($) => $.followupsHub.statusReadyTask);
       case "completed":
@@ -183,6 +185,7 @@ export function CreateFollowUpModal({
         return "amber";
       case "completed":
         return "green";
+      case "ready_for_qa":
       case "ready_for_deploy":
         return "blue";
       default:

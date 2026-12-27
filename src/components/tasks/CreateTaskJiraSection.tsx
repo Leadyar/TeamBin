@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { JiraIssueForTask, JiraIssueRecord } from "../../lib/tauri/jira";
-import { classifyJiraStatus } from "../../lib/taskBoard";
+import { classifyJiraStatus, countJiraBoardStages } from "../../lib/taskBoard";
 import { useI18n } from "../../lib/i18n";
 import { LinkPickerForm } from "../shared/LinkPickerForm";
 import { CheckIcon, JiraIcon, XIcon } from "../shared/Icons";
@@ -32,20 +32,7 @@ export function CreateTaskJiraSection({
   const { t } = useI18n();
   const [statusFilter, setStatusFilter] = useState("all");
 
-  const counts = useMemo(() => {
-    let open = 0;
-    let inProgress = 0;
-    let readyForDeploy = 0;
-    let done = 0;
-    for (const iss of jiraIssues) {
-      const stage = classifyJiraStatus(iss.status);
-      if (stage === "completed") done++;
-      else if (stage === "ready_for_deploy") readyForDeploy++;
-      else if (stage === "in_progress") inProgress++;
-      else open++;
-    }
-    return { open, inProgress, readyForDeploy, done };
-  }, [jiraIssues]);
+  const counts = useMemo(() => countJiraBoardStages(jiraIssues), [jiraIssues]);
 
   if (!isOpen && !loadedJiraIssue) {
     return null;
@@ -146,24 +133,14 @@ export function CreateTaskJiraSection({
               filters={[
                 { id: "all", label: t(($) => $.common.all), count: jiraIssues.length },
                 { id: "open", label: t(($) => $.drawer.filterOpen), count: counts.open },
-                { id: "in_progress", label: t(($) => $.drawer.filterInProgress), count: counts.inProgress },
-                {
-                  id: "ready_for_deploy",
-                  label: t(($) => $.drawer.filterDeployment),
-                  count: counts.readyForDeploy,
-                },
-                { id: "done", label: t(($) => $.drawer.filterDone), count: counts.done },
+                { id: "in_progress", label: t(($) => $.drawer.filterInProgress), count: counts.in_progress },
+                { id: "ready_for_qa", label: t(($) => $.badges.execution.ready_for_qa), count: counts.ready_for_qa },
+                { id: "ready_for_deploy", label: t(($) => $.drawer.filterDeployment), count: counts.ready_for_deploy },
+                { id: "completed", label: t(($) => $.drawer.filterDone), count: counts.completed },
               ]}
               activeFilter={statusFilter}
               onFilterChange={setStatusFilter}
-              matchesFilter={(issue, filterId) => {
-                const stage = classifyJiraStatus(issue.status);
-                if (filterId === "done") return stage === "completed";
-                if (filterId === "ready_for_deploy") return stage === "ready_for_deploy";
-                if (filterId === "in_progress") return stage === "in_progress";
-                if (filterId === "open") return stage === "open";
-                return true;
-              }}
+              matchesFilter={(issue, filterId) => filterId === "all" || classifyJiraStatus(issue.status) === filterId}
               renderItem={(issue) => (
                 <>
                   <div className="link-picker-row-head">

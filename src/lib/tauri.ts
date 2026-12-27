@@ -90,12 +90,19 @@ export type TaskInstance = {
   assigneeId: string | null;
   assigneeIds?: string | string[];
   startAt?: string | null;
+  qaAt?: string | null;
   readyAt?: string | null;
   originalDueAt: string;
   dueAt: string;
   deadlineAt: string | null;
   completedAt?: string | null;
-  executionStatus: "pending" | "in_progress" | "ready_for_deploy" | "completed" | "cancelled";
+  executionStatus:
+    | "pending"
+    | "in_progress"
+    | "ready_for_qa"
+    | "ready_for_deploy"
+    | "completed"
+    | "cancelled";
   verificationStatus: "unverified" | "approved" | "rejected";
   importance: ImportanceLevel;
   outcomeVisibility: OutcomeVisibility;
@@ -1231,10 +1238,11 @@ export function quickCreateTask(input: {
   assigneeIds?: string[] | null;
   labels?: string[];
   startAt?: string | null;
+  qaAt?: string | null;
   readyAt?: string | null;
   dueAt: string;
   deadlineAt?: string | null;
-  executionStatus?: "pending" | "in_progress" | "ready_for_deploy" | "completed";
+  executionStatus?: Exclude<TaskInstance["executionStatus"], "cancelled">;
   importance?: ImportanceLevel;
   outcomeVisibility?: OutcomeVisibility;
   createdAt?: string | null;
@@ -1251,6 +1259,7 @@ export function quickCreateTask(input: {
       ...(input.assigneeIds !== undefined ? { assigneeIds: input.assigneeIds } : {}),
       ...(input.labels !== undefined ? { labels: input.labels } : {}),
       ...(input.startAt !== undefined ? { startAt: input.startAt } : {}),
+      ...(input.qaAt !== undefined ? { qaAt: input.qaAt } : {}),
       ...(input.readyAt !== undefined ? { readyAt: input.readyAt } : {}),
       dueAt: input.dueAt,
       ...(input.deadlineAt !== undefined ? { deadlineAt: input.deadlineAt } : {}),

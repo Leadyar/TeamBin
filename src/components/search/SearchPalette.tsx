@@ -770,5 +770,5 @@ function screenHint(id: ScreenId, t: Translate): string | null {
 }
 
 function isExecutionStatus(value: string): value is TaskInstance["executionStatus"] {
-  return ["pending", "in_progress", "ready_for_deploy", "completed", "cancelled"].includes(value);
+  return ["pending", "in_progress", "ready_for_qa", "ready_for_deploy", "completed", "cancelled"].includes(value);
 }

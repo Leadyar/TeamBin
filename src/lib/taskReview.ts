@@ -7,7 +7,10 @@ import {
 import type { TaskJiraLink } from "./tauri/jira";
 
 export type ReviewFilterTab = "unverified" | "rejected" | "approved" | "all";
-export type ReviewStageFilter = "all" | "ready_for_deploy" | "in_progress";
+/** The stages that need a review, the one closest to release first. */
+export const REVIEW_STAGES = ["ready_for_deploy", "ready_for_qa", "in_progress"] as const;
+export type ReviewStage = (typeof REVIEW_STAGES)[number];
+export type ReviewStageFilter = "all" | ReviewStage;
 export type ReviewImportanceFilter = "all" | ImportanceLevel;
 export type ReviewSortBy = "smart" | "due_asc" | "importance_desc";
 
@@ -39,11 +42,15 @@ const VERIFICATION_WEIGHT: Record<TaskInstance["verificationStatus"], number> = 
 };
 
 /**
- * Only active tasks that are `in_progress` or `ready_for_deploy` need review.
+ * Only active tasks (see {@link REVIEW_STAGES}) need review.
  * Completed, cancelled, and pending tasks are excluded.
  */
 export function isReviewableTask(task: Pick<TaskInstance, "executionStatus">): boolean {
-  return task.executionStatus === "in_progress" || task.executionStatus === "ready_for_deploy";
+  return stageOrder(task) >= 0;
+}
+
+function stageOrder(task: Pick<TaskInstance, "executionStatus">): number {
+  return REVIEW_STAGES.indexOf(task.executionStatus as ReviewStage);
 }
 
 export function sortReviewableTasks(
@@ -65,14 +72,14 @@ export function sortReviewableTasks(
       const impDiff = (IMPORTANCE_WEIGHT[b.importance] ?? 2) - (IMPORTANCE_WEIGHT[a.importance] ?? 2);
       if (impDiff !== 0) return impDiff;
       if (a.executionStatus !== b.executionStatus) {
-        return a.executionStatus === "ready_for_deploy" ? -1 : 1;
+        return stageOrder(a) - stageOrder(b);
       }
       return (a.dueAt || a.createdAt).localeCompare(b.dueAt || b.createdAt);
     }
 
-    // 1. ready_for_deploy before in_progress
+    // 1. The stage closest to release first
     if (a.executionStatus !== b.executionStatus) {
-      return a.executionStatus === "ready_for_deploy" ? -1 : 1;
+      return stageOrder(a) - stageOrder(b);
     }
     // 2. Unfinished work: the nearest due date first, so that nothing runs late unseen
     if (a.executionStatus === "in_progress") {

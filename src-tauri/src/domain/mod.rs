@@ -62,7 +62,7 @@ pub fn parse_due_at(value: &str) -> Result<DateTime<Utc>, AppError> {
 pub fn validate_execution_transition(from: &str, to: &str) -> Result<(), AppError> {
     let valid = matches!(
         to,
-        "pending" | "in_progress" | "ready_for_deploy" | "completed" | "cancelled"
+        "pending" | "in_progress" | "ready_for_qa" | "ready_for_deploy" | "completed" | "cancelled"
     );
     if !valid {
         return Err(AppError::InvalidInput(format!(
@@ -71,7 +71,7 @@ pub fn validate_execution_transition(from: &str, to: &str) -> Result<(), AppErro
     }
     let allowed = matches!(
         from,
-        "pending" | "in_progress" | "ready_for_deploy" | "completed" | "cancelled"
+        "pending" | "in_progress" | "ready_for_qa" | "ready_for_deploy" | "completed" | "cancelled"
     );
     if allowed {
         Ok(())

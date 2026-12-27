@@ -12,6 +12,7 @@ import { dateKeyInTimezone } from "./format";
 export type TaskBoardStage =
   | "open"
   | "in_progress"
+  | "ready_for_qa"
   | "ready_for_deploy"
   | "planned"
   | "completed"
@@ -20,10 +21,18 @@ export type TaskBoardStage =
 
 export type TaskBoardFilter = "all" | TaskBoardStage;
 
+const ACTIVE_BOARD_STAGES: ReadonlySet<TaskBoardStage> = new Set([
+  "open",
+  "in_progress",
+  "ready_for_qa",
+  "ready_for_deploy",
+]);
+
 export const TASK_BOARD_FILTERS: readonly TaskBoardFilter[] = [
   "all",
   "open",
   "in_progress",
+  "ready_for_qa",
   "ready_for_deploy",
   "planned",
   "completed",
@@ -48,9 +57,11 @@ export function getTaskBoardStage(
     return completedKey === todayKey ? "completed" : "archived";
   }
   if (task.executionStatus === "cancelled") return "cancelled";
-  // Deployment control is date-independent: future deployment tasks stay in
-  // the Deployment tab so their planned deploy time can be reviewed in advance.
-  if (task.executionStatus === "ready_for_deploy") return "ready_for_deploy";
+  // Handoffs are date-independent: a task that waits for QA or release stays in
+  // that tab even when it is planned for later, so nobody overlooks it.
+  if (task.executionStatus === "ready_for_qa" || task.executionStatus === "ready_for_deploy") {
+    return task.executionStatus;
+  }
 
   if (taskPlannedDateKey(task, workspaceTimezone) > todayKey) {
     return "planned";
@@ -66,7 +77,7 @@ export function isTaskInBoardFilter(
 ): boolean {
   const stage = getTaskBoardStage(task, workspaceTimezone, todayKey);
   if (filter === "all") {
-    return stage === "open" || stage === "in_progress" || stage === "ready_for_deploy";
+    return ACTIVE_BOARD_STAGES.has(stage);
   }
   return stage === filter;
 }
@@ -82,6 +93,7 @@ export function countTaskBoardFilters(
     all: 0,
     open: 0,
     in_progress: 0,
+    ready_for_qa: 0,
     ready_for_deploy: 0,
     planned: 0,
     completed: 0,
@@ -92,7 +104,7 @@ export function countTaskBoardFilters(
   for (const task of tasks) {
     const stage = getTaskBoardStage(task, workspaceTimezone, todayKey);
     counts[stage] += 1;
-    if (stage === "open" || stage === "in_progress" || stage === "ready_for_deploy") {
+    if (ACTIVE_BOARD_STAGES.has(stage)) {
       counts.all += 1;
     }
   }
@@ -100,7 +112,18 @@ export function countTaskBoardFilters(
   return counts;
 }
 
-export type JiraBoardStage = "open" | "in_progress" | "ready_for_deploy" | "completed";
+export type JiraBoardStage = "open" | "in_progress" | "ready_for_qa" | "ready_for_deploy" | "completed";
+
+export type JiraStageFilter = "all" | JiraBoardStage;
+
+/** How many issues are in each stage, by their Jira status name. */
+export function countJiraBoardStages(
+  issues: readonly { status?: string | null }[],
+): Record<JiraBoardStage, number> {
+  const counts = { open: 0, in_progress: 0, ready_for_qa: 0, ready_for_deploy: 0, completed: 0 };
+  for (const issue of issues) counts[classifyJiraStatus(issue.status)] += 1;
+  return counts;
+}
 
 export function classifyJiraStatus(rawStatus?: string | null): JiraBoardStage {
   if (!rawStatus) return "open";
@@ -112,18 +135,18 @@ export function classifyJiraStatus(rawStatus?: string | null): JiraBoardStage {
     s === "deployment" ||
     s === "deploying" ||
     s === "deployed" ||
-    s.includes("deployment") ||
-    s.includes("deploy")
+    s.includes("deploy") ||
+    s.includes("ready to release") ||
+    s.includes("ready for release")
   ) {
     return "ready_for_deploy";
   }
+  if (/\b(qa|test|tests|testing)\b/.test(s)) return "ready_for_qa";
   if (
     s === "in progress" ||
     s.includes("progress") ||
     s.includes("dev") ||
     s.includes("review") ||
-    s.includes("qa") ||
-    s.includes("test") ||
     s.includes("wip") ||
     s.includes("doing") ||
     // Matches remote Jira data written in English or Persian; not UI text, so it stays out of the catalogs.

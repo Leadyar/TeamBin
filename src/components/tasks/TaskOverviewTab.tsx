@@ -65,7 +65,6 @@ export interface TaskOverviewTabProps {
   jiraConnections: JiraConnection[];
   isSyncingLinkedJira?: boolean;
   statusPrompt: TaskVerificationStatus | "cancelled" | null;
-  deploymentAt?: string | null;
 
   onTransitionExecution: (
     targetStatus: TaskExecutionStatus,
@@ -101,7 +100,6 @@ export function TaskOverviewTab({
   jiraConnections,
   isSyncingLinkedJira,
   statusPrompt,
-  deploymentAt,
   onTransitionExecution,
   onVerification,
   onTemplateUpdated,
@@ -143,6 +141,7 @@ export function TaskOverviewTab({
     const existingTimestamps: Partial<Record<TaskExecutionStatus, string | null>> = {
       pending: taskExecutionStatusTimestamp("pending", task, events),
       in_progress: taskExecutionStatusTimestamp("in_progress", task, events),
+      ready_for_qa: taskExecutionStatusTimestamp("ready_for_qa", task, events),
       ready_for_deploy: taskExecutionStatusTimestamp("ready_for_deploy", task, events),
       completed: taskExecutionStatusTimestamp("completed", task, events),
       cancelled: taskExecutionStatusTimestamp("cancelled", task, events),
@@ -218,7 +217,7 @@ export function TaskOverviewTab({
             </div>
 
             <div
-              className={`drawer-stage-track drawer-stage-track-5 ${effectiveTarget === "cancelled" ? "is-cancelled" : ""}`}
+              className={`drawer-stage-track drawer-stage-track-6 ${effectiveTarget === "cancelled" ? "is-cancelled" : ""}`}
               role="group"
               aria-label={t(($) => $.drawer.executionStatus)}
             >
@@ -230,21 +229,17 @@ export function TaskOverviewTab({
                       ? "tone-green"
                       : effectiveTarget === "in_progress"
                         ? "tone-teal"
-                        : effectiveTarget === "ready_for_deploy"
-                          ? "tone-amber"
-                          : "tone-neutral"
+                        : effectiveTarget === "ready_for_qa"
+                          ? "tone-purple"
+                          : effectiveTarget === "ready_for_deploy"
+                            ? "tone-amber"
+                            : "tone-neutral"
                 }`}
                 style={{
                   width:
                     effectiveTarget === "cancelled"
                       ? "100%"
-                      : effectiveIndex === 3
-                        ? "80%"
-                        : effectiveIndex === 2
-                          ? "60%"
-                          : effectiveIndex === 1
-                            ? "40%"
-                            : "20%",
+                      : `${((effectiveIndex + 1) / allStageButtons.length) * 100}%`,
                 }}
               />
               {allStageButtons.map(({ status, label, tone }, idx) => {

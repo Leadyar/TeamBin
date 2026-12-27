@@ -8,6 +8,16 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Ready for QA status (2026-12-28)
+
+- New: a task can be "Ready for QA", between "In progress" and "Ready for release", so
+  testing time is separate from development time. The status is on the Today board, in the
+  widget, in task reviews, in filters, and in the Jira status mapping.
+- "Deployment" is now called "Ready for release".
+- To measure testing for linked tasks, open the Jira settings and map your test statuses
+  to "Ready for QA".
+- Update every paired device. An older version cannot sync with this one.
+
 ### Correct stage times for tasks (2026-12-28)
 
 - Fixed: the status history of Jira issues never loaded on Jira Data Center, so a linked

@@ -63,7 +63,7 @@ import {
 import { analyzeTaskDeadline } from "../../lib/deadline";
 import { taskPlannedDateKey } from "../../lib/taskDate";
 import { taskExecutionStatusTimestamp } from "../../lib/taskTimeline";
-import { classifyJiraStatus } from "../../lib/taskBoard";
+import { classifyJiraStatus, type JiraStageFilter } from "../../lib/taskBoard";
 import { EntryKindBadge, ImportanceBadge } from "../shared/Badges";
 import { DatePicker } from "../shared/DatePicker";
 import { TimePicker } from "../shared/TimePicker";
@@ -142,7 +142,7 @@ type TaskDetailDrawerProps = {
   isSyncingLinkedJira?: boolean;
 };
 
-type SemanticTone = "neutral" | "teal" | "green" | "amber" | "red";
+type SemanticTone = "neutral" | "teal" | "purple" | "green" | "amber" | "red";
 
 function reviewOutcomeTone(outcome: Review["outcome"]): SemanticTone {
   if (outcome === "approved") return "green";
@@ -252,9 +252,7 @@ export function TaskDetailDrawer({
   const [selectedJiraIssueId, setSelectedJiraIssueId] = useState<string>("");
   const [jiraLinkNote, setJiraLinkNote] = useState("");
   const [jiraSearchQuery, setJiraSearchQuery] = useState("");
-  const [jiraStatusFilter, setJiraStatusFilter] = useState<
-    "all" | "in_progress" | "ready_for_deploy" | "open" | "done"
-  >("open");
+  const [jiraStatusFilter, setJiraStatusFilter] = useState<JiraStageFilter>("open");
   const [jiraPickerPage, setJiraPickerPage] = useState(1);
   const JIRA_PICKER_PAGE_SIZE = 10;
   const [isLinkingJira, setIsLinkingJira] = useState(false);
@@ -283,32 +281,11 @@ export function TaskDetailDrawer({
     [jiraIssues, selectedJiraIssueId],
   );
 
-  const jiraIssueCounts = useMemo(() => {
-    let open = 0;
-    let inProgress = 0;
-    let readyForDeploy = 0;
-    let done = 0;
-    for (const issue of jiraIssues) {
-      const stage = classifyJiraStatus(issue.status);
-      if (stage === "open") open++;
-      else if (stage === "in_progress") inProgress++;
-      else if (stage === "ready_for_deploy") readyForDeploy++;
-      else if (stage === "completed") done++;
-    }
-    return { open, inProgress, ready_for_deploy: readyForDeploy, done };
-  }, [jiraIssues]);
-
   const filteredJiraIssues = useMemo(() => {
     const q = jiraSearchQuery.trim().toLowerCase();
     return jiraIssues.filter((issue) => {
       // Status filter coordinated with task board
-      if (jiraStatusFilter !== "all") {
-        const stage = classifyJiraStatus(issue.status);
-        if (jiraStatusFilter === "open" && stage !== "open") return false;
-        if (jiraStatusFilter === "in_progress" && stage !== "in_progress") return false;
-        if (jiraStatusFilter === "ready_for_deploy" && stage !== "ready_for_deploy") return false;
-        if (jiraStatusFilter === "done" && stage !== "completed") return false;
-      }
+      if (jiraStatusFilter !== "all" && classifyJiraStatus(issue.status) !== jiraStatusFilter) return false;
 
       // Query search
       if (!q) return true;
@@ -942,6 +919,7 @@ export function TaskDetailDrawer({
   }> = [
     { status: "pending", label: t(($) => $.badges.execution.pending), tone: "neutral" },
     { status: "in_progress", label: t(($) => $.badges.execution.in_progress), tone: "teal" },
+    { status: "ready_for_qa", label: t(($) => $.badges.execution.ready_for_qa), tone: "purple" },
     { status: "ready_for_deploy", label: t(($) => $.badges.execution.ready_for_deploy), tone: "amber" },
     { status: "completed", label: t(($) => $.badges.execution.completed), tone: "green" },
   ];
@@ -952,19 +930,9 @@ export function TaskDetailDrawer({
     ["rejected", t(($) => $.badges.verification.rejected), "red"],
   ];
 
-  const workflowIndex: number =
-    task.executionStatus === "completed"
-      ? 3
-      : task.executionStatus === "in_progress"
-        ? 1
-        : task.executionStatus === "ready_for_deploy"
-          ? 2
-          : task.executionStatus === "pending"
-            ? 0
-            : -1;
+  const workflowIndex = workflowStages.findIndex((stage) => stage.status === task.executionStatus);
   const isCancelled = task.executionStatus === "cancelled";
   const isAllDone = task.executionStatus === "completed" && task.verificationStatus === "approved";
-  const deploymentAt = taskExecutionStatusTimestamp("ready_for_deploy", task, events);
 
   const qualityCount = reviews.length + taskObservations.length;
   const taskAssigneeNames = getTaskAssigneeIds(task)
@@ -1100,7 +1068,7 @@ export function TaskDetailDrawer({
                 className={`priority-dot priority-dot-${task.importance}`}
                 title={t(($) => $.badges.importance[task.importance])}
               />
-              <span className={`drawer-hero-status tone-${task.executionStatus === "completed" ? "green" : task.executionStatus === "cancelled" ? "red" : task.executionStatus === "in_progress" ? "teal" : task.executionStatus === "ready_for_deploy" ? "amber" : "neutral"}`}>
+              <span className={`drawer-hero-status tone-${isCancelled ? "red" : workflowStages[workflowIndex].tone}`}>
                 <ExecutionStatusIcon status={task.executionStatus} size={12} />
                 {executionLabel}
               </span>
@@ -1334,7 +1302,6 @@ export function TaskDetailDrawer({
                 jiraConnections={jiraConnections}
                 isSyncingLinkedJira={isSyncingLinkedJira}
                 statusPrompt={statusPrompt}
-                deploymentAt={deploymentAt}
                 onTransitionExecution={async (targetStatus, stages, cancellationReason) => {
                   if (!task) return;
                   try {

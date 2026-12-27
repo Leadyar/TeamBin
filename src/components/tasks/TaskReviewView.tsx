@@ -40,6 +40,7 @@ import {
   type ReviewImportanceFilter,
   type ReviewSortBy,
   type ReviewStageFilter,
+  REVIEW_STAGES,
 } from "../../lib/taskReview";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { FilterIcon, RotateCcwIcon, SearchIcon, XIcon } from "../shared/Icons";
@@ -401,7 +402,7 @@ export function TaskReviewView({
 
   const isLate = (task: TaskInstance) => (daysLeftOf(task) ?? 0) < 0;
 
-  const groups = (["ready_for_deploy", "in_progress"] as const)
+  const groups = REVIEW_STAGES
     .map((stage) => ({ stage, items: sortedTasks.filter((task) => task.executionStatus === stage) }))
     .filter((group) => group.items.length > 0);
 
@@ -574,8 +575,11 @@ export function TaskReviewView({
               onChange={(e) => setStageFilter(e.target.value as ReviewStageFilter)}
             >
               <option value="all">{t(($) => $.reviewsHub.stageAll)}</option>
-              <option value="ready_for_deploy">{t(($) => $.reviewsHub.stageReadyForDeploy)}</option>
-              <option value="in_progress">{t(($) => $.reviewsHub.stageInProgress)}</option>
+              {REVIEW_STAGES.map((stage) => (
+                <option key={stage} value={stage}>
+                  {t(($) => $.badges.execution[stage])}
+                </option>
+              ))}
             </select>
             <select
               className="quiet-select"
@@ -659,16 +663,16 @@ export function TaskReviewView({
               <div key={group.stage} className={`rv-group is-${group.stage}`}>
                 <header className="rv-group-head">
                   <h2>
-                    {group.stage === "ready_for_deploy"
-                      ? t(($) => $.reviewsHub.stageReadyForDeploy)
-                      : t(($) => $.reviewsHub.stageInProgress)}{" "}
+                    {t(($) => $.badges.execution[group.stage])}{" "}
                     <span className="rv-group-count">{numFmt.format(group.items.length)}</span>
                   </h2>
                   {activeTab === "unverified" && (
                     <p>
                       {group.stage === "ready_for_deploy"
                         ? t(($) => $.reviewsHub.readyHint)
-                        : t(($) => $.reviewsHub.progressHint)}
+                        : group.stage === "ready_for_qa"
+                          ? t(($) => $.reviewsHub.qaHint)
+                          : t(($) => $.reviewsHub.progressHint)}
                     </p>
                   )}
                 </header>

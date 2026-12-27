@@ -10,7 +10,8 @@ import type {
   Team,
 } from "../../lib/tauri";
 import type { JiraIssueForTask, JiraIssueRecord, TaskJiraLink } from "../../lib/tauri/jira";
-import { quickCreateTask } from "../../lib/tauri";
+import {
+  type TaskInstance, quickCreateTask } from "../../lib/tauri";
 import { createTaskJiraLink, jiraGetIssueForTask, listJiraIssues } from "../../lib/tauri/jira";
 import {
   addDaysToDateKey,
@@ -29,6 +30,7 @@ import { CreateTaskTimingSection } from "./CreateTaskTimingSection";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { RichDescriptionEditor } from "../shared/RichDescription";
 import { classifyJiraStatus } from "../../lib/taskBoard";
+import { hasReachedStage } from "../../lib/taskTransition";
 import {
   AlertIcon,
   CheckIcon,
@@ -70,7 +72,7 @@ export type CreateTaskModalProps = {
   taskLabels?: TaskLabel[];
 };
 
-type InitialExecutionStatus = "pending" | "in_progress" | "ready_for_deploy" | "completed";
+type InitialExecutionStatus = Exclude<TaskInstance["executionStatus"], "cancelled">;
 
 const INITIAL_STATUS_OPTIONS: Array<{
   id: InitialExecutionStatus;
@@ -78,6 +80,7 @@ const INITIAL_STATUS_OPTIONS: Array<{
 }> = [
   { id: "pending", toneClass: "status-pending" },
   { id: "in_progress", toneClass: "status-progress" },
+  { id: "ready_for_qa", toneClass: "status-ready-for-qa" },
   { id: "ready_for_deploy", toneClass: "status-ready-for-deploy" },
   { id: "completed", toneClass: "status-completed" },
 ];
@@ -143,6 +146,7 @@ export function CreateTaskModal({
   const [customTimestampsEnabled, setCustomTimestampsEnabled] = useState(false);
   const [customCreatedAt, setCustomCreatedAt] = useState(() => toLocalDateTimeInput(new Date()));
   const [customStartAt, setCustomStartAt] = useState("");
+  const [customQaAt, setCustomQaAt] = useState("");
   const [customReadyAt, setCustomReadyAt] = useState("");
   const [customCompletedAt, setCustomCompletedAt] = useState(() => toLocalDateTimeInput(new Date()));
   const [importance, setImportance] = useState<ImportanceLevel>("medium");
@@ -158,28 +162,6 @@ export function CreateTaskModal({
   const [jiraFetchError, setJiraFetchError] = useState<string | null>(null);
   const [loadedJiraIssue, setLoadedJiraIssue] = useState<JiraIssueForTask | null>(null);
   const [isJiraSectionOpen, setIsJiraSectionOpen] = useState(Boolean(initialJiraIssue));
-
-  function handleCustomReadyAtChange(val: string) {
-    setCustomReadyAt(val);
-    if (initialStatus === "completed" && customCompletedAt && val) {
-      const readyTime = Date.parse(val);
-      const completedTime = Date.parse(customCompletedAt);
-      if (!isNaN(readyTime) && !isNaN(completedTime) && readyTime > completedTime) {
-        setCustomCompletedAt(val);
-      }
-    }
-  }
-
-  function handleCustomCompletedAtChange(val: string) {
-    setCustomCompletedAt(val);
-    if (customReadyAt && val) {
-      const readyTime = Date.parse(customReadyAt);
-      const completedTime = Date.parse(val);
-      if (!isNaN(readyTime) && !isNaN(completedTime) && readyTime > completedTime) {
-        setCustomReadyAt(val);
-      }
-    }
-  }
 
   useEffect(() => {
     if (!isOpen || !isJiraSectionOpen || loadedJiraIssue) return;
@@ -240,6 +222,7 @@ export function CreateTaskModal({
       setCustomTimestampsEnabled(status !== "pending" || Boolean(res.createdAt));
       setCustomCreatedAt(localInput(res.createdAt) || toLocalDateTimeInput(new Date()));
       setCustomStartAt(localInput(res.startAt));
+      setCustomQaAt(localInput(res.qaAt));
       setCustomReadyAt(localInput(res.readyAt));
       setCustomCompletedAt(localInput(res.completedAt) || toLocalDateTimeInput(new Date()));
 
@@ -271,15 +254,7 @@ export function CreateTaskModal({
     const initialMapped = initialJiraIssue?.status
       ? classifyJiraStatus(initialJiraIssue.status)
       : "pending";
-    setInitialStatus(
-      initialMapped === "completed"
-        ? "completed"
-        : initialMapped === "ready_for_deploy"
-          ? "ready_for_deploy"
-          : initialMapped === "in_progress"
-            ? "in_progress"
-            : "pending",
-    );
+    setInitialStatus(initialMapped === "open" ? "pending" : initialMapped);
     setImportance("medium");
     setVisibility("observable");
     setAdvancedOpen(false);
@@ -294,6 +269,7 @@ export function CreateTaskModal({
     setCustomTimestampsEnabled(Boolean(createdLocal));
     setCustomCreatedAt(createdLocal || nowLocal);
     setCustomStartAt("");
+    setCustomQaAt("");
     setCustomReadyAt("");
     setCustomCompletedAt(nowLocal);
 
@@ -360,10 +336,12 @@ export function CreateTaskModal({
         customTimestampsEnabled && initialStatus !== "pending" && customStartAt
           ? localDateTimeToIso(customStartAt)
           : null;
+      const qaAtIso =
+        customTimestampsEnabled && hasReachedStage(initialStatus, "ready_for_qa") && customQaAt
+          ? localDateTimeToIso(customQaAt)
+          : null;
       const readyAtIso =
-        (initialStatus === "ready_for_deploy" || initialStatus === "completed") &&
-        customTimestampsEnabled &&
-        customReadyAt
+        customTimestampsEnabled && hasReachedStage(initialStatus, "ready_for_deploy") && customReadyAt
           ? localDateTimeToIso(customReadyAt)
           : null;
       const completedAtIso =
@@ -373,7 +351,7 @@ export function CreateTaskModal({
             : new Date().toISOString()
           : null;
 
-      const timestampValues = [createdAtIso, startAtIso, readyAtIso, completedAtIso]
+      const timestampValues = [createdAtIso, startAtIso, qaAtIso, readyAtIso, completedAtIso]
         .filter((value): value is string => Boolean(value))
         .map((value) => Date.parse(value));
       if (
@@ -393,6 +371,7 @@ export function CreateTaskModal({
         assigneeIds: selectedAssigneeIds.length > 0 ? selectedAssigneeIds : null,
         labels: selectedLabel.trim() ? [selectedLabel.trim()] : [],
         startAt: startAtIso,
+        qaAt: qaAtIso,
         readyAt: readyAtIso,
         dueAt: dateKeyToDueIso(dueDateKey, 17, 0),
         deadlineAt: hasDeadline ? dateKeyToDueIso(deadlineDateKey, 18, 0) : null,
@@ -446,6 +425,9 @@ export function CreateTaskModal({
     const now = toLocalDateTimeInput(new Date());
     if (statusId === "in_progress") {
       setCustomStartAt((current) => current || now);
+    } else if (statusId === "ready_for_qa") {
+      setCustomTimestampsEnabled(true);
+      setCustomQaAt((current) => current || now);
     } else if (statusId === "ready_for_deploy") {
       setCustomTimestampsEnabled(true);
       setCustomReadyAt((current) => current || now);
@@ -461,6 +443,8 @@ export function CreateTaskModal({
         return t(($) => $.createTaskModal.statusPending);
       case "in_progress":
         return t(($) => $.createTaskModal.statusInProgress);
+      case "ready_for_qa":
+        return t(($) => $.badges.execution.ready_for_qa);
       case "ready_for_deploy":
         return t(($) => $.createTaskModal.statusDeployment);
       case "completed":
@@ -811,9 +795,11 @@ export function CreateTaskModal({
               customStartAt={customStartAt}
               onCustomStartAtChange={setCustomStartAt}
               customReadyAt={customReadyAt}
-              onCustomReadyAtChange={handleCustomReadyAtChange}
+              onCustomReadyAtChange={setCustomReadyAt}
+              customQaAt={customQaAt}
+              onCustomQaAtChange={setCustomQaAt}
               customCompletedAt={customCompletedAt}
-              onCustomCompletedAtChange={handleCustomCompletedAtChange}
+              onCustomCompletedAtChange={setCustomCompletedAt}
               workingHoursTimezone={resolvedTimezone}
             />
 

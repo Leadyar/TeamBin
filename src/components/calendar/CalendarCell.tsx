@@ -12,6 +12,7 @@ import {
   ClockIcon,
   FlagIcon,
   JiraIcon,
+  ClipboardCheckIcon,
   RocketIcon,
   SkipForwardIcon,
   PlusIcon,
@@ -202,6 +203,8 @@ export function CalendarCell({
                     <CheckIcon size={10} />
                   ) : task.executionStatus === "in_progress" ? (
                     <span className="calendar-task-active-dot" />
+                  ) : task.executionStatus === "ready_for_qa" ? (
+                    <ClipboardCheckIcon size={10} />
                   ) : task.executionStatus === "ready_for_deploy" ? (
                     <RocketIcon size={10} />
                   ) : task.executionStatus === "cancelled" ? (

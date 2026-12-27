@@ -428,7 +428,7 @@ pub async fn task_template_usage(
     Ok(sqlx::query_as::<_, TaskTemplateUsage>(
         "SELECT template_id,
                 COUNT(*) AS task_count,
-                COALESCE(SUM(CASE WHEN execution_status IN ('pending', 'in_progress', 'ready_for_deploy')
+                COALESCE(SUM(CASE WHEN execution_status NOT IN ('completed', 'cancelled')
                                   THEN 1 ELSE 0 END), 0) AS open_count,
                 MAX(due_at) AS last_due_at
          FROM task_instances WHERE workspace_id = ?
@@ -791,6 +791,7 @@ pub async fn task_list(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances
          WHERE workspace_id = ?
@@ -907,6 +908,7 @@ pub async fn task_list_range(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances
          WHERE workspace_id = ?
@@ -970,11 +972,7 @@ pub async fn quick_create_task(
         .map(|dt| dt.to_rfc3339());
     let execution_status = match input.execution_status.as_deref() {
         Some(status) => {
-            if status != "pending"
-                && status != "in_progress"
-                && status != "ready_for_deploy"
-                && status != "completed"
-            {
+            if stage_rank(status).is_none() {
                 return Err(AppError::InvalidInput(format!(
                     "unsupported initial execution status: {status}"
                 )));
@@ -1000,15 +998,18 @@ pub async fn quick_create_task(
     } else {
         None
     };
-    let ready_at = match input.ready_at.as_deref() {
-        Some(raw) if execution_status == "ready_for_deploy" || execution_status == "completed" => {
-            Some(parse_due_at(raw)?.to_rfc3339())
+    // A checkpoint counts from the stage it opens onwards.
+    let checkpoint = |stage: &str, given: Option<&str>| match given {
+        Some(raw) if stage_rank(&execution_status) >= stage_rank(stage) => {
+            Ok::<_, AppError>(Some(parse_due_at(raw)?.to_rfc3339()))
         }
-        None if execution_status == "ready_for_deploy" && input.created_at.is_none() => {
-            Some(created_at.clone())
+        None if execution_status == stage && input.created_at.is_none() => {
+            Ok(Some(created_at.clone()))
         }
-        _ => None,
+        _ => Ok(None),
     };
+    let qa_at = checkpoint("ready_for_qa", input.qa_at.as_deref())?;
+    let ready_at = checkpoint("ready_for_deploy", input.ready_at.as_deref())?;
     let completed_at = match input.completed_at.as_deref() {
         _ if execution_status != "completed" => None,
         Some(raw) => Some(parse_due_at(raw)?.to_rfc3339()),
@@ -1018,6 +1019,7 @@ pub async fn quick_create_task(
     let ordered_times = [
         Some(created_at.clone()),
         start_at.clone(),
+        qa_at.clone(),
         ready_at.clone(),
         completed_at.clone(),
     ];
@@ -1115,6 +1117,7 @@ pub async fn quick_create_task(
     let mut from_status = "pending";
     for (status, occurred_at) in [
         ("in_progress", &start_at),
+        ("ready_for_qa", &qa_at),
         ("ready_for_deploy", &ready_at),
         ("completed", &completed_at),
     ] {
@@ -1164,6 +1167,7 @@ pub async fn quick_create_task(
             assignee_ids: assignee_ids_json,
             labels_json: "[]".to_owned(),
             start_at,
+            qa_at,
             ready_at,
             original_due_at: due_at.clone(),
             due_at,
@@ -1196,6 +1200,7 @@ pub async fn task_update_meta(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances WHERE id = ? AND workspace_id = ?",
     )
@@ -1383,6 +1388,7 @@ pub async fn task_get(pool: &SqlitePool, input: TaskInput) -> Result<TaskInstanc
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances WHERE id = ? AND workspace_id = ?",
     )
@@ -1480,6 +1486,7 @@ pub async fn task_generate(
             assignee_ids: assignee_ids_json.clone(),
             labels_json: "[]".to_owned(),
             start_at: None,
+            qa_at: None,
             ready_at: None,
             original_due_at: due_at.clone(),
             due_at: due_at.clone(),
@@ -1503,6 +1510,24 @@ pub async fn task_generate(
     }
     tx.commit().await?;
     Ok(generated)
+}
+
+/// The position of a status in the normal order of the work. Cancelled has none.
+fn stage_rank(status: &str) -> Option<usize> {
+    [
+        "pending",
+        "in_progress",
+        "ready_for_qa",
+        "ready_for_deploy",
+        "completed",
+    ]
+    .iter()
+    .position(|stage| *stage == status)
+}
+
+/// Whether work on the task has started and is not finished.
+fn is_active_stage(status: &str) -> bool {
+    matches!(status, "in_progress" | "ready_for_qa" | "ready_for_deploy")
 }
 
 /// Corrects when the task entered `status`: its first entry for a stage of the
@@ -1569,6 +1594,7 @@ pub async fn task_set_execution_status(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances WHERE id = ? AND workspace_id = ?",
     )
@@ -1590,7 +1616,7 @@ pub async fn task_set_execution_status(
     } else if let Some(start) = input
         .start_at
         .as_ref()
-        .filter(|_| input.status == "in_progress" || input.status == "ready_for_deploy")
+        .filter(|_| is_active_stage(&input.status))
     {
         parse_due_at(start)?.to_rfc3339()
     } else {
@@ -1612,9 +1638,7 @@ pub async fn task_set_execution_status(
     // The start is the first move into work: rework keeps it, and reaching a
     // later stage does not reveal it.
     let start_at = match input.start_at.as_deref() {
-        Some(raw) if input.status == "in_progress" || input.status == "ready_for_deploy" => {
-            Some(parse_due_at(raw)?.to_rfc3339())
-        }
+        Some(raw) if is_active_stage(&input.status) => Some(parse_due_at(raw)?.to_rfc3339()),
         _ => task
             .start_at
             .clone()
@@ -1690,6 +1714,7 @@ pub async fn task_transition_execution(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances WHERE id = ? AND workspace_id = ?",
     )
@@ -1728,6 +1753,7 @@ pub async fn task_transition_execution(
     }
 
     let mut start_at = task.start_at.clone();
+    let mut qa_at = task.qa_at.clone();
     let mut ready_at = task.ready_at.clone();
     let mut completed_at = if input.target_status == "completed" {
         task.completed_at.clone()
@@ -1740,15 +1766,6 @@ pub async fn task_transition_execution(
         .as_deref()
         .map(|reason| serde_json::json!({ "cancellationReason": reason }).to_string());
 
-    let stage_rank = |status: &str| -> Option<usize> {
-        match status {
-            "pending" => Some(0),
-            "in_progress" => Some(1),
-            "ready_for_deploy" => Some(2),
-            "completed" => Some(3),
-            _ => None,
-        }
-    };
     let current_rank = stage_rank(&task.execution_status);
     let is_forward_or_edit = matches!(
         (current_rank, stage_rank(&input.target_status)),
@@ -1808,6 +1825,7 @@ pub async fn task_transition_execution(
 
         match stage_status.as_str() {
             "in_progress" if passed || start_at.is_none() => start_at = Some(occurred_iso),
+            "ready_for_qa" if passed || qa_at.is_none() => qa_at = Some(occurred_iso),
             "ready_for_deploy" if passed || ready_at.is_none() => ready_at = Some(occurred_iso),
             "completed" => completed_at = Some(occurred_iso),
             _ => {}
@@ -1830,6 +1848,7 @@ pub async fn task_transition_execution(
     Ok(TaskInstance {
         execution_status: input.target_status,
         start_at,
+        qa_at,
         ready_at,
         completed_at,
         ..task
@@ -1845,6 +1864,7 @@ pub async fn task_set_verification_status(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances WHERE id = ? AND workspace_id = ?",
     )
@@ -1899,6 +1919,7 @@ pub async fn task_postpone(
         "SELECT id, workspace_id, template_id, checklist_instance_id, assignee_id, assignee_ids, labels_json,
                 start_at, original_due_at, due_at, deadline_at, completed_at, execution_status, verification_status,
                 importance, outcome_visibility, sort_order, created_at,
+                (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_qa' ORDER BY occurred_at ASC LIMIT 1) AS qa_at,
                 (SELECT occurred_at FROM task_events WHERE task_instance_id = task_instances.id AND to_execution_status = 'ready_for_deploy' ORDER BY occurred_at ASC LIMIT 1) AS ready_at
          FROM task_instances WHERE id = ? AND workspace_id = ?",
     )

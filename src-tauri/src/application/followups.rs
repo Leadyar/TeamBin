@@ -232,6 +232,7 @@ fn build_follow_up_quick_create_input(
         assignee_ids: assignee_person_id.map(|id| vec![id]),
         labels: None,
         start_at: None,
+        qa_at: None,
         ready_at: None,
         due_at: due_at.unwrap_or_else(|| Utc::now().to_rfc3339()),
         deadline_at: None,

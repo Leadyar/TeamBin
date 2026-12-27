@@ -95,6 +95,7 @@ describe("task board stage derivation", () => {
       all: 2,
       open: 1,
       in_progress: 1,
+      ready_for_qa: 0,
       ready_for_deploy: 0,
       planned: 1,
       completed: 1,
@@ -119,7 +120,10 @@ describe("task board stage derivation", () => {
     expect(classifyJiraStatus("In Progress")).toBe("in_progress");
     expect(classifyJiraStatus("In Dev")).toBe("in_progress");
     expect(classifyJiraStatus("Code Review")).toBe("in_progress");
-    expect(classifyJiraStatus("QA Testing")).toBe("in_progress");
+    expect(classifyJiraStatus("QA Testing")).toBe("ready_for_qa");
+    expect(classifyJiraStatus("Ready To Test (Stage)")).toBe("ready_for_qa");
+    expect(classifyJiraStatus("Ready To Release")).toBe("ready_for_deploy");
+    expect(classifyJiraStatus("Latest")).toBe("open");
     expect(classifyJiraStatus("Deployment")).toBe("ready_for_deploy");
     expect(classifyJiraStatus("Done")).toBe("completed");
     expect(classifyJiraStatus("Closed")).toBe("completed");

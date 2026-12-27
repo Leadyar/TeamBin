@@ -1734,6 +1734,10 @@
   background: var(--accent);
 }
 
+.task-board-dot-ready-for-qa {
+  background: var(--purple);
+}
+
 .task-board-dot-ready-for-deploy {
   background: var(--warning);
 }

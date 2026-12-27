@@ -3,6 +3,7 @@ import type { TaskInstance, TaskTemplate, OutcomeVisibility } from "../../lib/ta
 import type { JiraConnection, JiraIssueRecord, TaskJiraLink } from "../../lib/tauri/jira";
 import { dateKeyInTimezone, dateKeyToDueIso, toLocalDateTimeInput } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { classifyJiraStatus, countJiraBoardStages } from "../../lib/taskBoard";
 import { DatePicker } from "../shared/DatePicker";
 import { LinkPickerForm } from "../shared/LinkPickerForm";
 import {
@@ -80,25 +81,7 @@ export function TaskLayerSheet({
   const [qualityScore, setQualityScore] = useState<number | null>(5);
   const [statusNoteDraft, setStatusNoteDraft] = useState("");
 
-  const jiraIssueCounts = useMemo(() => {
-    let open = 0;
-    let inProgress = 0;
-    let ready_for_deploy = 0;
-    let done = 0;
-    for (const iss of jiraIssues) {
-      const s = (iss.status ?? "").toLowerCase();
-      if (s.includes("done") || s.includes("close") || s.includes("resolved")) {
-        done++;
-      } else if (s.includes("deploy") || s.includes("release") || s.includes("test")) {
-        ready_for_deploy++;
-      } else if (s.includes("progress") || s.includes("doing") || s.includes("review")) {
-        inProgress++;
-      } else {
-        open++;
-      }
-    }
-    return { open, inProgress, ready_for_deploy, done };
-  }, [jiraIssues]);
+  const jiraIssueCounts = useMemo(() => countJiraBoardStages(jiraIssues), [jiraIssues]);
 
   if (!activeLayer) return null;
 
@@ -288,42 +271,14 @@ export function TaskLayerSheet({
               filters={[
                 { id: "all", label: t(($) => $.common.all), count: jiraIssues.length },
                 { id: "open", label: t(($) => $.drawer.filterOpen), count: jiraIssueCounts.open },
-                { id: "in_progress", label: t(($) => $.drawer.filterInProgress), count: jiraIssueCounts.inProgress },
-                {
-                  id: "ready_for_deploy",
-                  label: t(($) => $.drawer.filterDeployment),
-                  count: jiraIssueCounts.ready_for_deploy,
-                },
-                { id: "done", label: t(($) => $.drawer.filterDone), count: jiraIssueCounts.done },
+                { id: "in_progress", label: t(($) => $.drawer.filterInProgress), count: jiraIssueCounts.in_progress },
+                { id: "ready_for_qa", label: t(($) => $.badges.execution.ready_for_qa), count: jiraIssueCounts.ready_for_qa },
+                { id: "ready_for_deploy", label: t(($) => $.drawer.filterDeployment), count: jiraIssueCounts.ready_for_deploy },
+                { id: "completed", label: t(($) => $.drawer.filterDone), count: jiraIssueCounts.completed },
               ]}
               activeFilter={jiraStatusFilter}
               onFilterChange={setJiraStatusFilter}
-              matchesFilter={(issue, filterId) => {
-                const s = (issue.status ?? "").toLowerCase();
-                if (filterId === "done") {
-                  return s.includes("done") || s.includes("close") || s.includes("resolved");
-                }
-                if (filterId === "ready_for_deploy") {
-                  return s.includes("deploy") || s.includes("release") || s.includes("test");
-                }
-                if (filterId === "in_progress") {
-                  return s.includes("progress") || s.includes("doing") || s.includes("review");
-                }
-                if (filterId === "open") {
-                  return !(
-                    s.includes("done") ||
-                    s.includes("close") ||
-                    s.includes("resolved") ||
-                    s.includes("deploy") ||
-                    s.includes("release") ||
-                    s.includes("test") ||
-                    s.includes("progress") ||
-                    s.includes("doing") ||
-                    s.includes("review")
-                  );
-                }
-                return true;
-              }}
+              matchesFilter={(issue, filterId) => filterId === "all" || classifyJiraStatus(issue.status) === filterId}
               renderItem={(issue) => (
                 <>
                   <div className="link-picker-row-head">

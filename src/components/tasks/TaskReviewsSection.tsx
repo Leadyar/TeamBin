@@ -6,7 +6,7 @@ import { AssigneePicker } from "../shared/AssigneePicker";
 import { AlertIcon, EditIcon, TrashIcon, XIcon } from "../shared/Icons";
 import { getPersonDisplayName } from "../../lib/people";
 
-export type SemanticTone = "neutral" | "teal" | "green" | "amber" | "red";
+export type SemanticTone = "neutral" | "teal" | "purple" | "green" | "amber" | "red";
 
 export function reviewOutcomeTone(outcome: Review["outcome"]): SemanticTone {
   if (outcome === "approved") return "green";

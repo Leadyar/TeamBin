@@ -533,6 +533,12 @@ textarea {
   background: rgba(22, 163, 74, 0.08);
 }
 
+.badge-purple {
+  color: var(--purple-text);
+  border-color: var(--purple-border);
+  background: var(--purple-soft);
+}
+
 .badge-warn {
   color: var(--high-text);
   border-color: rgba(217, 119, 6, 0.24);
