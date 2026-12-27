@@ -89,4 +89,19 @@ describe("a review with a note", () => {
       issueFlag: true,
     });
   });
+
+  it("removes the saved review when the verdict fails, so a retry does not add a second one", async () => {
+    vi.mocked(api.setTaskVerificationStatus).mockRejectedValueOnce(new Error("Database is locked"));
+    await open();
+    await openNote("Alpha");
+    await typeInto(noteInput(), "Needs a test");
+    await click(button("Reject with note"));
+
+    expect(api.deleteReview).toHaveBeenCalledWith("w1", "r1");
+    expect(noteInput().value).toBe("Needs a test");
+    expect(row("Alpha")).toBeDefined();
+
+    await click(button("Reject with note"));
+    expect(row("Alpha")).toBeUndefined();
+  });
 });

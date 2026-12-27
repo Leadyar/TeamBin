@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   createReview,
+  deleteReview,
   getTaskAssigneeIds,
   getTaskLabels,
   setTaskVerificationStatus,
@@ -203,11 +204,18 @@ export function TaskReviewView({
     setBusyTaskId(task.id);
     setError(null);
     try {
-      await createReview(workspaceId, task.id, verdict, note, null, {
+      const review = await createReview(workspaceId, task.id, verdict, note, null, {
         qualityScore: score,
         issueFlag: verdict === "rejected",
       });
-      const updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
+      let updated: TaskInstance;
+      try {
+        updated = await setTaskVerificationStatus(workspaceId, task.id, verdict);
+      } catch (reason) {
+        // The note stays open to try again; without this, each try adds a review.
+        await deleteReview(workspaceId, review.id).catch(() => undefined);
+        throw reason;
+      }
       onTaskUpdated(updated);
       setNoteTaskId(null);
     } catch (reason) {
