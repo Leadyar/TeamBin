@@ -256,7 +256,7 @@ export function ReviewRow({
               {(hasNote || draft.score !== null) && (
                 <div className="rv-score" role="group" aria-label={t(($) => $.reviewsHub.scoreGroupLabel)}>
                   <span className="rv-score-name">{t(($) => $.reviewsHub.scoreLabel)}</span>
-                  <span>{t(($) => $.reviewsHub.scoreLow)}</span>
+                  <span className="rv-score-low">{t(($) => $.reviewsHub.scoreLow)}</span>
                   {[1, 2, 3, 4, 5].map((score) => (
                     <button
                       key={score}
@@ -269,7 +269,7 @@ export function ReviewRow({
                       {numFmt.format(score)}
                     </button>
                   ))}
-                  <span>{t(($) => $.reviewsHub.scoreHigh)}</span>
+                  <span className="rv-score-high">{t(($) => $.reviewsHub.scoreHigh)}</span>
                   {!hasNote && <span className="rv-score-hint">{t(($) => $.reviewsHub.scoreNeedsNote)}</span>}
                 </div>
               )}

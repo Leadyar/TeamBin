@@ -546,6 +546,26 @@
     gap: var(--space-3);
   }
 
+  /* The five scores in one line, with the meaning of the ends below them. */
+  :root .reviews-stage .rv-score {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    justify-content: space-between;
+  }
+
+  :root .reviews-stage :is(.rv-score-name, .rv-score-hint) {
+    grid-column: 1 / -1;
+  }
+
+  :root .reviews-stage .rv-score-low {
+    grid-area: 3 / 1 / auto / span 2;
+  }
+
+  :root .reviews-stage .rv-score-high {
+    grid-area: 3 / 4 / auto / span 2;
+    text-align: end;
+  }
+
   :root .reviews-stage .rv-btn:is(.is-approve, .is-reject) {
     flex: 1 1 8rem;
   }
