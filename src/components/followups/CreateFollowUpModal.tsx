@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { FollowUpAction, Person } from "../../lib/tauri";
 import { followUpPriorityToImportance } from "../../lib/followups";
-import { formatInWorkspaceTimezone, localDateTimeToIso, modKeyLabel, toLocalDateTimeInput } from "../../lib/format";
+import { formatCommandError, formatInWorkspaceTimezone, localDateTimeToIso, modKeyLabel, toLocalDateTimeInput } from "../../lib/format";
 import { intlLocale, useI18n } from "../../lib/i18n";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { DatePicker } from "../shared/DatePicker";
@@ -209,7 +209,7 @@ export function CreateFollowUpModal({
       });
       onClose();
     } catch (err) {
-      setError(String(err));
+      setError(formatCommandError(err));
     } finally {
       setIsSubmitting(false);
     }

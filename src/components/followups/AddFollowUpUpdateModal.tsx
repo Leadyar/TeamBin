@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { FollowUpActionItem, Person } from "../../lib/tauri";
-import { modKeyLabel } from "../../lib/format";
+import { formatCommandError, modKeyLabel } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { MessageSquareIcon, PlusIcon } from "../shared/Icons";
@@ -52,7 +52,7 @@ export function AddFollowUpUpdateModal({
       await onSubmit(item.id, notes.trim(), authorId || null);
       onClose();
     } catch (err) {
-      setError(String(err));
+      setError(formatCommandError(err));
     } finally {
       setIsSubmitting(false);
     }

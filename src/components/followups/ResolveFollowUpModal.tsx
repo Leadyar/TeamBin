@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { CreateTaskOnResolveInput, ImportanceLevel, Person } from "../../lib/tauri";
 import { followUpPriorityToImportance } from "../../lib/followups";
-import { localDateTimeToIso, modKeyLabel, toLocalDateTimeInput } from "../../lib/format";
+import { formatCommandError, localDateTimeToIso, modKeyLabel, toLocalDateTimeInput } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { DatePicker } from "../shared/DatePicker";
@@ -122,7 +122,7 @@ export function ResolveFollowUpModal({
       }
       onClose();
     } catch (err) {
-      setError(String(err));
+      setError(formatCommandError(err));
     } finally {
       setIsSubmitting(false);
     }
