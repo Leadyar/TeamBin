@@ -4,8 +4,6 @@ import {
   getVisibleCalendarWeekdays,
   isWithinWorkingHours,
   timeStringToMinutes,
-  calculateWorkingDurationHours,
-  getTaskTransitionDurations,
   calculateWeeklyWorkingMinutes,
   formatWeeklyWorkingHours,
   type WorkingHoursConfig,
@@ -104,71 +102,6 @@ describe("isWithinWorkingHours", () => {
     // 2026-11-14 (Sat) 08:00 UTC = 11:30 Tehran -> outside night shift
     const satMidday = new Date("2026-11-14T08:00:00Z");
     expect(isWithinWorkingHours(satMidday, "Asia/Tehran", nightShiftConfig)).toBe(false);
-  });
-});
-
-describe("calculateWorkingDurationHours", () => {
-  const config: WorkingHoursConfig = {
-    enabled: true,
-    startHour: "09:00",
-    endHour: "18:00",
-    workingDays: [6, 0, 1, 2, 3], // Sat, Sun, Mon, Tue, Wed
-  };
-
-  it("calculates working hours within the same working day", () => {
-    // 2026-11-14 is Saturday in Tehran (+03:30)
-    // 06:30 UTC = 10:00 Tehran. 08:30 UTC = 12:00 Tehran -> 2 hours
-    const start = "2026-11-14T06:30:00Z";
-    const end = "2026-11-14T08:30:00Z";
-    expect(calculateWorkingDurationHours(start, end, "Asia/Tehran", config)).toBe(2);
-  });
-
-  it("clips duration to work start and end hours", () => {
-    // 04:30 UTC = 08:00 Tehran (before 09:00 start). 15:30 UTC = 19:00 Tehran (after 18:00 end)
-    // Total working hours on that day should be 9 hours (09:00 to 18:00)
-    const start = "2026-11-14T04:30:00Z";
-    const end = "2026-11-14T15:30:00Z";
-    expect(calculateWorkingDurationHours(start, end, "Asia/Tehran", config)).toBe(9);
-  });
-
-  it("skips non-working days (Thursday and Friday)", () => {
-    // 2026-11-11 is Wednesday. 13:30 UTC = 17:00 Tehran (1 hr left in workday: 17:00-18:00)
-    // 2026-11-12 is Thursday (off-day)
-    // 2026-11-13 is Friday (off-day)
-    // 2026-11-14 is Saturday. 07:30 UTC = 11:00 Tehran (2 hrs: 09:00-11:00)
-    // Total working hours = 1 + 2 = 3 hours!
-    const wednesdayEvening = "2026-11-11T13:30:00Z";
-    const saturdayMorning = "2026-11-14T07:30:00Z";
-    expect(calculateWorkingDurationHours(wednesdayEvening, saturdayMorning, "Asia/Tehran", config)).toBe(3);
-  });
-
-  it("returns null when start or end is missing", () => {
-    expect(calculateWorkingDurationHours(null, "2026-11-14T10:00:00Z")).toBeNull();
-    expect(calculateWorkingDurationHours("2026-11-14T10:00:00Z", null)).toBeNull();
-  });
-});
-
-describe("getTaskTransitionDurations", () => {
-  const config: WorkingHoursConfig = {
-    enabled: true,
-    startHour: "09:00",
-    endHour: "18:00",
-    workingDays: [6, 0, 1, 2, 3],
-  };
-
-  it("extracts all three durations correctly", () => {
-    const task = {
-      createdAt: "2026-11-14T05:30:00Z", // 09:00 Tehran
-      startAt: "2026-11-14T07:30:00Z",   // 11:00 Tehran (2h lead to dev)
-      readyAt: "2026-11-14T11:30:00Z",   // 15:00 Tehran (4h dev time)
-      completedAt: "2026-11-14T12:30:00Z", // 16:00 Tehran (1h deploy time)
-      executionStatus: "completed",
-    };
-
-    const durations = getTaskTransitionDurations(task, "Asia/Tehran", config);
-    expect(durations.leadToDevHours).toBe(2);
-    expect(durations.devTimeHours).toBe(4);
-    expect(durations.deployTimeHours).toBe(1);
   });
 });
 

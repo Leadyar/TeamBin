@@ -8,6 +8,19 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### One way to measure stage times (2026-12-28)
+
+- Every report now measures the same four stages: waiting time, development time, testing
+  time, and deployment time. They always add up to the total.
+- The weekly report shows the median time in each stage and how many tasks it is based on.
+  The personal report shows testing time on each task, per label, and in the daily chart.
+- Work that testing sends back counts as development again. Before, only the first round
+  counted.
+- A stage a task did not go through is left out of averages. Before, it lowered them.
+- Fixed: a task whose start or completion was corrected could look open again, or lose its
+  release time.
+- Fixed: "Avg days from creation to completion" counted from the start of work.
+
 ### Ready for QA status (2026-12-28)
 
 - New: a task can be "Ready for QA", between "In progress" and "Ready for release", so

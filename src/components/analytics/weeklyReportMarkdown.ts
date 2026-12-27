@@ -185,7 +185,7 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
   stat(t(($) => w($).stats.carriedOver), s.carriedOverCount);
   stat(
     t(($) => w($).stats.inProgress),
-    `${s.inProgressCount} · ${t(($) => w($).stats.readyForDeploy)}: ${s.readyForDeployCount} · ${t(($) => w($).stats.pending)}: ${s.pendingCount}`,
+    `${s.inProgressCount} · ${t(($) => w($).stats.readyForQa)}: ${s.readyForQaCount ?? 0} · ${t(($) => w($).stats.readyForDeploy)}: ${s.readyForDeployCount} · ${t(($) => w($).stats.pending)}: ${s.pendingCount}`,
   );
   stat(t(($) => w($).stats.overdue), s.overdueCount);
   stat(
@@ -205,6 +205,14 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
     `${s.problemsOpen} · ${t(($) => w($).stats.problemsNew)}: ${s.problemsNew} · ${t(($) => w($).stats.problemsResolved)}: ${s.problemsResolved}`,
   );
   stat(t(($) => w($).stats.cycleMedian), f.minutes(s.cycleTimeMedianMinutes));
+  for (const { stage, medianMinutes, sampleSize } of s.stages ?? []) {
+    stat(
+      t(($) => $.analytics.stages[stage]),
+      medianMinutes === null
+        ? t(($) => $.analytics.stageNotMeasured)
+        : `${f.minutes(medianMinutes)} (${t(($) => $.analytics.stageSample, { count: sampleSize })})`,
+    );
+  }
 
   const flow = report.flow;
   if (flow) {
@@ -335,6 +343,7 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
           t(($) => w($).columns.person),
           t(($) => w($).stats.pending),
           t(($) => w($).stats.inProgress),
+          t(($) => w($).stats.readyForQa),
           t(($) => w($).stats.readyForDeploy),
           t(($) => w($).columns.overdue),
         ],
@@ -343,6 +352,7 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
           p.name,
           p.pending,
           p.inProgress,
+          p.readyForQa ?? 0,
           p.readyForDeploy,
           p.overdue,
         ]),

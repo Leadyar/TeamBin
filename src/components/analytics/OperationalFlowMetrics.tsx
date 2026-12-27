@@ -16,6 +16,7 @@ export interface OperationalFlowMetricsProps {
   inboundMonthCount: number;
   activeCount: number;
   inProgressCount: number;
+  readyForQaCount: number;
   readyForDeployCount: number;
   postponedCount: number;
   postponedPercent: number;
@@ -33,6 +34,7 @@ export function OperationalFlowMetrics({
   inboundMonthCount,
   activeCount,
   inProgressCount,
+  readyForQaCount,
   readyForDeployCount,
   postponedCount,
   postponedPercent,
@@ -75,6 +77,7 @@ export function OperationalFlowMetrics({
         <strong className="flow-kpi-val text-accent">{numFmt.format(activeCount)}</strong>
         <span className="flow-kpi-note">
           {inProgressCount} {t(($) => $.badges.execution.in_progress)}
+          {readyForQaCount > 0 && ` · ${readyForQaCount} ${t(($) => $.badges.execution.ready_for_qa)}`}
           {readyForDeployCount > 0 &&
             ` · ${readyForDeployCount} ${t(($) => $.badges.execution.ready_for_deploy)}`}
         </span>

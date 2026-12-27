@@ -113,6 +113,26 @@ async fn personal_report_covers_open_completed_and_cancelled_work() {
     assert_eq!(ana.flow.carried_over_count, 1);
     assert_eq!(ana.flow.cycle_time_median_minutes, Some((54 * 60) as f64));
     assert_eq!(ana.flow.deploy_wait_median_minutes, Some((27 * 60) as f64));
+    // done-in never went to QA, so testing is not measured instead of zero.
+    let stages: Vec<(&str, i64)> = ana
+        .flow
+        .stages
+        .iter()
+        .map(|s| (s.stage.as_str(), s.sample_size))
+        .collect();
+    assert_eq!(
+        stages,
+        [
+            ("waiting", 1),
+            ("development", 1),
+            ("testing", 0),
+            ("release", 1)
+        ]
+    );
+    assert_eq!(ana.flow.stages[2].median_minutes, None);
+    assert_eq!(done.qa_time_minutes, None);
+    let spans: Vec<&str> = done.stage_spans.iter().map(|s| s.stage.as_str()).collect();
+    assert_eq!(spans, ["development", "release"]);
 
     // Time in development, clipped to the period and merged: open-old runs
     // from the period start to the end (7 days), done-in (Mar 8 09:00 to

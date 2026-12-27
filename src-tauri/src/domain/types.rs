@@ -1539,6 +1539,25 @@ pub struct PersonalImprovement {
     pub task_ids: Vec<String>,
 }
 
+/// One stretch of time a task was in `development`, `testing`, or `release`.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskStageSpan {
+    pub stage: String,
+    pub start_at: String,
+    pub end_at: String,
+}
+
+/// Time completed tasks spent in one stage: `waiting`, `development`,
+/// `testing`, or `release`. Only tasks that measured the stage count.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct StageTimeSummary {
+    pub stage: String,
+    pub median_minutes: Option<f64>,
+    pub sample_size: i64,
+}
+
 /// How work moved through the person's hands. Durations are working minutes
 /// except lead time, which is calendar minutes from creation to completion.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default, PartialEq)]
@@ -1555,14 +1574,17 @@ pub struct PersonalFlowMetrics {
     pub cycle_time_p85_minutes: Option<f64>,
     pub lead_time_median_minutes: Option<f64>,
     pub deploy_wait_median_minutes: Option<f64>,
-    /// Median start-to-ready (development) time of completed tasks.
+    /// Median development time of completed tasks.
     #[serde(default)]
     pub dev_time_median_minutes: Option<f64>,
     /// Completed tasks whose deploy wait passed the waiting-for-deploy limit.
     #[serde(default)]
     pub deploy_wait_over_limit_count: i64,
-    /// Working minutes in the period with at least one task in development
-    /// (start to ready), overlaps counted once and clipped to the period.
+    /// Median time in each stage. Empty in older saved reports.
+    #[serde(default)]
+    pub stages: Vec<StageTimeSummary>,
+    /// Working minutes in the period with at least one task in development,
+    /// overlaps counted once and clipped to the period.
     /// Elapsed time with work open, not hours worked.
     #[serde(default)]
     pub busy_minutes: Option<i64>,
@@ -1580,7 +1602,16 @@ pub struct PersonalKpiLabelSummary {
     pub completed_count: i64,
     pub total_time_minutes: i64,
     pub dev_time_minutes: i64,
+    /// Completed tasks that measured the stage, for its mean.
+    #[serde(default)]
+    pub dev_task_count: i64,
+    #[serde(default)]
+    pub qa_time_minutes: i64,
+    #[serde(default)]
+    pub qa_task_count: i64,
     pub deploy_time_minutes: i64,
+    #[serde(default)]
+    pub deploy_task_count: i64,
     pub on_time_count: i64,
     pub weighted_delivery_points: i64,
 }
@@ -1626,6 +1657,8 @@ pub struct PersonalKpiTaskDetail {
     pub labels: Vec<String>,
     pub assignee_names: Vec<String>,
     pub start_at: Option<String>,
+    #[serde(default)]
+    pub ready_for_qa_at: Option<String>,
     pub ready_for_deploy_at: Option<String>,
     pub completed_at: Option<String>,
     pub due_at: String,
@@ -1659,7 +1692,16 @@ pub struct PersonalKpiTaskDetail {
     pub postponement_count: i64,
     #[serde(default)]
     pub postponement_reasons: Vec<String>,
+    /// Empty in older saved reports.
+    #[serde(default)]
+    pub stage_spans: Vec<TaskStageSpan>,
+    /// Working minutes in each stage. Empty when a stage was not measured. The
+    /// last three add up to the total.
+    #[serde(default)]
+    pub waiting_time_minutes: Option<i64>,
     pub dev_time_minutes: Option<i64>,
+    #[serde(default)]
+    pub qa_time_minutes: Option<i64>,
     pub deploy_time_minutes: Option<i64>,
     pub total_time_minutes: Option<i64>,
     pub reviews: Vec<PersonalKpiTaskReview>,
@@ -1685,7 +1727,7 @@ pub struct PersonalKpiPersonSummary {
     pub completed_count: i64,
     /// Pending at the as-of instant.
     pub open_count: i64,
-    /// In progress or ready for deploy at the as-of instant.
+    /// In progress, ready for QA, or ready for release at the as-of instant.
     pub in_progress_count: i64,
     pub cancelled_count: i64,
     /// completed / (completed + carried over).

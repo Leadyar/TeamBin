@@ -42,10 +42,6 @@ export default interface Resources {
       "defineKpi": "Define KPI",
       "deleteReport": "Delete File",
       "deleteReportConfirm": "Are you sure you want to delete this report file?",
-      "deployTime": "Deploy Time (Ready for Deploy → Completed)",
-      "deployTimeColumn": "Deploy Time",
-      "devTime": "Dev Time (In Progress → Ready for Deploy)",
-      "devTimeColumn": "Dev Time",
       "evidenceDossierTitle": "Attached Media & Evidence Dossier",
       "exportJson": "JSON",
       "eyebrowAnalytics": "EXPLAINABLE ANALYTICS",
@@ -79,7 +75,7 @@ export default interface Resources {
       "methodologyItems": {
         "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress or waiting for deploy past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
         "completion_scope": "Completed tasks use completed_at; due or original due dates keep a completed task cohort visible when completion was recorded later.",
-        "duration_coverage": "Durations are working minutes from the start of work to completion, split at ready-for-deploy. Only days an assignee works count: holidays, time off, and days outside a part-time schedule are left out. With working hours off, durations are calendar minutes. Tasks without a known start count as missing and are never estimated.",
+        "duration_coverage": "Every task is measured in four stages: waiting (creation to in progress), development (in progress to ready for QA), testing (ready for QA to ready for release), and deployment (ready for release to done). Work that is sent back counts in the stage it returns to. Durations are working minutes; a stage that was skipped is not measured. Only days an assignee works count: holidays, time off, and days outside a part-time schedule are left out. With working hours off, durations are calendar minutes. Tasks without a known start count as missing and are never estimated.",
         "evidence_attribution": "Evidence follows its task or observation link. A multi-assignee task contributes to every assigned person.",
         "feedback_attribution": "Reviews attach to every task assignee. Observations attach to their subject, or to task assignees when no subject is set.",
         "on_time_definition": "On time means completed by the commitment: the deadline, else the first planned date. Postponing a task does not move its commitment. A commitment on a normal working day that the assignees have off (holiday, time off, part-time day) moves to the end of their next working day.",
@@ -108,7 +104,7 @@ export default interface Resources {
         "reviews": "{{count, number}} review was recorded." | "{{count, number}} reviews were recorded.",
         "reviewsWithScore": "Received {{count, number}} review (average quality score: {{score}} out of 5)." | "Received {{count, number}} reviews (average quality score: {{score}} out of 5).",
         "speed": "A task usually took {{cycle}} from start to done.",
-        "speedWithWait": "A task usually took {{cycle}} from start to done, including {{wait}} waiting for deploy.",
+        "speedWithWait": "A task usually took {{cycle}} from start to done, including {{wait}} waiting for release.",
         "unlinkedJira": "{{count, number}} task was recorded without a linked Jira issue." | "{{count, number}} tasks were recorded without a linked Jira issue.",
         "unresolvedProblems": "{{count, number}} problem or blocker needs follow-up." | "{{count, number}} problems or blockers need follow-up."
       },
@@ -164,9 +160,9 @@ export default interface Resources {
           "carriedOver": "Carried over",
           "cycleMedian": "Cycle time, median",
           "cycleP85": "Cycle time, 85th percentile",
-          "deployWaitMedian": "Deploy wait, median",
           "leadMedian": "Lead time, median",
           "overdueOpen": "Overdue",
+          "releaseMedian": "Deployment time, median",
           "reopened": "Reopened",
           "stalled": "Stalled",
           "wip": "In progress"
@@ -179,8 +175,6 @@ export default interface Resources {
           "delivery": "Delivered",
           "deliveryValue": "{{completed, number}} of {{assigned, number}}",
           "deployOverLimit": "{{count, number}} deploy wait over the limit" | "{{count, number}} deploy waits over the limit",
-          "deployWait": "Waiting for deploy: {{duration}}",
-          "development": "Development: {{duration}}",
           "evidence": "{{count, number}} evidence item" | "{{count, number}} evidence items",
           "firstPass": "{{percent, number}}% approved on the first review",
           "inProgressNow": "{{count, number}} task in progress now" | "{{count, number}} tasks in progress now",
@@ -204,6 +198,7 @@ export default interface Resources {
           "reopened": "{{count, number}} reopened" | "{{count, number}} reopened",
           "slowOnes": "Slow ones (85%): {{duration}}",
           "speed": "Start to done",
+          "stage": "{{stage}}: {{duration}}",
           "stalled": "{{count, number}} stalled" | "{{count, number}} stalled",
           "year": "{{value, number(useGrouping: false)}}"
         },
@@ -240,9 +235,10 @@ export default interface Resources {
           "throughput": "Completed rather than carried over"
         },
         "labels": {
-          "deployPerTask": "Deploy wait per task",
-          "desc": "Averages per completed task, in working time.",
-          "devPerTask": "Development per task"
+          "deployPerTask": "Deployment per task",
+          "desc": "Averages per completed task that went through the stage, in working time.",
+          "devPerTask": "Development per task",
+          "qaPerTask": "Testing per task"
         },
         "lateBadge": "Late",
         "measuredAt": "Blockers and open work measured at {{date}}",
@@ -279,14 +275,15 @@ export default interface Resources {
           "busiest": "Busiest day",
           "completed": "Completed",
           "completedTotal": "Completed",
-          "desc": "Tasks in development and waiting for deploy each day, and tasks completed. Counts of work in flight, not hours.",
+          "desc": "Tasks in development, in testing and waiting for release each day, and tasks completed. Counts of work in flight, not hours.",
           "idleDays": "Working days with nothing in development",
           "idleOf": "{{idle, number}} of {{total, number}}",
           "inDevelopment": "In development",
+          "inTesting": "In testing",
           "number": "{{value, number}}",
           "perDay": "Completed per working day",
           "title": "Daily work pattern",
-          "waitingDeploy": "Waiting for deploy"
+          "waitingRelease": "Waiting for release"
         },
         "postponedTimes": "Postponed {{count, number}} time" | "Postponed {{count, number}} times",
         "ratioOf": "{{hit}} of {{total, number}}",
@@ -341,6 +338,20 @@ export default interface Resources {
       "selectBriefHint": "Select or generate a weekly report to preview and share.",
       "showAllPeriodTasks": "Show all period tasks",
       "showDocumentedOnly": "Only tasks with comments or evidence",
+      "stageHelp": {
+        "development": "In progress, every round included",
+        "release": "From Ready for release to Completed",
+        "testing": "From Ready for QA to Ready for release, every round included",
+        "waiting": "From creation to In progress, and any time back on the list"
+      },
+      "stageNotMeasured": "Not measured",
+      "stageSample": "{{count, number}} task measured" | "{{count, number}} tasks measured",
+      "stages": {
+        "development": "Development time",
+        "release": "Deployment time",
+        "testing": "Testing time",
+        "waiting": "Waiting time"
+      },
       "status": "Status",
       "tabActive": "Current Active",
       "tabCancelled": "Cancelled Tasks",
@@ -482,6 +493,7 @@ export default interface Resources {
           "rangeOpen": "{{count}} open",
           "reviewsSub": "{{count}} review" | "{{count}} reviews",
           "reviewsWritten": "Reviews written",
+          "stages": "Time in each stage, median",
           "team": "Output by person",
           "teamColumn": "Team",
           "teamMembers": "{{count}} person" | "{{count}} people"
@@ -547,6 +559,7 @@ export default interface Resources {
           "problemsOpen": "Open problems",
           "problemsResolved": "Problems resolved",
           "readyForDeploy": "Ready for release",
+          "readyForQa": "Ready for QA",
           "recognitions": "Recognitions",
           "reviews": "Reviews"
         },
@@ -2262,13 +2275,13 @@ export default interface Resources {
         "checkText": {
           "bulk_closed": "Closed at {{at}} together with {{count, number}} other task, probably in bulk rather than when the work ended." | "Closed at {{at}} together with {{count, number}} other tasks, probably in bulk rather than when the work ended.",
           "completed_before_created": "Done date {{a}} is before the task was created ({{b}}).",
-          "completed_before_ready": "Marked done on {{a}}, before it was ready for deploy ({{b}}).",
+          "completed_before_ready": "Marked done on {{a}}, before it was ready for release ({{b}}).",
           "completed_before_start": "Marked done on {{a}}, before its start date ({{b}}).",
           "completion_time_mismatch": "Saved as done on {{a}}, but the history shows it was marked done on {{b}}.",
           "in_future": "The {{field}} date ({{a}}) is in the future.",
           "instant_completion": "Started and finished within two minutes ({{at}}).",
           "missing_completion_time": "Marked done, but no completion date is saved.",
-          "ready_before_start": "Marked ready for deploy on {{a}}, before its start date ({{b}}).",
+          "ready_before_start": "Marked ready for release on {{a}}, before its start date ({{b}}).",
           "start_before_created": "Start date {{a}} is before the task was created ({{b}}).",
           "start_time_mismatch": "Saved start date is {{a}}, but the history shows work started on {{b}}.",
           "very_long_span": "Started {{a}} and finished {{b}}: more than 120 days of work time."
@@ -2288,7 +2301,7 @@ export default interface Resources {
         "coverageEmpty": "No activity was found in this range.",
         "dateFields": {
           "completion": "completion",
-          "ready": "ready-for-deploy",
+          "ready": "ready-for-release",
           "start": "start"
         },
         "dateIssues": "Dates to check",

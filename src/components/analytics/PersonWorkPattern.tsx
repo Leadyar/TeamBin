@@ -5,14 +5,15 @@ export type WorkPatternPoint = {
   label: string;
   fullLabel: string;
   inDevelopment: number;
-  waitingDeploy: number;
+  inTesting: number;
+  waitingRelease: number;
   completed: number;
   isOffDay: boolean;
 };
 
 /**
- * Daily work pattern: how many tasks were in development and waiting for
- * deploy each day (stacked bars) and how many were completed (dots). Counts
+ * Daily work pattern: how many tasks were in development, in testing and
+ * waiting for release each day (stacked bars) and how many were completed (dots). Counts
  * of tasks in flight, not hours worked.
  */
 export function PersonWorkPattern({ points, t }: { points: WorkPatternPoint[]; t: Translate }) {
@@ -20,10 +21,11 @@ export function PersonWorkPattern({ points, t }: { points: WorkPatternPoint[]; t
   const w = ($: Parameters<Parameters<Translate>[0]>[0]) => $.analytics.personalReport.pattern;
   const n = (value: number) => t(($) => w($).number, { value });
 
-  const maxStack = Math.max(1, ...points.map((p) => p.inDevelopment + p.waitingDeploy), ...points.map((p) => p.completed));
+  const inFlight = (p: WorkPatternPoint) => p.inDevelopment + p.inTesting + p.waitingRelease;
+  const maxStack = Math.max(1, ...points.map(inFlight), ...points.map((p) => p.completed));
   const workDays = points.filter((p) => !p.isOffDay);
   const idle = workDays.filter((p) => p.inDevelopment === 0).length;
-  const busiest = points.reduce((best, p) => (p.inDevelopment + p.waitingDeploy > best.inDevelopment + best.waitingDeploy ? p : best), points[0]);
+  const busiest = points.reduce((best, p) => (inFlight(p) > inFlight(best) ? p : best), points[0]);
   const completed = points.reduce((sum, p) => sum + p.completed, 0);
   const perDay = workDays.length > 0 ? Math.round((completed / workDays.length) * 10) / 10 : 0;
 
@@ -49,8 +51,12 @@ export function PersonWorkPattern({ points, t }: { points: WorkPatternPoint[]; t
             {t(($) => w($).inDevelopment)}
           </span>
           <span className="chart-legend-item">
+            <span className="chart-legend-color is-testing" />
+            {t(($) => w($).inTesting)}
+          </span>
+          <span className="chart-legend-item">
             <span className="chart-legend-color is-deploy" />
-            {t(($) => w($).waitingDeploy)}
+            {t(($) => w($).waitingRelease)}
           </span>
           <span className="chart-legend-item">
             <span className="chart-legend-color is-completed" />
@@ -66,7 +72,7 @@ export function PersonWorkPattern({ points, t }: { points: WorkPatternPoint[]; t
           {t(($) => w($).perDay)}: <strong>{n(perDay)}</strong>
         </span>
         <span className="chart-metric-pill">
-          {t(($) => w($).busiest)}: <strong>{busiest.label} ({n(busiest.inDevelopment + busiest.waitingDeploy)})</strong>
+          {t(($) => w($).busiest)}: <strong>{busiest.label} ({n(inFlight(busiest))})</strong>
         </span>
         <span className="chart-metric-pill">
           {t(($) => w($).idleDays)}: <strong>{t(($) => w($).idleOf, { idle, total: workDays.length })}</strong>
@@ -89,15 +95,19 @@ export function PersonWorkPattern({ points, t }: { points: WorkPatternPoint[]; t
           {points.map((p, index) => {
             const x = 32 + index * step;
             const dev = y(p.inDevelopment);
-            const wait = y(p.waitingDeploy);
+            const testing = y(p.inTesting);
+            const wait = y(p.waitingRelease);
             const done = y(p.completed);
             return (
               <g key={p.dateKey} opacity={p.isOffDay ? 0.55 : 1}>
                 <title>
-                  {`${p.fullLabel}\n${t(($) => w($).inDevelopment)}: ${n(p.inDevelopment)}\n${t(($) => w($).waitingDeploy)}: ${n(p.waitingDeploy)}\n${t(($) => w($).completed)}: ${n(p.completed)}`}
+                  {`${p.fullLabel}\n${t(($) => w($).inDevelopment)}: ${n(p.inDevelopment)}\n${t(($) => w($).inTesting)}: ${n(p.inTesting)}\n${t(($) => w($).waitingRelease)}: ${n(p.waitingRelease)}\n${t(($) => w($).completed)}: ${n(p.completed)}`}
                 </title>
                 {dev > 0 && <rect x={x} y={base - dev} width={bar} height={dev} rx="2" fill="var(--info)" />}
-                {wait > 0 && <rect x={x} y={base - dev - wait} width={bar} height={wait} rx="2" fill="var(--purple)" />}
+                {testing > 0 && (
+                  <rect x={x} y={base - dev - testing} width={bar} height={testing} rx="2" fill="var(--warning)" />
+                )}
+                {wait > 0 && <rect x={x} y={base - dev - testing - wait} width={bar} height={wait} rx="2" fill="var(--purple)" />}
                 {p.completed > 0 && (
                   <g>
                     <circle cx={x + bar / 2} cy={base - done} r="4.5" fill="var(--success)" stroke="var(--surface)" strokeWidth="1.5" />

@@ -18,6 +18,7 @@ pub struct TaskDates {
     pub status: String,
     pub created_at: Option<DateTime<Utc>>,
     pub start_at: Option<DateTime<Utc>>,
+    pub qa_at: Option<DateTime<Utc>>,
     pub ready_at: Option<DateTime<Utc>>,
     pub completed_at: Option<DateTime<Utc>>,
     /// `(to_status, occurred_at)` for each recorded status change, oldest first.
@@ -106,7 +107,7 @@ pub fn check_task_dates(tasks: &[TaskDates], now: DateTime<Utc>) -> Vec<DateFind
                     r,
                     "ready_before_start",
                     format!(
-                        "ready for deploy {} is before the start {}",
+                        "ready for release {} is before the start {}",
                         fmt(ready),
                         fmt(start)
                     ),
@@ -119,7 +120,7 @@ pub fn check_task_dates(tasks: &[TaskDates], now: DateTime<Utc>) -> Vec<DateFind
                     r,
                     "completed_before_ready",
                     format!(
-                        "completed {} is before ready for deploy {}",
+                        "completed {} is before ready for release {}",
                         fmt(done),
                         fmt(ready)
                     ),
@@ -152,7 +153,8 @@ pub fn check_task_dates(tasks: &[TaskDates], now: DateTime<Utc>) -> Vec<DateFind
         }
         for (label, at) in [
             ("start", task.start_at),
-            ("ready for deploy", task.ready_at),
+            ("ready for QA", task.qa_at),
+            ("ready for release", task.ready_at),
             ("completion", task.completed_at),
         ] {
             if let Some(at) = at.filter(|at| *at > now + Duration::minutes(TOLERANCE_MINUTES)) {
@@ -250,6 +252,7 @@ mod tests {
             status: "completed".into(),
             created_at: Some(at("2026-12-01T08:00:00Z")),
             start_at: Some(at("2026-12-02T08:00:00Z")),
+            qa_at: None,
             ready_at: Some(at("2026-12-03T08:00:00Z")),
             completed_at: Some(at("2026-12-04T08:00:00Z")),
             status_events: vec![

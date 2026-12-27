@@ -144,10 +144,21 @@ Report metrics share one set of definitions in
   postponing does not move it. A completed task is **on time** when
   `completed_at` is at or before the commitment.
 - A task is **overdue** when it is open and past `deadline_at`, else `due_at`.
-- A task's lifecycle (start, ready for deploy, completion, cancellation,
-  reopens, time in each status) comes from `execution_status_changed` events,
-  with the task row's corrected `start_at` and `completed_at` taking precedence
-  (`analytics/timeline.rs`).
+- A task's lifecycle (start, handoffs, completion, cancellation, reopens, time
+  in each status) comes from `execution_status_changed` events, with the task
+  row's corrected `start_at` and `completed_at` taking precedence: nothing
+  happens before the start or after the completion (`analytics/timeline.rs`).
+- **Stage times** (`StageMinutes` in `analytics/metrics.rs`) are the working
+  minutes between those status changes, and every report uses the same ones:
+  waiting is `pending`, development is `in_progress`, testing is `ready_for_qa`,
+  and release is `ready_for_deploy`.
+  - Each stage sums all its rounds, so work that testing sends back counts as
+    development again. The time a task was closed counts nowhere.
+  - Development, testing, and release always add up to the time from start to
+    completion. With waiting, they add up to the lead time.
+  - A stage that was skipped, is still going on, or whose beginning nobody
+    recorded is not measured. It is never zero, and medians and means leave it
+    out.
 - A flagged review (`issue_flag` or `needs_follow_up`) stays open until its
   `resolved_at`, or a later clean approval of the same task.
 - Timestamps are always compared as parsed instants, never as text.
@@ -158,7 +169,7 @@ completed or cancelled in it. Open counts and blockers are measured at the
 report's `asOf` instant, the period end or now if that is earlier.
 
 - **Blockers** (`analytics/blockers.rs`) are derived, never stored: work in
-  progress or ready for deploy longer than the stall and wait thresholds,
+  progress or ready for release longer than the stall and wait thresholds,
   overdue open tasks, open tasks postponed repeatedly, unresolved problems
   about the person, open review flags, and overdue follow-ups assigned to the
   person. Each names its source record.

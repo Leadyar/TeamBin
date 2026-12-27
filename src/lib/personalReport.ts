@@ -1,11 +1,17 @@
-import type { PersonalKpiPersonSummary, PersonalKpiTaskDetail } from "./tauri";
+import type {
+  PersonalFlowMetrics,
+  PersonalKpiLabelSummary,
+  PersonalKpiPersonSummary,
+  PersonalKpiTaskDetail,
+  WorkStage,
+} from "./tauri";
 import { formatList, type Translate } from "./i18n";
 import { durationText, percent, workDurationText } from "./oneOnOneTiming";
 
 /**
  * Figures for one person's section of the work performance report. Every
  * duration here is a median or a share of time, never a sum of task spans:
- * tasks overlap and deploy waits are not work, so sums overstate effort.
+ * tasks overlap and waits are not work, so sums overstate effort.
  */
 
 export type HeadlineTone = "good" | "warn" | "bad" | "neutral";
@@ -23,6 +29,32 @@ function median(values: number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** Median working minutes of the measured stages between start and done. */
+function workStageMedians(flow: PersonalFlowMetrics | undefined): Array<{ stage: WorkStage; minutes: number }> {
+  if (!flow) return [];
+  const stages = flow.stages?.length
+    ? flow.stages.filter(({ stage }) => stage !== "waiting")
+    : ([
+        // Older saved reports.
+        { stage: "development", medianMinutes: flow.devTimeMedianMinutes ?? null },
+        { stage: "release", medianMinutes: flow.deployWaitMedianMinutes },
+      ] as const);
+  return stages.flatMap(({ stage, medianMinutes }) =>
+    medianMinutes === null ? [] : [{ stage, minutes: medianMinutes }],
+  );
+}
+
+/** The measured stages of one task, in the order of the work. */
+export function taskStageTimes(task: PersonalKpiTaskDetail): Array<{ stage: WorkStage; minutes: number }> {
+  const stages: Array<[WorkStage, number | null | undefined]> = [
+    ["waiting", task.waitingTimeMinutes],
+    ["development", task.devTimeMinutes],
+    ["testing", task.qaTimeMinutes],
+    ["release", task.deployTimeMinutes],
+  ];
+  return stages.flatMap(([stage, minutes]) => (minutes == null ? [] : [{ stage, minutes }]));
 }
 
 /** Median lateness (calendar minutes) of completed tasks that were late. */
@@ -99,10 +131,9 @@ export function personHeadline(t: Translate, row: PersonalKpiPersonSummary, dayM
     value: cycle === null ? "—" : work(cycle),
     details: [
       ...(flow?.cycleTimeP85Minutes != null ? [t(($) => h($).slowOnes, { duration: work(flow.cycleTimeP85Minutes) })] : []),
-      ...(flow?.devTimeMedianMinutes != null ? [t(($) => h($).development, { duration: work(flow.devTimeMedianMinutes) })] : []),
-      ...(flow?.deployWaitMedianMinutes != null
-        ? [t(($) => h($).deployWait, { duration: work(flow.deployWaitMedianMinutes) })]
-        : []),
+      ...workStageMedians(flow).map(({ stage, minutes }) =>
+        t(($) => h($).stage, { stage: t(($) => $.analytics.stages[stage]), duration: work(minutes) }),
+      ),
       ...(overLimit > 0 ? [t(($) => h($).deployOverLimit, { count: overLimit })] : []),
     ],
     tone: overLimit > 0 ? "warn" : "neutral",
@@ -223,45 +254,61 @@ export function personNarrative(
 }
 
 export type DayActivity = {
-  /** Tasks in development (started, not yet ready or done) on the day. */
+  /** Tasks in development on the day. */
   inDevelopment: number;
-  /** Tasks ready and waiting for deploy on the day. */
-  waitingDeploy: number;
+  /** Tasks in testing on the day. */
+  inTesting: number;
+  /** Tasks waiting for release on the day. */
+  waitingRelease: number;
   /** Tasks completed on the day. */
   completed: number;
 };
 
+type StageSpan = { stage: WorkStage; startAt: string; endAt: string };
+
+/** The stages between a task's dates, for reports saved without stage spans. */
+function spansFromDates(task: PersonalKpiTaskDetail, asOf: string): StageSpan[] {
+  const end = task.completedAt ?? asOf;
+  const spans: StageSpan[] = [];
+  if (task.startAt) spans.push({ stage: "development", startAt: task.startAt, endAt: task.readyForDeployAt ?? end });
+  if (task.readyForDeployAt) spans.push({ stage: "release", startAt: task.readyForDeployAt, endAt: end });
+  return spans;
+}
+
 /**
- * Per-day activity from task dates, by workspace date key (YYYY-MM-DD). A
- * task counts on every day it was open in a stage, so the chart shows how
- * much work was in flight, not hours worked.
+ * Per-day activity by workspace date key (YYYY-MM-DD). A task counts on every
+ * day it was in a stage, so the chart shows how much work was in flight, not
+ * hours worked.
  */
 export function dayActivity(
   tasks: PersonalKpiTaskDetail[],
   dateKey: (iso: string) => string,
-  asOfKey: string,
+  asOf: string,
 ): (key: string) => DayActivity {
-  const spans = tasks.map((task) => {
-    const started = task.startAt ? dateKey(task.startAt) : null;
-    const ready = task.readyForDeployAt ? dateKey(task.readyForDeployAt) : null;
-    const done = task.completedAt ? dateKey(task.completedAt) : null;
-    const devEnd = ready ?? done ?? asOfKey;
-    return { started, ready, done, devEnd, deployEnd: done ?? asOfKey };
-  });
+  const days = tasks.map((task) => ({
+    done: task.completedAt ? dateKey(task.completedAt) : null,
+    spans: (task.stageSpans?.length ? task.stageSpans : spansFromDates(task, asOf)).map((span) => ({
+      stage: span.stage,
+      start: dateKey(span.startAt),
+      end: dateKey(span.endAt),
+    })),
+  }));
   return (key) => {
-    let inDevelopment = 0;
-    let waitingDeploy = 0;
-    let completed = 0;
-    for (const span of spans) {
-      if (span.done === key) completed += 1;
-      // In development from the start day up to (not including) the ready or
-      // done day; a task started and finished on one day counts on that day.
-      if (span.started && (span.started === span.devEnd ? key === span.started : span.started <= key && key < span.devEnd)) {
-        inDevelopment += 1;
-      }
-      if (span.ready && span.ready <= key && key < span.deployEnd) waitingDeploy += 1;
-    }
-    return { inDevelopment, waitingDeploy, completed };
+    // The day a stage ends belongs to the next stage; a stage that started and
+    // ended on one day counts on that day.
+    const count = (stage: WorkStage) =>
+      days.filter(({ spans }) =>
+        spans.some(
+          (span) =>
+            span.stage === stage && (span.start === span.end ? key === span.start : span.start <= key && key < span.end),
+        ),
+      ).length;
+    return {
+      inDevelopment: count("development"),
+      inTesting: count("testing"),
+      waitingRelease: count("release"),
+      completed: days.filter(({ done }) => done === key).length,
+    };
   };
 }
 
@@ -271,31 +318,30 @@ export type LabelRow = {
   completedCount: number;
   onTimeCount: number;
   points: number;
-  /** Mean development time per completed task, working minutes. */
+  /** Mean working minutes per completed task that measured the stage. */
   devPerTask: number | null;
-  /** Mean deploy wait per completed task, working minutes. */
+  qaPerTask: number | null;
   deployPerTask: number | null;
 };
 
 /** Label breakdown with per-task means instead of summed spans. */
-export function labelRows(
-  labels: Array<{
-    label: string;
-    taskCount: number;
-    completedCount: number;
-    onTimeCount: number;
-    devTimeMinutes: number;
-    deployTimeMinutes: number;
-    weightedDeliveryPoints: number;
-  }>,
-): LabelRow[] {
-  return labels.map((item) => ({
-    label: item.label,
-    taskCount: item.taskCount,
-    completedCount: item.completedCount,
-    onTimeCount: item.onTimeCount,
-    points: item.weightedDeliveryPoints,
-    devPerTask: item.completedCount > 0 && item.devTimeMinutes > 0 ? item.devTimeMinutes / item.completedCount : null,
-    deployPerTask: item.completedCount > 0 && item.deployTimeMinutes > 0 ? item.deployTimeMinutes / item.completedCount : null,
-  }));
+export function labelRows(labels: PersonalKpiLabelSummary[]): LabelRow[] {
+  return labels.map((item) => {
+    // Older saved reports have no count per stage; they averaged over all
+    // completed tasks.
+    const mean = (minutes = 0, measured = 0) => {
+      const sample = measured || item.completedCount;
+      return sample > 0 && (measured > 0 || minutes > 0) ? minutes / sample : null;
+    };
+    return {
+      label: item.label,
+      taskCount: item.taskCount,
+      completedCount: item.completedCount,
+      onTimeCount: item.onTimeCount,
+      points: item.weightedDeliveryPoints,
+      devPerTask: mean(item.devTimeMinutes, item.devTaskCount),
+      qaPerTask: mean(item.qaTimeMinutes, item.qaTaskCount),
+      deployPerTask: mean(item.deployTimeMinutes, item.deployTaskCount),
+    };
+  });
 }

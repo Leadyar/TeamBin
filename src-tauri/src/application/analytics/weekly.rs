@@ -23,10 +23,10 @@ use super::metrics::{
     commitment_at, currently_due_at, effective_commitment_at, effective_due_at, flag_resolved_at,
     median, moved, percentile,
 };
-use super::personal::{in_period, Report, TaskFacts};
-use super::timeline::{IN_PROGRESS, PENDING, READY_FOR_DEPLOY};
+use super::personal::{in_period, stage_summaries, Report, TaskFacts};
+use super::timeline::{IN_PROGRESS, PENDING, READY_FOR_DEPLOY, READY_FOR_QA};
 use crate::domain::importance_rank;
-use crate::domain::types::{PersonalBlocker, PersonalKpiPersonSummary};
+use crate::domain::types::{PersonalBlocker, PersonalKpiPersonSummary, StageTimeSummary};
 use crate::error::AppError;
 
 /// Snapshot layout: 2 = sectioned report, 3 adds `flow` (inputs and outputs
@@ -105,6 +105,8 @@ pub struct WeeklyPersonLoad {
     pub team_name: Option<String>,
     pub pending: i64,
     pub in_progress: i64,
+    #[serde(default)]
+    pub ready_for_qa: i64,
     pub ready_for_deploy: i64,
     pub overdue: i64,
     pub task_ids: Vec<String>,
@@ -211,6 +213,8 @@ pub struct WeeklySummary {
     pub carried_over_count: i64,
     pub pending_count: i64,
     pub in_progress_count: i64,
+    #[serde(default)]
+    pub ready_for_qa_count: i64,
     pub ready_for_deploy_count: i64,
     pub overdue_count: i64,
     pub postponed_task_count: i64,
@@ -231,6 +235,9 @@ pub struct WeeklySummary {
     pub recognition_count: i64,
     pub cycle_time_median_minutes: Option<f64>,
     pub cycle_time_p85_minutes: Option<f64>,
+    /// Median time in each stage. Empty in older saved reports.
+    #[serde(default)]
+    pub stages: Vec<StageTimeSummary>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -549,9 +556,10 @@ fn group<'t>(tasks: impl Iterator<Item = (&'t WeeklyTask, Vec<String>)>) -> Vec<
 fn status_rank(status: &str) -> u8 {
     match status {
         READY_FOR_DEPLOY => 0,
-        IN_PROGRESS => 1,
-        PENDING => 2,
-        _ => 3,
+        READY_FOR_QA => 1,
+        IN_PROGRESS => 2,
+        PENDING => 3,
+        _ => 4,
     }
 }
 
@@ -639,6 +647,7 @@ pub(super) fn build_weekly_report(
                 team_name: team_name_of(person.team_id.as_deref()),
                 pending: mine.iter().filter(|t| t.status == PENDING).count() as i64,
                 in_progress: mine.iter().filter(|t| t.status == IN_PROGRESS).count() as i64,
+                ready_for_qa: mine.iter().filter(|t| t.status == READY_FOR_QA).count() as i64,
                 ready_for_deploy: mine.iter().filter(|t| t.status == READY_FOR_DEPLOY).count()
                     as i64,
                 overdue: mine.iter().filter(|t| t.overdue).count() as i64,
@@ -875,6 +884,7 @@ pub(super) fn build_weekly_report(
         carried_over_count: facts.iter().filter(|f| f.activity.carried_over).count() as i64,
         pending_count: open_at(PENDING),
         in_progress_count: open_at(IN_PROGRESS),
+        ready_for_qa_count: open_at(READY_FOR_QA),
         ready_for_deploy_count: open_at(READY_FOR_DEPLOY),
         overdue_count: facts.iter().filter(|f| f.overdue).count() as i64,
         postponed_task_count: facts
@@ -930,6 +940,7 @@ pub(super) fn build_weekly_report(
             .count() as i64,
         cycle_time_median_minutes: median(&cycle_times),
         cycle_time_p85_minutes: percentile(&cycle_times, 85.0),
+        stages: stage_summaries(&completed),
     };
 
     WeeklyReport {

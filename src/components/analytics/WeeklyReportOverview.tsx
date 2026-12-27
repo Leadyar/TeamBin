@@ -152,6 +152,7 @@ export function WeeklyReportOverview({ report, t, locale, workspaceTimezone, cal
   const inFlight: Tile[] = [
     { key: "pending", label: t(($) => st($).pending), value: s.pendingCount },
     { key: "inProgress", label: t(($) => st($).inProgress), value: s.inProgressCount },
+    { key: "qa", label: t(($) => st($).readyForQa), value: s.readyForQaCount ?? 0 },
     { key: "ready", label: t(($) => st($).readyForDeploy), value: s.readyForDeployCount },
     {
       key: "overdue",
@@ -161,6 +162,14 @@ export function WeeklyReportOverview({ report, t, locale, workspaceTimezone, cal
       tone: s.overdueCount > 0 ? "warn" : undefined,
     },
   ];
+
+  // Older saved reports have no stage times.
+  const stages: Tile[] = (s.stages ?? []).map(({ stage, medianMinutes, sampleSize }) => ({
+    key: stage,
+    label: t(($) => $.analytics.stages[stage]),
+    value: medianMinutes === null ? t(($) => $.analytics.stageNotMeasured) : f.minutes(medianMinutes),
+    sub: medianMinutes === null ? undefined : t(($) => $.analytics.stageSample, { count: sampleSize }),
+  }));
 
   const health: Tile[] = [
     {
@@ -375,6 +384,12 @@ export function WeeklyReportOverview({ report, t, locale, workspaceTimezone, cal
       <Block title={t(($) => o($).health)}>
         <TileGrid tiles={health} />
       </Block>
+
+      {stages.length > 0 && (
+        <Block title={t(($) => o($).stages)} wide>
+          <TileGrid tiles={stages} />
+        </Block>
+      )}
 
       <Block title={t(($) => o($).team)} wide>
         {report.team.length === 0 ? (

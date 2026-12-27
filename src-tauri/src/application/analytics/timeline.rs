@@ -4,12 +4,13 @@
 //! correct a task's start and completion timestamps afterwards; those corrected
 //! values on the task row are authoritative. A [`TaskTimeline`] merges both into
 //! one ordered list of status changes, so every report reads the same start,
-//! ready-for-deploy, completion and reopen facts.
+//! handoff, completion and reopen facts, and the same time in each stage.
 
 use chrono::{DateTime, Utc};
 
 pub const PENDING: &str = "pending";
 pub const IN_PROGRESS: &str = "in_progress";
+pub const READY_FOR_QA: &str = "ready_for_qa";
 pub const READY_FOR_DEPLOY: &str = "ready_for_deploy";
 pub const COMPLETED: &str = "completed";
 pub const CANCELLED: &str = "cancelled";
@@ -17,6 +18,11 @@ pub const CANCELLED: &str = "cancelled";
 /// Whether a status ends active work on a task.
 pub fn is_closed_status(status: &str) -> bool {
     status == COMPLETED || status == CANCELLED
+}
+
+/// Whether work on a task has started and is not finished.
+pub fn is_active_status(status: &str) -> bool {
+    matches!(status, IN_PROGRESS | READY_FOR_QA | READY_FOR_DEPLOY)
 }
 
 /// One recorded execution-status transition.
@@ -50,6 +56,8 @@ pub struct TaskTimeline {
     pub current_status: String,
     /// When work started: the row's `start_at`, else the first move into active work.
     pub started_at: Option<DateTime<Utc>>,
+    /// First move to `ready_for_qa`.
+    pub qa_at: Option<DateTime<Utc>>,
     /// First move to `ready_for_deploy`.
     pub ready_at: Option<DateTime<Utc>>,
     /// Completion time; set only while the task is completed.
@@ -67,51 +75,53 @@ impl TaskTimeline {
         changes.sort_by_key(|change| change.at);
         let current_status = row.current_status.to_owned();
 
-        // The row's completion time is authoritative for a completed task:
-        // move the final completion there, or add it when history lacks one.
-        let completed_at = if current_status == COMPLETED {
-            row.completed_at
-        } else {
-            None
-        };
+        // The row's completion time is authoritative for a completed task: the
+        // final completion happens then, and nothing happens after it.
+        let completed_at = row.completed_at.filter(|_| current_status == COMPLETED);
         if let Some(done_at) = completed_at {
-            if let Some(last) = changes.iter_mut().rev().find(|c| c.to == COMPLETED) {
-                last.at = done_at;
-            } else {
-                let from = changes.last().map(|c| c.to.clone());
-                changes.push(StatusChange {
-                    from,
-                    to: COMPLETED.to_owned(),
-                    at: done_at,
-                });
-            }
+            let recorded = changes
+                .iter()
+                .rposition(|change| change.to == COMPLETED)
+                .map(|index| changes.remove(index));
+            changes.retain(|change| change.at <= done_at);
+            let from = recorded
+                .and_then(|change| change.from)
+                .or_else(|| changes.last().map(|change| change.to.clone()));
+            changes.push(StatusChange {
+                from,
+                to: COMPLETED.to_owned(),
+                at: done_at,
+            });
         }
 
-        // The row's start time is authoritative for the first move into work.
-        if let Some(start_at) = row.start_at {
-            if let Some(first) = changes
-                .iter_mut()
-                .find(|c| c.to == IN_PROGRESS || c.to == READY_FOR_DEPLOY)
-            {
-                first.at = start_at;
-            } else if completed_at.is_none_or(|done_at| start_at <= done_at) {
-                // A task closed without a start has both at the same time. The
-                // start goes first, or the task would look open again.
-                let position = changes
-                    .iter()
-                    .position(|c| c.at == start_at && is_closed_status(&c.to))
-                    .unwrap_or(changes.len());
-                changes.insert(
-                    position,
-                    StatusChange {
-                        from: None,
-                        to: IN_PROGRESS.to_owned(),
-                        at: start_at,
-                    },
-                );
+        // The row's start time is authoritative for the first move into work,
+        // and no work happened before it.
+        let start_at = row
+            .start_at
+            .filter(|start| completed_at.is_none_or(|done_at| *start <= done_at));
+        if let Some(start_at) = start_at {
+            let first = changes
+                .iter()
+                .position(|change| is_active_status(&change.to));
+            match first {
+                Some(index) if changes[index].to == IN_PROGRESS => changes[index].at = start_at,
+                _ => {
+                    // Before a change at the same time: a task that was closed
+                    // as it started would otherwise look open again.
+                    let index = changes.partition_point(|change| change.at < start_at);
+                    changes.insert(
+                        index,
+                        StatusChange {
+                            from: None,
+                            to: IN_PROGRESS.to_owned(),
+                            at: start_at,
+                        },
+                    );
+                }
             }
+            changes.retain(|change| !is_active_status(&change.to) || change.at >= start_at);
+            changes.sort_by_key(|change| change.at);
         }
-        changes.sort_by_key(|change| change.at);
 
         let initial_status = changes
             .first()
@@ -124,16 +134,15 @@ impl TaskTimeline {
                 }
             });
 
-        let started_at = row.start_at.or_else(|| {
+        let first = |reached: &dyn Fn(&str) -> bool| {
             changes
                 .iter()
-                .find(|c| c.to == IN_PROGRESS || c.to == READY_FOR_DEPLOY)
-                .map(|c| c.at)
-        });
-        let ready_at = changes
-            .iter()
-            .find(|c| c.to == READY_FOR_DEPLOY)
-            .map(|c| c.at);
+                .find(|change| reached(&change.to))
+                .map(|change| change.at)
+        };
+        let started_at = start_at.or_else(|| first(&is_active_status));
+        let qa_at = first(&|status| status == READY_FOR_QA);
+        let ready_at = first(&|status| status == READY_FOR_DEPLOY);
         let cancelled_at = if current_status == CANCELLED {
             changes
                 .iter()
@@ -156,6 +165,7 @@ impl TaskTimeline {
             created_at: row.created_at,
             current_status,
             started_at,
+            qa_at,
             ready_at,
             completed_at,
             cancelled_at,
@@ -206,46 +216,42 @@ impl TaskTimeline {
         Some((status, since))
     }
 
-    /// Consecutive status spans from creation until `until`, clipped to
-    /// `[from, until)`. Empty spans are omitted.
-    pub fn segments(&self, from: DateTime<Utc>, until: DateTime<Utc>) -> Vec<StatusSegment> {
+    /// Whether the first stage of the work was recorded. A task that is first
+    /// seen in a later stage started at an unknown time.
+    pub fn start_is_known(&self) -> bool {
+        self.changes
+            .iter()
+            .find(|change| is_active_status(&change.to))
+            .is_some_and(|change| change.to == IN_PROGRESS)
+    }
+
+    /// Consecutive status spans until `until`, oldest first. Empty spans are
+    /// omitted. Work that started before the task was added to TeamBin counts
+    /// from its start.
+    pub fn segments(&self, until: DateTime<Utc>) -> Vec<StatusSegment> {
         let mut segments = Vec::new();
         let mut status = self.initial_status.as_str();
         let mut start = self.created_at;
         for change in &self.changes {
-            push_clipped(&mut segments, status, start, change.at, from, until);
+            // Repeated moves into the same status do not split its span.
+            if change.to == status {
+                continue;
+            }
+            push_segment(&mut segments, status, start, change.at.min(until));
             status = change.to.as_str();
-            start = change.at.max(start);
+            start = change.at;
         }
-        push_clipped(&mut segments, status, start, until, from, until);
+        push_segment(&mut segments, status, start, until);
         segments
-    }
-
-    /// Calendar minutes spent in `status` within `[from, until)`.
-    pub fn minutes_in_status(
-        &self,
-        status: &str,
-        from: DateTime<Utc>,
-        until: DateTime<Utc>,
-    ) -> i64 {
-        self.segments(from, until)
-            .iter()
-            .filter(|segment| segment.status == status)
-            .map(|segment| (segment.end - segment.start).num_minutes())
-            .sum()
     }
 }
 
-fn push_clipped(
+fn push_segment(
     segments: &mut Vec<StatusSegment>,
     status: &str,
     start: DateTime<Utc>,
     end: DateTime<Utc>,
-    from: DateTime<Utc>,
-    until: DateTime<Utc>,
 ) {
-    let start = start.max(from);
-    let end = end.min(until);
     if end > start {
         segments.push(StatusSegment {
             status: status.to_owned(),
@@ -327,14 +333,60 @@ mod tests {
             timeline.status_since(at("2026-01-02T12:00:00Z")),
             Some((READY_FOR_DEPLOY, at("2026-01-02T10:00:00Z")))
         );
+        let spans: Vec<(String, i64)> = timeline
+            .segments(at("2026-01-03T12:00:00Z"))
+            .into_iter()
+            .map(|span| (span.status, (span.end - span.start).num_hours()))
+            .collect();
         assert_eq!(
-            timeline.minutes_in_status(
-                READY_FOR_DEPLOY,
-                at("2026-01-01T00:00:00Z"),
-                at("2026-02-01T00:00:00Z")
-            ),
-            26 * 60
+            spans,
+            [
+                (PENDING.to_owned(), 1),
+                (IN_PROGRESS.to_owned(), 25),
+                (READY_FOR_DEPLOY.to_owned(), 26)
+            ]
         );
+    }
+
+    #[test]
+    fn a_start_never_moves_a_later_stage() {
+        // Only the release handoff was recorded; the start is on the row.
+        let timeline = TaskTimeline::build(
+            TaskRowFacts {
+                created_at: at("2026-01-01T08:00:00Z"),
+                current_status: COMPLETED,
+                start_at: Some(at("2026-01-01T09:00:00Z")),
+                completed_at: Some(at("2026-01-03T09:00:00Z")),
+            },
+            vec![
+                change(PENDING, READY_FOR_DEPLOY, "2026-01-02T09:00:00Z"),
+                change(READY_FOR_DEPLOY, COMPLETED, "2026-01-03T09:00:00Z"),
+            ],
+        );
+        assert_eq!(timeline.started_at, Some(at("2026-01-01T09:00:00Z")));
+        assert_eq!(timeline.ready_at, Some(at("2026-01-02T09:00:00Z")));
+        assert!(timeline.start_is_known());
+    }
+
+    #[test]
+    fn nothing_happens_to_a_task_after_its_completion() {
+        // The completion was corrected to before the recorded handoff.
+        let timeline = TaskTimeline::build(
+            TaskRowFacts {
+                created_at: at("2026-01-01T08:00:00Z"),
+                current_status: COMPLETED,
+                start_at: Some(at("2026-01-01T09:00:00Z")),
+                completed_at: Some(at("2026-01-02T09:00:00Z")),
+            },
+            vec![
+                change(PENDING, IN_PROGRESS, "2026-01-01T09:00:00Z"),
+                change(IN_PROGRESS, READY_FOR_DEPLOY, "2026-01-04T09:00:00Z"),
+                change(READY_FOR_DEPLOY, COMPLETED, "2026-01-05T09:00:00Z"),
+            ],
+        );
+        assert_eq!(timeline.ready_at, None);
+        assert_eq!(timeline.reopen_count, 0);
+        assert!(!timeline.is_open_at(at("2026-01-06T09:00:00Z")));
     }
 
     #[test]

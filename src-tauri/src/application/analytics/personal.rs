@@ -16,17 +16,20 @@ use super::blockers::{
 use super::dataset::{AnalyticsDataset, AnalyticsScope, ReviewRecord, TaskRecord};
 use super::metrics::{
     commitment_at, currently_due_at, delivered_on_time, effective_commitment_at, effective_due_at,
-    is_overdue, median, moved, percentile, slip_minutes, PeriodActivity, WorkingSchedule,
+    is_overdue, median, moved, percentile, slip_minutes, PeriodActivity, StageMinutes,
+    WorkingSchedule,
 };
 use super::scorecard::{build_scorecard, improvement_rules, PersonSignals, Ratio};
 use super::team::count_importance;
-use super::timeline::{TaskTimeline, IN_PROGRESS, PENDING, READY_FOR_DEPLOY};
+use super::timeline::{
+    is_active_status, TaskTimeline, IN_PROGRESS, PENDING, READY_FOR_DEPLOY, READY_FOR_QA,
+};
 use crate::domain::importance_rank;
 use crate::domain::types::{
     PersonalFlowMetrics, PersonalKpiAnalysis, PersonalKpiAnalysisInput, PersonalKpiCoverage,
     PersonalKpiLabelSummary, PersonalKpiPersonSummary, PersonalKpiTaskDetail,
     PersonalKpiTaskEvidence, PersonalKpiTaskReview, PersonalKpiTrendBucket,
-    PersonalReportThresholds,
+    PersonalReportThresholds, StageTimeSummary, TaskStageSpan,
 };
 use crate::error::AppError;
 
@@ -51,8 +54,8 @@ pub(super) struct TaskFacts<'a> {
     pub(super) status: Option<(&'a str, DateTime<Utc>)>,
     pub(super) on_time: Option<bool>,
     pub(super) overdue: bool,
-    pub(super) dev_minutes: Option<i64>,
-    pub(super) deploy_minutes: Option<i64>,
+    pub(super) stages: StageMinutes,
+    /// Start to completion; set only for a completed task.
     pub(super) total_minutes: Option<i64>,
     pub(super) off_day: bool,
     pub(super) off_hours: bool,
@@ -62,6 +65,12 @@ pub(super) struct TaskFacts<'a> {
 impl TaskFacts<'_> {
     pub(super) fn status_is(&self, status: &str) -> bool {
         self.status.is_some_and(|(current, _)| current == status)
+    }
+
+    /// Whether work on the task was under way at the as-of instant.
+    pub(super) fn is_active(&self) -> bool {
+        self.status
+            .is_some_and(|(status, _)| is_active_status(status))
     }
 }
 
@@ -124,37 +133,20 @@ impl<'a> Report<'a> {
 
     pub(super) fn task_facts(&self, task: &'a TaskRecord) -> Option<TaskFacts<'a>> {
         let timeline = self.data.timeline(&task.id)?;
-        let completed_at = timeline.completed_at;
-        let started_at = timeline
-            .started_at
-            .filter(|s| completed_at.is_none_or(|c| *s <= c));
-        let ready_at = timeline
-            .ready_at
-            .filter(|r| started_at.is_none_or(|s| *r >= s) && completed_at.is_none_or(|c| *r <= c));
 
         // Working time counts days any assignee works (holidays, time off,
         // and part-time days excluded).
         let people = &task.assignee_ids;
-        let (total_minutes, span_off_day, span_off_hours) = match (started_at, completed_at) {
-            (Some(start), Some(end)) => self.schedule.span_for(start, end, people),
-            _ => (None, false, false),
-        };
-        let dev_minutes = started_at
-            .zip(ready_at.or(completed_at))
-            .and_then(|(start, end)| self.schedule.minutes_between_for(start, end, people));
-        let deploy_minutes = ready_at
-            .zip(completed_at)
-            .and_then(|(start, end)| self.schedule.minutes_between_for(start, end, people));
-        let (off_day, off_hours) = if total_minutes.is_some() {
-            (span_off_day, span_off_hours)
-        } else {
-            completed_at
-                .or(ready_at)
-                .or(started_at)
-                .map_or((false, false), |at| {
-                    self.schedule.off_schedule_for(at, people)
-                })
-        };
+        let stages = StageMinutes::of(&self.schedule, timeline, people, self.as_of);
+        let total_minutes = timeline.completed_at.and_then(|_| stages.active());
+        let (off_day, off_hours) = timeline
+            .completed_at
+            .or(timeline.ready_at)
+            .or(timeline.qa_at)
+            .or(timeline.started_at)
+            .map_or((false, false), |at| {
+                self.schedule.off_schedule_for(at, people)
+            });
 
         Some(TaskFacts {
             task,
@@ -163,8 +155,7 @@ impl<'a> Report<'a> {
             status: timeline.status_since(self.as_of),
             on_time: delivered_on_time(&self.schedule, task, timeline),
             overdue: is_overdue(&self.schedule, task, timeline, self.as_of),
-            dev_minutes,
-            deploy_minutes,
+            stages,
             total_minutes,
             off_day,
             off_hours,
@@ -186,6 +177,27 @@ impl<'a> Report<'a> {
             .reviews(task_id)
             .iter()
             .filter(move |review| in_period(review.created_at, self.start, self.end))
+    }
+
+    /// When the task was in each working stage, every round included.
+    fn stage_spans(&self, timeline: &TaskTimeline) -> Vec<TaskStageSpan> {
+        timeline
+            .segments(self.as_of)
+            .into_iter()
+            .filter_map(|segment| {
+                let stage = match segment.status.as_str() {
+                    IN_PROGRESS => "development",
+                    READY_FOR_QA => "testing",
+                    READY_FOR_DEPLOY => "release",
+                    _ => return None,
+                };
+                Some(TaskStageSpan {
+                    stage: stage.to_owned(),
+                    start_at: segment.start.to_rfc3339(),
+                    end_at: segment.end.to_rfc3339(),
+                })
+            })
+            .collect()
     }
 
     fn task_detail(&self, facts: &TaskFacts<'_>) -> PersonalKpiTaskDetail {
@@ -258,6 +270,7 @@ impl<'a> Report<'a> {
                 .map(|person| person.display_name.clone())
                 .collect(),
             start_at: rfc(timeline.started_at),
+            ready_for_qa_at: rfc(timeline.qa_at),
             ready_for_deploy_at: rfc(timeline.ready_at),
             completed_at: rfc(timeline.completed_at),
             due_at: rfc(task.due_at).unwrap_or_default(),
@@ -286,8 +299,11 @@ impl<'a> Report<'a> {
                 .filter(|reason| !reason.is_empty())
                 .map(str::to_owned)
                 .collect(),
-            dev_time_minutes: facts.dev_minutes,
-            deploy_time_minutes: facts.deploy_minutes,
+            stage_spans: self.stage_spans(timeline),
+            waiting_time_minutes: facts.stages.waiting,
+            dev_time_minutes: facts.stages.development,
+            qa_time_minutes: facts.stages.testing,
+            deploy_time_minutes: facts.stages.release,
             total_time_minutes: facts.total_minutes,
             reviews: review_details,
             evidence,
@@ -300,24 +316,16 @@ impl<'a> Report<'a> {
     }
 
     /// Working minutes in the period during which the person had at least
-    /// one task in development (start to ready, or to done without a ready
-    /// step). Intervals are clipped to the period and merged, so parallel
+    /// one task in development. Intervals are clipped to the period and merged, so parallel
     /// tasks count once.
     fn busy_minutes(&self, person_id: &str, facts: &[&TaskFacts<'_>]) -> Option<i64> {
         let until = self.end.min(self.as_of);
         let mut spans: Vec<(DateTime<Utc>, DateTime<Utc>)> = facts
             .iter()
-            .filter_map(|f| {
-                let started = f.timeline.started_at?;
-                let stop = f
-                    .timeline
-                    .ready_at
-                    .filter(|ready| *ready >= started)
-                    .or(f.timeline.completed_at)
-                    .unwrap_or(until);
-                let (from, to) = (started.max(self.start), stop.min(until));
-                (from < to).then_some((from, to))
-            })
+            .flat_map(|f| f.timeline.segments(until))
+            .filter(|segment| segment.status == IN_PROGRESS)
+            .map(|segment| (segment.start.max(self.start), segment.end))
+            .filter(|(from, to)| from < to)
             .collect();
         if spans.is_empty() {
             return None;
@@ -505,7 +513,7 @@ impl<'a> Report<'a> {
             .filter_map(|b| b.task_id.as_deref())
             .collect();
         for f in facts {
-            if f.status_is(IN_PROGRESS) || f.status_is(READY_FOR_DEPLOY) {
+            if f.is_active() {
                 let is_stalled = stalled.contains(f.task.id.as_str());
                 signals.not_stalled.add(!is_stalled);
                 if is_stalled {
@@ -517,7 +525,7 @@ impl<'a> Report<'a> {
                 signals.wip_task_ids.push(f.task.id.clone());
             }
         }
-        let deploy_waits: Vec<i64> = completed.iter().filter_map(|f| f.deploy_minutes).collect();
+        let deploy_waits: Vec<i64> = completed.iter().filter_map(|f| f.stages.release).collect();
         for wait in &deploy_waits {
             signals
                 .deploy_wait_within
@@ -527,15 +535,7 @@ impl<'a> Report<'a> {
         signals.deploy_wait_sample = deploy_waits.len() as i64;
 
         let cycle_times: Vec<i64> = completed.iter().filter_map(|f| f.total_minutes).collect();
-        let lead_times: Vec<i64> = completed
-            .iter()
-            .filter_map(|f| {
-                f.timeline
-                    .completed_at
-                    .map(|at| (at - f.timeline.created_at).num_minutes())
-            })
-            .filter(|minutes| *minutes >= 0)
-            .collect();
+        let lead_times: Vec<i64> = completed.iter().filter_map(|f| f.stages.lead).collect();
         let flow = PersonalFlowMetrics {
             created_count: facts.iter().filter(|f| f.activity.created).count() as i64,
             carried_over_count: carried_over,
@@ -552,9 +552,10 @@ impl<'a> Report<'a> {
             dev_time_median_minutes: median(
                 &completed
                     .iter()
-                    .filter_map(|f| f.dev_minutes)
+                    .filter_map(|f| f.stages.development)
                     .collect::<Vec<_>>(),
             ),
+            stages: stage_summaries(&completed),
             deploy_wait_over_limit_count: deploy_waits
                 .iter()
                 .filter(|wait| **wait > waiting_deploy_minutes)
@@ -591,7 +592,10 @@ impl<'a> Report<'a> {
         let task_details: Vec<PersonalKpiTaskDetail> =
             ordered.iter().map(|f| self.task_detail(f)).collect();
 
-        let dev_durations: Vec<i64> = completed.iter().filter_map(|f| f.dev_minutes).collect();
+        let dev_durations: Vec<i64> = completed
+            .iter()
+            .filter_map(|f| f.stages.development)
+            .collect();
         let deploy_durations = deploy_waits;
         let on_time_count = signals.on_time.hit;
         let jira_linked = facts
@@ -606,10 +610,7 @@ impl<'a> Report<'a> {
             started_count: facts.iter().filter(|f| f.activity.started).count() as i64,
             completed_count,
             open_count: facts.iter().filter(|f| f.status_is(PENDING)).count() as i64,
-            in_progress_count: facts
-                .iter()
-                .filter(|f| f.status_is(IN_PROGRESS) || f.status_is(READY_FOR_DEPLOY))
-                .count() as i64,
+            in_progress_count: facts.iter().filter(|f| f.is_active()).count() as i64,
             cancelled_count: facts.iter().filter(|f| f.activity.cancelled).count() as i64,
             completion_rate: ratio(completed_count, completed_count + carried_over),
             on_time_count,
@@ -754,6 +755,29 @@ fn trend_buckets(
     buckets
 }
 
+/// The median time in each stage over the tasks that measured it, in the order
+/// of the work.
+pub(super) fn stage_summaries(completed: &[&TaskFacts<'_>]) -> Vec<StageTimeSummary> {
+    type Pick = fn(&StageMinutes) -> Option<i64>;
+    let stages: [(&str, Pick); 4] = [
+        ("waiting", |stages| stages.waiting),
+        ("development", |stages| stages.development),
+        ("testing", |stages| stages.testing),
+        ("release", |stages| stages.release),
+    ];
+    stages
+        .into_iter()
+        .map(|(stage, pick)| {
+            let minutes: Vec<i64> = completed.iter().filter_map(|f| pick(&f.stages)).collect();
+            StageTimeSummary {
+                stage: stage.to_owned(),
+                median_minutes: median(&minutes),
+                sample_size: minutes.len() as i64,
+            }
+        })
+        .collect()
+}
+
 fn labels_breakdown(tasks: &[PersonalKpiTaskDetail]) -> Vec<PersonalKpiLabelSummary> {
     let mut by_label: HashMap<String, PersonalKpiLabelSummary> = HashMap::new();
     for task in tasks {
@@ -772,7 +796,11 @@ fn labels_breakdown(tasks: &[PersonalKpiTaskDetail]) -> Vec<PersonalKpiLabelSumm
                     completed_count: 0,
                     total_time_minutes: 0,
                     dev_time_minutes: 0,
+                    dev_task_count: 0,
+                    qa_time_minutes: 0,
+                    qa_task_count: 0,
                     deploy_time_minutes: 0,
+                    deploy_task_count: 0,
                     on_time_count: 0,
                     weighted_delivery_points: 0,
                 });
@@ -784,8 +812,28 @@ fn labels_breakdown(tasks: &[PersonalKpiTaskDetail]) -> Vec<PersonalKpiLabelSumm
                     entry.on_time_count += 1;
                 }
                 entry.total_time_minutes += task.total_time_minutes.unwrap_or(0);
-                entry.dev_time_minutes += task.dev_time_minutes.unwrap_or(0);
-                entry.deploy_time_minutes += task.deploy_time_minutes.unwrap_or(0);
+                for (minutes, total, count) in [
+                    (
+                        task.dev_time_minutes,
+                        &mut entry.dev_time_minutes,
+                        &mut entry.dev_task_count,
+                    ),
+                    (
+                        task.qa_time_minutes,
+                        &mut entry.qa_time_minutes,
+                        &mut entry.qa_task_count,
+                    ),
+                    (
+                        task.deploy_time_minutes,
+                        &mut entry.deploy_time_minutes,
+                        &mut entry.deploy_task_count,
+                    ),
+                ] {
+                    if let Some(minutes) = minutes {
+                        *total += minutes;
+                        *count += 1;
+                    }
+                }
             }
         }
     }
@@ -909,8 +957,8 @@ pub async fn personal_kpi_analysis(
         global_labels_breakdown: labels_breakdown(&total_tasks),
         total_unlinked_jira_count: facts.len() as i64 - linked,
         total_linked_jira_count: linked,
-        total_dev_time_minutes: completed.iter().filter_map(|f| f.dev_minutes).sum(),
-        total_deploy_time_minutes: completed.iter().filter_map(|f| f.deploy_minutes).sum(),
+        total_dev_time_minutes: completed.iter().filter_map(|f| f.stages.development).sum(),
+        total_deploy_time_minutes: completed.iter().filter_map(|f| f.stages.release).sum(),
         people,
         total_tasks,
     })

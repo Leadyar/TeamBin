@@ -45,7 +45,7 @@ pub(super) struct PersonSignals {
     pub rating_count: i64,
     /// Tasks first reviewed in the period whose first review was a clean approval.
     pub first_pass: Ratio,
-    /// Tasks in progress or ready for deploy at the as-of instant, not stalled.
+    /// Tasks in progress, ready for QA, or ready for release at the as-of instant, not stalled.
     pub not_stalled: Ratio,
     /// Tasks completed in the period after waiting in ready-for-deploy no
     /// longer than the threshold.

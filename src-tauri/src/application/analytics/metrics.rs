@@ -9,7 +9,10 @@ use std::sync::Arc;
 use chrono::{DateTime, Duration, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 
 use super::dataset::{ReviewRecord, TaskRecord};
-use super::timeline::{TaskTimeline, CANCELLED, COMPLETED};
+use super::timeline::{
+    is_closed_status, TaskTimeline, CANCELLED, COMPLETED, IN_PROGRESS, PENDING, READY_FOR_DEPLOY,
+    READY_FOR_QA,
+};
 use super::working_time::{
     calculate_working_duration_minutes, check_completion_schedule, parse_time_str_to_minutes,
 };
@@ -176,6 +179,67 @@ impl WorkingSchedule {
         } else {
             24 * 60
         }
+    }
+}
+
+/// Working minutes a task spent in each stage of its life, summed over every
+/// round. `None` means not measured: the stage was skipped, is not over yet, or
+/// nobody recorded when it began. The active stages always add up to
+/// [`StageMinutes::active`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct StageMinutes {
+    /// Before the work started, and after it was put back on the list.
+    pub waiting: Option<i64>,
+    pub development: Option<i64>,
+    pub testing: Option<i64>,
+    pub release: Option<i64>,
+    /// All open time from creation to the end of the task.
+    pub lead: Option<i64>,
+}
+
+impl StageMinutes {
+    /// Counts the days any of `people` works. An open task is measured up to
+    /// the stage it is in at `as_of`.
+    pub fn of(
+        schedule: &WorkingSchedule,
+        timeline: &TaskTimeline,
+        people: &[String],
+        as_of: DateTime<Utc>,
+    ) -> Self {
+        let ended_at = timeline.completed_at.or(timeline.cancelled_at);
+        let segments = timeline.segments(ended_at.unwrap_or(as_of));
+        let ongoing = match ended_at {
+            Some(_) => None,
+            None => segments.last().map(|segment| segment.status.as_str()),
+        };
+        let measure = |counts: &dyn Fn(&str) -> bool| {
+            let mut total = None;
+            for segment in segments.iter().filter(|segment| counts(&segment.status)) {
+                let minutes = schedule.minutes_between_for(segment.start, segment.end, people)?;
+                total = Some(total.unwrap_or(0) + minutes);
+            }
+            total
+        };
+        let stage = |status: &str| {
+            (ongoing != Some(status))
+                .then(|| measure(&|segment| segment == status))
+                .flatten()
+        };
+        let start_is_known = timeline.start_is_known();
+        Self {
+            waiting: start_is_known.then(|| stage(PENDING)).flatten(),
+            development: start_is_known.then(|| stage(IN_PROGRESS)).flatten(),
+            testing: stage(READY_FOR_QA),
+            release: stage(READY_FOR_DEPLOY),
+            lead: ended_at.and_then(|_| measure(&|status| !is_closed_status(status))),
+        }
+    }
+
+    /// Time from start to completion, without time the task was closed or back
+    /// on the list. Not measured when the development time is unknown.
+    pub fn active(&self) -> Option<i64> {
+        self.development
+            .map(|minutes| minutes + self.testing.unwrap_or(0) + self.release.unwrap_or(0))
     }
 }
 
@@ -347,7 +411,7 @@ pub fn median(values: &[i64]) -> Option<f64> {
 mod tests {
     use super::*;
     use crate::application::analytics::timeline::{
-        StatusChange, TaskRowFacts, IN_PROGRESS, PENDING,
+        StatusChange, TaskRowFacts, IN_PROGRESS, PENDING, READY_FOR_DEPLOY, READY_FOR_QA,
     };
 
     fn plain() -> WorkingSchedule {
@@ -409,6 +473,151 @@ mod tests {
             resolved_at: None,
             resolution_notes: None,
         }
+    }
+
+    /// Moves through the given statuses, starting from pending.
+    fn moves(steps: &[(&str, &str)]) -> Vec<StatusChange> {
+        let mut from = PENDING;
+        steps
+            .iter()
+            .map(|(to, raw)| {
+                let change = StatusChange {
+                    from: Some(from.to_owned()),
+                    to: (*to).to_owned(),
+                    at: at(raw),
+                };
+                from = to;
+                change
+            })
+            .collect()
+    }
+
+    /// Every minute counts, day and night.
+    fn calendar() -> WorkingSchedule {
+        WorkingSchedule::new("UTC", None, None, None, Some(false))
+    }
+
+    /// Hours per stage: waiting, development, testing, release, start to end,
+    /// and creation to end.
+    fn stage_hours(schedule: &WorkingSchedule, timeline: &TaskTimeline) -> [Option<f64>; 6] {
+        let stages = StageMinutes::of(schedule, timeline, &[], at("2026-02-01T08:00:00Z"));
+        [
+            stages.waiting,
+            stages.development,
+            stages.testing,
+            stages.release,
+            stages.active(),
+            stages.lead,
+        ]
+        .map(|minutes| minutes.map(|minutes| minutes as f64 / 60.0))
+    }
+
+    #[test]
+    fn stages_are_the_times_between_the_statuses_and_add_up() {
+        let done = timeline(
+            COMPLETED,
+            Some("2026-01-05T08:00:00Z"),
+            moves(&[
+                (IN_PROGRESS, "2026-01-01T10:00:00Z"),
+                (READY_FOR_QA, "2026-01-02T10:00:00Z"),
+                (READY_FOR_DEPLOY, "2026-01-03T20:00:00Z"),
+                (COMPLETED, "2026-01-05T08:00:00Z"),
+            ]),
+        );
+        assert_eq!(
+            stage_hours(&calendar(), &done),
+            [2.0, 24.0, 34.0, 36.0, 94.0, 96.0].map(Some)
+        );
+    }
+
+    #[test]
+    fn rework_counts_in_the_stage_it_happened_in() {
+        // Testing sends the task back for six hours of development.
+        let done = timeline(
+            COMPLETED,
+            Some("2026-01-01T20:00:00Z"),
+            moves(&[
+                (IN_PROGRESS, "2026-01-01T09:00:00Z"),
+                (READY_FOR_QA, "2026-01-01T11:00:00Z"),
+                (IN_PROGRESS, "2026-01-01T12:00:00Z"),
+                (READY_FOR_QA, "2026-01-01T18:00:00Z"),
+                (COMPLETED, "2026-01-01T20:00:00Z"),
+            ]),
+        );
+        assert_eq!(
+            stage_hours(&calendar(), &done),
+            [
+                Some(1.0),
+                Some(8.0),
+                Some(3.0),
+                None,
+                Some(11.0),
+                Some(12.0)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_stage_nobody_recorded_is_not_measured() {
+        // First seen when it was already waiting for release.
+        let unknown_start = timeline(
+            COMPLETED,
+            Some("2026-01-03T08:00:00Z"),
+            moves(&[
+                (READY_FOR_DEPLOY, "2026-01-02T08:00:00Z"),
+                (COMPLETED, "2026-01-03T08:00:00Z"),
+            ]),
+        );
+        assert_eq!(
+            stage_hours(&calendar(), &unknown_start),
+            [None, None, None, Some(24.0), None, Some(48.0)]
+        );
+        // A stage that is still going on has no length yet.
+        let open = timeline(
+            READY_FOR_QA,
+            None,
+            moves(&[
+                (IN_PROGRESS, "2026-01-01T10:00:00Z"),
+                (READY_FOR_QA, "2026-01-01T15:00:00Z"),
+            ]),
+        );
+        assert_eq!(
+            stage_hours(&calendar(), &open),
+            [Some(2.0), Some(5.0), None, None, Some(5.0), None]
+        );
+    }
+
+    #[test]
+    fn stages_still_add_up_with_work_outside_working_hours() {
+        // Thursday 1 January 2026; the evening counts because all of the
+        // testing was done in it, and the night does not.
+        let office = WorkingSchedule::new(
+            "UTC",
+            Some(vec![1, 2, 3, 4, 5]),
+            Some("09:00"),
+            Some("17:00"),
+            None,
+        );
+        let done = timeline(
+            COMPLETED,
+            Some("2026-01-02T10:00:00Z"),
+            moves(&[
+                (IN_PROGRESS, "2026-01-01T12:00:00Z"),
+                (READY_FOR_QA, "2026-01-01T19:00:00Z"),
+                (READY_FOR_DEPLOY, "2026-01-01T21:00:00Z"),
+                (COMPLETED, "2026-01-02T10:00:00Z"),
+            ]),
+        );
+        let [waiting, development, testing, release, active, lead] = stage_hours(&office, &done);
+        assert_eq!(waiting, Some(3.0));
+        assert_eq!(development, Some(5.0));
+        assert_eq!(testing, Some(2.0));
+        assert_eq!(release, Some(1.0));
+        assert_eq!(
+            active,
+            Some(development.unwrap() + testing.unwrap() + release.unwrap())
+        );
+        assert_eq!(lead, Some(waiting.unwrap() + active.unwrap()));
     }
 
     #[test]

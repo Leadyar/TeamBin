@@ -420,6 +420,12 @@ export type PersonalImprovement = {
   taskIds: string[];
 };
 
+/** The four stages of a task, in the order of the work. */
+export type WorkStage = "waiting" | "development" | "testing" | "release";
+
+/** Time completed tasks spent in one stage. Only tasks that measured it count. */
+export type StageTimeSummary = { stage: WorkStage; medianMinutes: number | null; sampleSize: number };
+
 export type PersonalFlowMetrics = {
   createdCount: number;
   carriedOverCount: number;
@@ -432,7 +438,9 @@ export type PersonalFlowMetrics = {
   cycleTimeP85Minutes: number | null;
   leadTimeMedianMinutes: number | null;
   deployWaitMedianMinutes: number | null;
-  /** Median start-to-ready time of completed tasks (absent in older saved reports). */
+  /** Median time in each stage (empty or absent in older saved reports). */
+  stages?: StageTimeSummary[];
+  /** Median development time of completed tasks (absent in older saved reports). */
   devTimeMedianMinutes?: number | null;
   /** Completed tasks whose deploy wait passed the limit. */
   deployWaitOverLimitCount?: number;
@@ -448,7 +456,12 @@ export type PersonalKpiLabelSummary = {
   completedCount: number;
   totalTimeMinutes: number;
   devTimeMinutes: number;
+  /** Completed tasks that measured the stage. The counts are 0 in older saved reports. */
+  devTaskCount?: number;
+  qaTimeMinutes?: number;
+  qaTaskCount?: number;
   deployTimeMinutes: number;
+  deployTaskCount?: number;
   onTimeCount: number;
   weightedDeliveryPoints: number;
 };
@@ -487,6 +500,7 @@ export type PersonalKpiTaskDetail = {
   labels: string[];
   assigneeNames: string[];
   startAt: string | null;
+  readyForQaAt?: string | null;
   readyForDeployAt: string | null;
   completedAt: string | null;
   dueAt: string;
@@ -507,7 +521,12 @@ export type PersonalKpiTaskDetail = {
   reopenCount?: number;
   postponementCount?: number;
   postponementReasons?: string[];
+  /** Every stretch of work by stage (empty or absent in older saved reports). */
+  stageSpans?: Array<{ stage: WorkStage; startAt: string; endAt: string }>;
+  /** Working minutes per stage; null when the stage was not measured. */
+  waitingTimeMinutes?: number | null;
   devTimeMinutes: number | null;
+  qaTimeMinutes?: number | null;
   deployTimeMinutes: number | null;
   totalTimeMinutes: number | null;
   reviews: PersonalKpiTaskReview[];
@@ -757,6 +776,8 @@ export type WeeklyPersonLoad = {
   teamName?: string | null;
   pending: number;
   inProgress: number;
+  /** Zero in reports saved before the Ready for QA status. */
+  readyForQa?: number;
   readyForDeploy: number;
   overdue: number;
   taskIds: string[];
@@ -845,6 +866,7 @@ export type WeeklySummary = {
   carriedOverCount: number;
   pendingCount: number;
   inProgressCount: number;
+  readyForQaCount?: number;
   readyForDeployCount: number;
   overdueCount: number;
   postponedTaskCount: number;
@@ -865,6 +887,8 @@ export type WeeklySummary = {
   recognitionCount: number;
   cycleTimeMedianMinutes: number | null;
   cycleTimeP85Minutes: number | null;
+  /** Median time in each stage (empty or absent in older saved reports). */
+  stages?: StageTimeSummary[];
 };
 
 /** Inputs and outputs in one date range (or the whole period, for totals). */

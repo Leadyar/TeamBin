@@ -1207,13 +1207,25 @@
   font-weight: 500;
 }
 
-.stage-time-pill.stage-dev {
+.stage-time-pill.stage-waiting {
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.stage-time-pill.stage-development {
   background: rgba(14, 165, 233, 0.12);
   color: var(--info-text);
   border: 1px solid var(--info-border);
 }
 
-.stage-time-pill.stage-deploy {
+.stage-time-pill.stage-testing {
+  background: var(--warning-soft);
+  color: var(--high-text);
+  border: 1px solid var(--warning-border);
+}
+
+.stage-time-pill.stage-release {
   background: var(--purple-soft);
   color: var(--purple-text);
   border: 1px solid var(--purple-border);
@@ -2280,6 +2292,10 @@
 
 .chart-legend-color.is-dev {
   background: var(--info);
+}
+
+.chart-legend-color.is-testing {
+  background: var(--warning);
 }
 
 .chart-legend-color.is-deploy {

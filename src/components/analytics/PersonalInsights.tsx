@@ -300,7 +300,7 @@ export function PersonalFlowPanel({ flow, t }: { flow: PersonalFlowMetrics; t: T
     [t(($) => $.analytics.personalReport.flow.cycleMedian), duration(flow.cycleTimeMedianMinutes)],
     [t(($) => $.analytics.personalReport.flow.cycleP85), duration(flow.cycleTimeP85Minutes)],
     [t(($) => $.analytics.personalReport.flow.leadMedian), duration(flow.leadTimeMedianMinutes)],
-    [t(($) => $.analytics.personalReport.flow.deployWaitMedian), duration(flow.deployWaitMedianMinutes)],
+    [t(($) => $.analytics.personalReport.flow.releaseMedian), duration(flow.deployWaitMedianMinutes)],
   ];
   return (
     <section className="subcard personal-insight-card" aria-label={t(($) => $.analytics.personalReport.flowTitle)}>

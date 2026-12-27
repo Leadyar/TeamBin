@@ -62,14 +62,26 @@ describe("personal report figures", () => {
     expect(byKey.speed.value).toBe("2 working days");
     expect(byKey.speed.details).toEqual([
       "Slow ones (85%): 5 working days",
-      "Development: 1 working day",
-      "Waiting for deploy: 1 working day",
+      "Development time: 1 working day",
+      "Deployment time: 1 working day",
       "1 deploy wait over the limit",
     ]);
     expect(byKey.load.value).toBe("50%");
     expect(byKey.load.details[0]).toBe("10 working days of 20 working days available had work in development");
     expect(byKey.quality.value).toBe("4.5 / 5");
     expect(byKey.quality.details).toContain("75% approved on the first review");
+  });
+
+  it("lists every measured stage between start and done", () => {
+    const stages = [
+      { stage: "waiting", medianMinutes: 540, sampleSize: 4 },
+      { stage: "development", medianMinutes: 1080, sampleSize: 4 },
+      { stage: "testing", medianMinutes: 540, sampleSize: 2 },
+      { stage: "release", medianMinutes: null, sampleSize: 0 },
+    ] as const;
+    const flow = { ...row().flow, stages: [...stages], cycleTimeP85Minutes: null, deployWaitOverLimitCount: 0 };
+    const speed = personHeadline(getTranslator("en"), row({ flow }), 540).find((tile) => tile.key === "speed");
+    expect(speed?.details).toEqual(["Development time: 2 working days", "Testing time: 1 working day"]);
   });
 
   it("handles missing data and older saved reports", () => {
@@ -83,7 +95,7 @@ describe("personal report figures", () => {
   it("writes the summary from the same figures, in Persian too", () => {
     const en = personNarrative(getTranslator("en"), "en", "Sara", row(), 540);
     expect(en).toBe(
-      "In this period, Sara finished 6 of 18 tasks in scope. 1 of 6 with a committed date were on time (17%). A task usually took 2 working days from start to done, including 1 working day waiting for deploy. Work was in development during 50% of the available working time. Received 2 reviews (average quality score: 4.5 out of 5). 2 blockers need attention. 1 task was recorded without a linked Jira issue.",
+      "In this period, Sara finished 6 of 18 tasks in scope. 1 of 6 with a committed date were on time (17%). A task usually took 2 working days from start to done, including 1 working day waiting for release. Work was in development during 50% of the available working time. Received 2 reviews (average quality score: 4.5 out of 5). 2 blockers need attention. 1 task was recorded without a linked Jira issue.",
     );
     const fa = personNarrative(getTranslator("fa"), "fa", "سارا", row(), 540);
     expect(fa).toContain("۲ روز کاری");
@@ -99,18 +111,47 @@ describe("personal report figures", () => {
         task({ startAt: "2026-12-03T09:00:00Z" }),
       ],
       key,
-      "2026-12-05",
+      "2026-12-05T09:00:00Z",
     );
-    expect(day("2026-12-01")).toEqual({ inDevelopment: 1, waitingDeploy: 0, completed: 0 });
-    expect(day("2026-12-02")).toEqual({ inDevelopment: 2, waitingDeploy: 0, completed: 1 });
-    expect(day("2026-12-03")).toEqual({ inDevelopment: 1, waitingDeploy: 1, completed: 0 });
-    expect(day("2026-12-04")).toEqual({ inDevelopment: 1, waitingDeploy: 0, completed: 1 });
+    expect(day("2026-12-01")).toEqual({ inDevelopment: 1, inTesting: 0, waitingRelease: 0, completed: 0 });
+    expect(day("2026-12-02")).toEqual({ inDevelopment: 2, inTesting: 0, waitingRelease: 0, completed: 1 });
+    expect(day("2026-12-03")).toEqual({ inDevelopment: 1, inTesting: 0, waitingRelease: 1, completed: 0 });
+    expect(day("2026-12-04")).toEqual({ inDevelopment: 1, inTesting: 0, waitingRelease: 0, completed: 1 });
   });
 
-  it("averages label time per completed task and finds the median lateness", () => {
-    const [rowA] = labelRows([{ label: "a", taskCount: 3, completedCount: 2, onTimeCount: 1, devTimeMinutes: 600, deployTimeMinutes: 0, weightedDeliveryPoints: 4 }]);
-    expect(rowA.devPerTask).toBe(300);
-    expect(rowA.deployPerTask).toBeNull();
+  it("counts work that testing sent back as development again", () => {
+    const day = dayActivity(
+      [
+        task({
+          startAt: "2026-12-01T09:00:00Z",
+          readyForDeployAt: null,
+          completedAt: "2026-12-05T09:00:00Z",
+          stageSpans: [
+            { stage: "development", startAt: "2026-12-01T09:00:00Z", endAt: "2026-12-02T09:00:00Z" },
+            { stage: "testing", startAt: "2026-12-02T09:00:00Z", endAt: "2026-12-03T09:00:00Z" },
+            { stage: "development", startAt: "2026-12-03T09:00:00Z", endAt: "2026-12-04T09:00:00Z" },
+            { stage: "testing", startAt: "2026-12-04T09:00:00Z", endAt: "2026-12-05T09:00:00Z" },
+          ],
+        }),
+      ],
+      (iso) => iso.slice(0, 10),
+      "2026-12-06T09:00:00Z",
+    );
+    const stages = ["01", "02", "03", "04"].map((date) => day(`2026-12-${date}`));
+    expect(stages.map((at) => at.inDevelopment)).toEqual([1, 0, 1, 0]);
+    expect(stages.map((at) => at.inTesting)).toEqual([0, 1, 0, 1]);
+  });
+
+  it("averages label time over the tasks that measured the stage", () => {
+    const label = { label: "a", taskCount: 5, completedCount: 4, onTimeCount: 1, totalTimeMinutes: 900, devTimeMinutes: 600, deployTimeMinutes: 0, weightedDeliveryPoints: 4 };
+    const [measured] = labelRows([{ ...label, devTaskCount: 3, qaTimeMinutes: 300, qaTaskCount: 1, deployTaskCount: 0 }]);
+    expect([measured.devPerTask, measured.qaPerTask, measured.deployPerTask]).toEqual([200, 300, null]);
+    // Older saved reports only know how many tasks were completed.
+    const [old] = labelRows([label]);
+    expect([old.devPerTask, old.qaPerTask, old.deployPerTask]).toEqual([150, null, null]);
+  });
+
+  it("finds the median lateness", () => {
     expect(medianLateMinutes(row().tasks)).toBe(2160);
   });
 });

@@ -93,7 +93,7 @@ export function OperationalFlowReport({
     const completedWeek: TaskInstance[] = [];
     const cancelled: TaskInstance[] = [];
 
-    let totalCompletionDurationDays = 0;
+    const completionDays: number[] = [];
 
     // Each task's day keys, worked out once: the weekly rhythm below needs
     // them again for every day of the week.
@@ -121,13 +121,12 @@ export function OperationalFlowReport({
           : dueKey;
         if (completedKey >= weekStartKey && completedKey <= weekEndKey) {
           completedWeek.push(task);
-          try {
-            const startMs = new Date(task.startAt || task.createdAt).getTime();
-            const endMs = new Date(task.completedAt || task.dueAt).getTime();
-            const days = Math.max(0.1, Math.round(((endMs - startMs) / 86_400_000) * 10) / 10);
-            totalCompletionDurationDays += days;
-          } catch {
-            totalCompletionDurationDays += 1;
+          if (task.completedAt) {
+            // From creation, or from the start of work that began before the
+            // task was added.
+            const starts = [task.createdAt, task.startAt].flatMap((at) => (at ? [Date.parse(at)] : []));
+            const elapsed = Date.parse(task.completedAt) - Math.min(...starts);
+            if (elapsed >= 0) completionDays.push(elapsed / 86_400_000);
           }
         }
       } else {
@@ -140,8 +139,8 @@ export function OperationalFlowReport({
     }
 
     const avgDays =
-      completedWeek.length > 0
-        ? Math.round((totalCompletionDurationDays / completedWeek.length) * 10) / 10
+      completionDays.length > 0
+        ? Math.round((completionDays.reduce((sum, days) => sum + days, 0) / completionDays.length) * 10) / 10
         : 0;
 
     const totalTracked = active.length + completedWeek.length + cancelled.length;
@@ -238,6 +237,7 @@ export function OperationalFlowReport({
         inboundMonthCount={inboundMonthTasks.length}
         activeCount={activeTasks.length}
         inProgressCount={activeTasks.filter((t) => t.executionStatus === "in_progress").length}
+        readyForQaCount={activeTasks.filter((t) => t.executionStatus === "ready_for_qa").length}
         readyForDeployCount={
           activeTasks.filter((t) => t.executionStatus === "ready_for_deploy").length
         }

@@ -544,6 +544,8 @@ struct TaskStamps {
     id: String,
     created_at: String,
     original_due_at: String,
+    start_at: Option<String>,
+    completed_at: Option<String>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -590,7 +592,7 @@ async fn gather(
     let ids: Vec<&str> = tasks.iter().map(|t| t.task_id.as_str()).collect();
     let ids_json = serde_json::to_string(&ids).unwrap_or_else(|_| "[]".into());
     let stamps: HashMap<String, TaskStamps> = sqlx::query_as::<_, TaskStamps>(
-        "SELECT id, created_at, original_due_at FROM task_instances
+        "SELECT id, created_at, original_due_at, start_at, completed_at FROM task_instances
          WHERE id IN (SELECT value FROM json_each(?))",
     )
     .bind(&ids_json)
@@ -624,13 +626,21 @@ async fn gather(
         refs.insert(task_ref.clone(), task.task_id.clone());
         let stamp = stamps.get(&task.task_id);
         let task_events = events.get(&task.task_id).map(Vec::as_slice).unwrap_or(&[]);
+        let first_moved_to = |status: &str| {
+            task_events
+                .iter()
+                .find(|e| e.to_execution_status.as_deref() == Some(status))
+                .and_then(|e| parse(Some(&e.occurred_at)))
+        };
         dates.push(TaskDates {
             task_ref: task_ref.clone(),
             status: task.execution_status.clone(),
             created_at: parse(stamp.map(|s| s.created_at.as_str())),
-            start_at: parse(task.start_at.as_deref()),
-            ready_at: parse(task.ready_for_deploy_at.as_deref()),
-            completed_at: parse(task.completed_at.as_deref()),
+            // The stored dates: the report itself leaves out impossible ones.
+            start_at: parse(stamp.and_then(|s| s.start_at.as_deref())),
+            qa_at: first_moved_to("ready_for_qa"),
+            ready_at: first_moved_to("ready_for_deploy"),
+            completed_at: parse(stamp.and_then(|s| s.completed_at.as_deref())),
             status_events: task_events
                 .iter()
                 .filter_map(|e| {
@@ -650,7 +660,8 @@ async fn gather(
             "coAssignees": task.assignee_names.iter().filter(|n| **n != member_name).map(|n| aliases.of(n)).collect::<Vec<_>>(),
             "createdAt": stamp.map(|s| s.created_at.clone()),
             "startAt": task.start_at,
-            "readyForDeployAt": task.ready_for_deploy_at,
+            "readyForQaAt": task.ready_for_qa_at,
+            "readyForReleaseAt": task.ready_for_deploy_at,
             "completedAt": task.completed_at,
             "dueAt": task.due_at,
             "originalDueAt": stamp.map(|s| s.original_due_at.clone()),
@@ -663,8 +674,10 @@ async fn gather(
             "reopenCount": task.reopen_count,
             "postponements": task.postponement_count,
             "postponementReasons": task.postponement_reasons.iter().map(|r| clip(r, 200)).collect::<Vec<_>>(),
-            "devMinutes": task.dev_time_minutes,
-            "deployMinutes": task.deploy_time_minutes,
+            "waitingMinutes": task.waiting_time_minutes,
+            "developmentMinutes": task.dev_time_minutes,
+            "testingMinutes": task.qa_time_minutes,
+            "releaseMinutes": task.deploy_time_minutes,
             "offDay": task.is_off_day,
             "offHours": task.is_off_hours,
             "reviews": task.reviews.iter().map(|r| json!({

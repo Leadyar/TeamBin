@@ -42,7 +42,14 @@ import {
   PersonalImprovementsPanel,
   PersonalScorecardPanel,
 } from "./PersonalInsights";
-import { busyShare, dayActivity, labelRows, personHeadline, personNarrative } from "../../lib/personalReport";
+import {
+  busyShare,
+  dayActivity,
+  labelRows,
+  personHeadline,
+  personNarrative,
+  taskStageTimes,
+} from "../../lib/personalReport";
 import { workDurationText } from "../../lib/oneOnOneTiming";
 import { PersonHeadline } from "./PersonHeadline";
 import { PersonOneOnOnePanel } from "./PersonOneOnOnePanel";
@@ -108,7 +115,7 @@ function numberFormatters(t: Translate) {
 
 /**
  * The days of the period for the work pattern chart, with each day's
- * counts of tasks in development, waiting for deploy and completed.
+ * counts of tasks in each stage and completed.
  * Non-working days appear only when something was completed on them.
  */
 function computeDailySeries(
@@ -128,7 +135,7 @@ function computeDailySeries(
   const { num } = numberFormatters(t);
   const toKey = (iso: string) => dateKeyInTimezone(iso, workspaceTimezone);
   const endIso = new Date(Math.min(Date.parse(periodEnd), Date.now())).toISOString();
-  const activity = dayActivity(tasks, toKey, toKey(endIso));
+  const activity = dayActivity(tasks, toKey, endIso);
 
   const [sY, sM, sD] = toKey(periodStart).split("-").map(Number);
   const [eY, eM, eD] = toKey(periodEnd).split("-").map(Number);
@@ -475,6 +482,7 @@ function PersonReportDossier({
                   <th>{t(($) => $.analytics.personalCompleted)}</th>
                   <th>{t(($) => $.analytics.onTimeColumn)}</th>
                   <th>{t(($) => $.analytics.personalReport.labels.devPerTask)}</th>
+                  <th>{t(($) => $.analytics.personalReport.labels.qaPerTask)}</th>
                   <th>{t(($) => $.analytics.personalReport.labels.deployPerTask)}</th>
                   <th>{t(($) => $.analytics.weightedPointsShort)}</th>
                 </tr>
@@ -492,6 +500,9 @@ function PersonReportDossier({
                     </td>
                     <td data-label={t(($) => $.analytics.personalReport.labels.devPerTask)}>
                       {item.devPerTask === null ? "—" : workDurationText(t, item.devPerTask, dayMinutes)}
+                    </td>
+                    <td data-label={t(($) => $.analytics.personalReport.labels.qaPerTask)}>
+                      {item.qaPerTask === null ? "—" : workDurationText(t, item.qaPerTask, dayMinutes)}
                     </td>
                     <td data-label={t(($) => $.analytics.personalReport.labels.deployPerTask)}>
                       {item.deployPerTask === null ? "—" : workDurationText(t, item.deployPerTask, dayMinutes)}
@@ -632,16 +643,15 @@ function PersonReportDossier({
 
                   {/* Executive Score & Timing Badges */}
                   <div className="task-activity-meta">
-                    {task.devTimeMinutes !== null && task.devTimeMinutes > 0 && (
-                      <span className="stage-time-pill stage-dev" title={t(($) => $.analytics.devTime)}>
-                        {t(($) => $.analytics.devTimeColumn)}: {workDurationText(t, task.devTimeMinutes, dayMinutes)}
+                    {taskStageTimes(task).map(({ stage, minutes }) => (
+                      <span
+                        key={stage}
+                        className={`stage-time-pill stage-${stage}`}
+                        title={t(($) => $.analytics.stageHelp[stage])}
+                      >
+                        {t(($) => $.analytics.stages[stage])}: {workDurationText(t, minutes, dayMinutes)}
                       </span>
-                    )}
-                    {task.deployTimeMinutes !== null && task.deployTimeMinutes > 0 && (
-                      <span className="stage-time-pill stage-deploy" title={t(($) => $.analytics.deployTime)}>
-                        {t(($) => $.analytics.deployTimeColumn)}: {workDurationText(t, task.deployTimeMinutes, dayMinutes)}
-                      </span>
-                    )}
+                    ))}
                     {task.totalTimeMinutes !== null && task.totalTimeMinutes > 0 && (
                       <span className="stage-time-pill" title={t(($) => $.analytics.timeColumn)}>
                         <ClockIcon size={12} />
