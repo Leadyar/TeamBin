@@ -38,6 +38,8 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 - The page has a new, calm layout. Each row shows only the task, its people and the
   time left. One task is open at a time, with its details, a note and the verdict.
   The first finished task opens by itself, and the next one follows after a verdict.
+- An open task is compact: the note and the verdict are on one side, the details are
+  beside them, and the note field grows with its text.
 - The header says how many finished tasks wait for your decision. If unfinished work
   is late, it says so too, and a click opens the task that is late the longest.
 - Unfinished tasks are sorted by due date, the nearest first.
