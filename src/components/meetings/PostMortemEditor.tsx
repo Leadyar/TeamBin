@@ -21,11 +21,12 @@ import { AssigneePicker } from "../shared/AssigneePicker";
 import { DatePicker } from "../shared/DatePicker";
 import { AlertCircleIcon, FileTextIcon, LinkIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from "../shared/Icons";
 import { MeetingActionItems } from "./MeetingActionItems";
+import { MeetingTranscript } from "./MeetingTranscript";
 import { PostMortemScreenshots } from "./PostMortemScreenshots";
 import { PdfPreview } from "./PdfPreview";
 import { getPersonDisplayName } from "../../lib/people";
 
-const TABS = ["overview", "happened", "analysis", "review", "follow"] as const;
+const TABS = ["overview", "happened", "analysis", "review", "follow", "transcript"] as const;
 type Tab = (typeof TABS)[number];
 const STATUSES: PostMortemStatus[] = ["draft", "in_review", "final"];
 const SEVERITIES: PostMortemSeverity[] = ["critical", "high", "medium", "low"];
@@ -70,6 +71,7 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
   const [tab, setTab] = useState<Tab>("overview");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [items, setItems] = useState<MeetingActionItem[]>([]);
@@ -280,7 +282,7 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
     </div>
   );
 
-  const panels: Record<Tab, ReactNode> = {
+  const panels: Record<Exclude<Tab, "transcript">, ReactNode> = {
     overview: (
       <>
         <p className="sx-msg pm-blameless">{t(($) => p($).blameless)}</p>
@@ -597,7 +599,7 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
   };
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={requestClose}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={transcribing ? undefined : requestClose}>
       <form
         className="modal-card mt-editor pm-editor"
         role="dialog"
@@ -641,6 +643,9 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
               }}
             >
               {t(($) => p($).tabs[item])}
+              {item === "transcript" && transcribing && (
+                <span className="mt-recording-dot" role="img" aria-label={t(($) => $.meetingsPage.transcript.recording)} />
+              )}
             </button>
           ))}
         </div>
@@ -653,7 +658,18 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
         )}
 
         <div className="mt-editor-body pm-body" role="tabpanel" id="pm-panel" aria-labelledby={`pm-tab-${tab}`}>
-          {panels[tab]}
+          {tab !== "transcript" && panels[tab]}
+          {/* Stays mounted, so a recording goes on while the other tabs are filled in. */}
+          <div hidden={tab !== "transcript"}>
+            <MeetingTranscript
+              workspaceId={workspaceId}
+              noteId={saved?.note.id ?? null}
+              ensureSaved={ensureSaved}
+              onActiveChange={setTranscribing}
+              disabled={!canSave}
+            />
+            {!canSave && <p className="sx-hint">{t(($) => $.meetingsPage.transcript.topicFirst)}</p>}
+          </div>
         </div>
 
         {draft.status === "final" && missing.length > 0 && (

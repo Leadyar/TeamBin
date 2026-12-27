@@ -30,7 +30,7 @@ pub(crate) fn open_action_item_count_sql() -> String {
 }
 
 const NOTE_COLS: &str = "n.id, n.workspace_id, n.kind, n.person_id, n.calendar_event_id, n.title,
-    n.held_at, n.agenda, n.notes, n.created_at, n.updated_at,
+    n.held_at, n.agenda, n.notes, n.created_at, n.updated_at, n.transcript <> '' AS has_transcript,
     (SELECT COUNT(*) FROM follow_up_actions f WHERE f.meeting_note_id = n.id) AS action_item_count,
     EXISTS (SELECT 1 FROM post_mortems pm WHERE pm.id = n.id) AS is_post_mortem";
 
@@ -52,6 +52,8 @@ pub struct MeetingNote {
     pub open_action_item_count: i64,
     /// The note is a post-mortem; its sections are in `post_mortems`.
     pub is_post_mortem: bool,
+    /// The text itself is long and loads on its own.
+    pub has_transcript: bool,
 }
 
 /// An action item, with the status of the task it became (if it did).

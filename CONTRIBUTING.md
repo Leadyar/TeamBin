@@ -145,5 +145,5 @@ Those who help regularly are asked to review, and later to maintain:
 - **Security issues:** never in public — follow [SECURITY.md](SECURITY.md).
 
 By contributing, you agree that your contributions are licensed under the
-[MIT License](LICENSE) and that you will follow the
+[GNU General Public License](LICENSE), version 3 or later, and that you will follow the
 [Code of Conduct](CODE_OF_CONDUCT.md).

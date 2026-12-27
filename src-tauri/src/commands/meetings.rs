@@ -8,10 +8,13 @@ use crate::application::meetings::{
     OneOnOneStatus,
 };
 use crate::application::post_mortems::{self, PostMortem, PostMortemSaveInput, PostMortemSummary};
+use crate::application::transcription::{
+    self, TranscriptionEvent, TranscriptionLanguage, TranscriptionStartInput,
+};
 use crate::domain::types::{FollowUpAction, WorkspaceIdInput, WorkspaceResourceInput};
 use crate::error::AppError;
 use crate::state::AppState;
-use tauri::{AppHandle, State};
+use tauri::{ipc::Channel, AppHandle, State};
 
 #[tauri::command]
 pub async fn meeting_note_list(
@@ -243,4 +246,65 @@ pub async fn meeting_attachment_read(
 ) -> Result<MeetingAttachmentContent, AppError> {
     let pool = state.pool().await;
     meeting_attachments::meeting_attachment_read(&pool, &state.attachments_dir, input).await
+}
+
+#[tauri::command]
+pub async fn transcription_languages(
+    state: State<'_, AppState>,
+) -> Result<Vec<TranscriptionLanguage>, AppError> {
+    Ok(transcription::languages(&state.data_dir))
+}
+
+#[tauri::command]
+pub async fn transcription_start(
+    state: State<'_, AppState>,
+    input: TranscriptionStartInput,
+    on_event: Channel<TranscriptionEvent>,
+) -> Result<String, AppError> {
+    let pool = state.pool().await;
+    transcription::start(
+        pool,
+        &state.http_client,
+        &state.data_dir,
+        input,
+        move |event| {
+            let _ = on_event.send(event);
+        },
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn transcription_audio(recording_id: String, samples: Vec<i16>) -> Result<(), AppError> {
+    transcription::push_audio(&recording_id, samples)
+}
+
+#[tauri::command]
+pub async fn transcription_stop(
+    state: State<'_, AppState>,
+    recording_id: String,
+) -> Result<(), AppError> {
+    let result = transcription::stop(&recording_id).await;
+    super::notify_sync(&state);
+    result
+}
+
+#[tauri::command]
+pub async fn meeting_transcript_get(
+    state: State<'_, AppState>,
+    input: WorkspaceResourceInput,
+) -> Result<String, AppError> {
+    let pool = state.pool().await;
+    transcription::transcript(&pool, &input.workspace_id, &input.id).await
+}
+
+#[tauri::command]
+pub async fn meeting_transcript_clear(
+    state: State<'_, AppState>,
+    input: WorkspaceResourceInput,
+) -> Result<(), AppError> {
+    let pool = state.pool().await;
+    transcription::clear(&pool, &input.workspace_id, &input.id).await?;
+    super::notify_sync(&state);
+    Ok(())
 }

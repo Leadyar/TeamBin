@@ -1770,3 +1770,292 @@
   padding-left: 6.5rem;
   min-block-size: 3.75rem;
 }
+
+/* The recorder: in the colours of the logo, in both themes. */
+:root .mt-transcript {
+  display: grid;
+  gap: var(--space-3);
+}
+
+:root .mt-transcript:focus {
+  outline: none;
+}
+
+:root .mt-recorder {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--mist) 14%, var(--pine));
+  border-radius: var(--radius-lg);
+  background: var(--pine);
+  color: var(--mist);
+}
+
+:root .mt-recorder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-block-size: 1.5rem;
+}
+
+:root .mt-recorder-head h4 {
+  margin: 0;
+  color: #fff;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+:root .mt-recorder-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #fff;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+:root .mt-recorder-desc {
+  max-inline-size: 76ch;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
+/* One line for every state: silent, filling while the model downloads, speaking. */
+:root .mt-recorder-line {
+  display: grid;
+  position: relative;
+  align-items: center;
+  block-size: 1.25rem;
+  color: var(--marigold);
+  transition: block-size 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:root .mt-recorder.is-recording .mt-recorder-line,
+:root .mt-recorder.is-stopping .mt-recorder-line {
+  block-size: 4.5rem;
+}
+
+/* Out of the flow: the size of its bitmap must not change the layout. */
+:root .mt-wave {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+[dir="rtl"] .mt-wave {
+  transform: scaleX(-1);
+}
+
+:root .mt-recorder.is-stopping .mt-wave {
+  opacity: 0.45;
+}
+
+:root .mt-recorder-rest,
+:root .mt-recorder-rest > span {
+  display: block;
+  block-size: 3px;
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 50% / 6px 3px repeat-x;
+}
+
+:root .mt-recorder-rest {
+  color: color-mix(in srgb, var(--mist) 38%, var(--pine));
+}
+
+:root .mt-recorder-rest > span {
+  color: var(--marigold);
+  transition: inline-size 200ms linear;
+}
+
+:root .mt-recorder-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+:root .mt-recorder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  block-size: 2.5rem;
+  padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--marigold);
+  color: var(--pine);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+}
+
+:root .mt-recorder-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--marigold) 86%, #fff);
+}
+
+:root .mt-recorder-btn.is-stop {
+  background: #fff;
+}
+
+:root .mt-recorder-btn.is-stop:hover:not(:disabled) {
+  background: var(--mist);
+}
+
+:root .mt-recorder-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:root .mt-recorder-btn.is-stop svg {
+  fill: currentColor;
+}
+
+:root .mt-recorder-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 15rem;
+  color: #fff;
+}
+
+:root .mt-recorder-select svg {
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  pointer-events: none;
+}
+
+:root .mt-recorder-language {
+  appearance: none;
+  max-inline-size: 100%;
+  block-size: 2.5rem;
+  padding-inline: var(--space-4) var(--space-8);
+  text-overflow: ellipsis;
+  border: 1px solid color-mix(in srgb, var(--mist) 45%, var(--pine));
+  border-radius: 999px;
+  background-color: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+:root .mt-recorder-language:disabled {
+  opacity: 0.7;
+}
+
+/* The list opens on the surface of the theme, not on the recorder. */
+:root .mt-recorder-language :is(option, optgroup) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root .mt-recorder :is(button, select):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+:root .mt-recorder-status {
+  flex: 1 1 12rem;
+  font-size: var(--text-xs);
+}
+
+:root .mt-recorder-status:empty {
+  display: none;
+}
+
+:root .mt-recording-dot {
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: var(--red-500);
+}
+
+:root .pm-tabs .mt-recording-dot {
+  margin-inline-start: var(--space-1);
+}
+
+:root .mt-recorder.is-recording .mt-recording-dot {
+  animation: mt-recording 1.6s ease-in-out infinite;
+}
+
+@keyframes mt-recording {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* What was said, with its time beside it. */
+:root .mt-transcript-text {
+  display: grid;
+  align-content: start;
+  max-block-size: 24rem;
+  overflow: auto;
+  padding: var(--space-2) var(--space-1);
+  user-select: text;
+}
+
+:root .mt-transcript-recording {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Another recording in the same note: its time starts again. */
+:root .mt-transcript-recording + .mt-transcript-recording {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+
+:root .mt-transcript-recording > li,
+:root .mt-transcript-live {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 0.3rem;
+}
+
+:root .mt-transcript-time {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .mt-transcript-text p {
+  max-inline-size: 68ch;
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+}
+
+:root .mt-transcript-live p {
+  grid-column: 2;
+  color: var(--muted);
+}
+
+:root .mt-transcript-clear {
+  justify-self: start;
+}
+
+:root .mt-event-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .mt-recorder-line,
+  :root .mt-recorder-rest > span {
+    transition: none;
+  }
+
+  :root .mt-recorder.is-recording .mt-recording-dot {
+    animation: none;
+  }
+}

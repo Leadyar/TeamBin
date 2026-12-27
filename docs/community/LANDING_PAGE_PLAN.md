@@ -27,7 +27,7 @@ Pages hosts it for free at `https://leadyar.github.io/TeamBin/`.
 | Next to your tracker | Not a Jira replacement. Works with Jira Data Center; Cloud is not supported. |
 | Privacy | No account, server, or telemetry; and what the app does send, with a link |
 | Download | macOS, Windows, and Linux, with a note about unsigned installers. All buttons go to the releases page. |
-| Open source | MIT, how to contribute, prepared tasks |
+| Open source | GPL, how to contribute, prepared tasks |
 | Footer | License, security, changelog |
 
 ## Requirements

@@ -3,7 +3,7 @@
   "productName": "TeamBin",
   "version": "0.1.0-beta.3",
   "description": "Local-first desktop app for engineering team leads: follow-ups, 1:1s, post-mortems, and reports you can explain",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "repository": { "type": "git", "url": "git+https://github.com/Leadyar/TeamBin.git" },
   "bugs": "https://github.com/Leadyar/TeamBin/issues",
   "homepage": "https://github.com/Leadyar/TeamBin#readme",

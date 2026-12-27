@@ -11,7 +11,7 @@ on what you delegated, 1:1s, reviews, post-mortems, and reports you can explain.
 Your data stays on your computer. No account, no server.
 
 [![CI](https://github.com/Leadyar/TeamBin/actions/workflows/ci.yml/badge.svg)](https://github.com/Leadyar/TeamBin/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-0f3b3a.svg)](LICENSE)
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-0f3b3a.svg)](LICENSE)
 ![Platforms: macOS, Windows, Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-0f3b3a.svg)
 [![Built with Tauri 2 and Rust](https://img.shields.io/badge/built%20with-Tauri%202%20%2B%20Rust-0f3b3a.svg)](#how-it-is-built)
 
@@ -168,5 +168,11 @@ from half an hour to a weekend, with acceptance criteria.
 
 ## License
 
-[MIT](LICENSE) © TeamBin contributors. The bundled fonts, Plus Jakarta
-Sans and Vazirmatn, are under the [SIL Open Font License](src/assets/fonts/OFL.txt).
+Copyright © 2026 TeamBin contributors. TeamBin is free software under the
+[GNU General Public License](LICENSE), version 3 or (at your option) any later
+version. It comes without any warranty. Versions up to 0.1.0-beta.3 were
+published under the MIT license and stay available under it.
+
+Meeting transcripts use [TinyASR](https://github.com/dkaraush/tinyasr), also under
+GPL-3.0-or-later. The bundled fonts, Plus Jakarta Sans and Vazirmatn, are under
+the [SIL Open Font License](src/assets/fonts/OFL.txt).

@@ -1677,6 +1677,12 @@ export function addFollowUpUpdate(
   });
 }
 
+export function deleteFollowUpUpdate(workspaceId: string, id: string): Promise<void> {
+  return invoke<void>("follow_up_delete_update", {
+    input: { workspaceId, id },
+  });
+}
+
 export function listFollowUpUpdates(
   workspaceId: string,
   followUpActionId: string,

@@ -711,6 +711,13 @@ pub struct AddFollowUpUpdateInput {
     pub notes: String,
 }
 
+#[derive(serde::Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteFollowUpUpdateInput {
+    pub workspace_id: String,
+    pub id: String,
+}
+
 #[derive(serde::Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct FollowUpActionItem {

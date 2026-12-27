@@ -122,7 +122,7 @@ source, and everything stays on your own computer.
 **Short:** TeamBin helps engineering team leads run their day: tasks,
 delegated work, 1:1s, reviews, post-mortems, and reports whose numbers can be
 traced to their source. It works next to your issue tracker and keeps your data
-on your own computer. Open source, MIT.
+on your own computer. Open source, GPL.
 
 **Full:** Issue trackers know the state of every ticket, but not what you
 promised in the last 1:1 or who is waiting on you. TeamBin is a desktop app
@@ -130,7 +130,7 @@ for that part of the job. Plan the day, track what you delegated, prepare 1:1s
 from recorded work, run blameless post-mortems, and build weekly and personal
 reports in which every KPI can be traced to its tasks and reviews. Data is stored in SQLite on your computer, with no
 account and no TeamBin server. It runs on macOS, Windows, and Linux, connects
-to Jira Data Center and calendars, and is free under the MIT license. It is in
+to Jira Data Center and calendars, and is free under the GPL. It is in
 beta.
 
 **Elevator pitch:** "You know how your tracker shows every ticket, but the

@@ -26,7 +26,7 @@ or the "Marp for VS Code" extension. Each `---` starts a new slide.
 
 ## The local-first daily assistant for team leads
 
-Open source · MIT · macOS, Windows, Linux, Android
+Open source · GPL · macOS, Windows, Linux, Android
 
 ---
 

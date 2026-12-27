@@ -1,0 +1,401 @@
+//! Live transcription of a meeting with TinyASR, on this device.
+//!
+//! The window records the microphone and sends 16 kHz samples here. A worker
+//! thread recognizes them and appends each final piece to the note's
+//! `transcript`, so a crash loses at most the last few seconds. The audio is
+//! never written to disk and never leaves the device.
+//!
+//! The speech models are not part of the app: the pack of the chosen language
+//! is downloaded once (about 35 MB) from a pinned revision and used only when
+//! its SHA-256 matches [`catalog`].
+
+mod catalog;
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::Mutex;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use sqlx::SqlitePool;
+use tinyasr::{Event, Files, Models, Options, Session, Word};
+use uuid::Uuid;
+
+use crate::application::meetings::ensure_meeting_note;
+use crate::error::AppError;
+use catalog::{ModelFile, VAD};
+
+const MODEL_BASE_URL: &str = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models";
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+/// How often finished text is written to the note while recording.
+const SAVE_INTERVAL: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptionLanguage {
+    /// Language codes joined with `+`; more than one means that the recognizer
+    /// picks the language of each sentence.
+    pub id: String,
+    pub codes: Vec<&'static str>,
+    pub download_bytes: u64,
+    pub downloaded: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptionStartInput {
+    pub workspace_id: String,
+    pub meeting_note_id: String,
+    /// An `id` of [`TranscriptionLanguage`].
+    pub language: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum TranscriptionEvent {
+    Download {
+        percent: u8,
+    },
+    /// Final text, ready to append to the transcript.
+    Final {
+        text: String,
+    },
+    /// The words still being recognized; replaces the previous one.
+    Partial {
+        text: String,
+    },
+    /// The recording stopped because its text could not be saved; [`stop`]
+    /// returns the error.
+    Failed,
+}
+
+struct Recording {
+    id: String,
+    audio: Sender<Vec<i16>>,
+    worker: JoinHandle<Result<(), AppError>>,
+}
+
+/// There is one microphone, so one recording at a time.
+static RECORDING: Mutex<Option<Recording>> = Mutex::new(None);
+/// Keeps two starts from downloading the same file at once.
+static DOWNLOADING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn recording() -> std::sync::MutexGuard<'static, Option<Recording>> {
+    RECORDING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+pub fn languages(data_dir: &Path) -> Vec<TranscriptionLanguage> {
+    let dir = models_dir(data_dir);
+    catalog::choices()
+        .into_iter()
+        .map(|choice| TranscriptionLanguage {
+            id: choice.codes.join("+"),
+            downloaded: dir.join(choice.model.local_name()).is_file(),
+            download_bytes: choice.model.bytes,
+            codes: choice.codes,
+        })
+        .collect()
+}
+
+/// Prepares the language's model and starts a recording; returns its id. A
+/// recording that is still running is finished and saved first.
+pub async fn start(
+    pool: SqlitePool,
+    http: &reqwest::Client,
+    data_dir: &Path,
+    input: TranscriptionStartInput,
+    on_event: impl Fn(TranscriptionEvent) + Send + 'static,
+) -> Result<String, AppError> {
+    ensure_meeting_note(&pool, &input.workspace_id, &input.meeting_note_id).await?;
+    let choice = catalog::choices()
+        .into_iter()
+        .find(|choice| choice.codes.join("+") == input.language)
+        .ok_or_else(|| AppError::invalid("errors.invalid.transcriptionLanguage"))?;
+
+    let dir = models_dir(data_dir);
+    let (asr, vad) = {
+        let _one_at_a_time = DOWNLOADING.lock().await;
+        let vad = ensure_model(http, &dir, &VAD, |_| {}).await?;
+        let asr = ensure_model(http, &dir, choice.model, |percent| {
+            on_event(TranscriptionEvent::Download { percent })
+        })
+        .await?;
+        (asr, vad)
+    };
+    let models = blocking(move || load_models(&asr, &vad)).await?;
+
+    let previous = recording().take();
+    finish(previous).await?;
+
+    let id = Uuid::new_v4().to_string();
+    let (audio, samples) = channel();
+    let runtime = tokio::runtime::Handle::current();
+    let worker = std::thread::Builder::new()
+        .name("transcription".to_owned())
+        .spawn(move || {
+            let save = |text: &str| {
+                runtime.block_on(append(
+                    &pool,
+                    &input.workspace_id,
+                    &input.meeting_note_id,
+                    text,
+                ))
+            };
+            let result = recognize(&models, &choice.codes, samples, &on_event, save);
+            if result.is_err() {
+                on_event(TranscriptionEvent::Failed);
+            }
+            result
+        })
+        .map_err(|error| AppError::Unavailable(error.to_string()))?;
+    let replaced = recording().replace(Recording {
+        id: id.clone(),
+        audio,
+        worker,
+    });
+    finish(replaced).await?;
+    Ok(id)
+}
+
+/// Adds recorded samples (16 kHz, mono) to a running recording.
+pub fn push_audio(id: &str, samples: Vec<i16>) -> Result<(), AppError> {
+    recording()
+        .as_ref()
+        .filter(|recording| recording.id == id)
+        .and_then(|recording| recording.audio.send(samples).ok())
+        .ok_or_else(|| AppError::invalid("errors.invalid.transcriptionStopped"))
+}
+
+/// Recognizes what is left, saves it, and ends the recording. Stopping one that
+/// already ended does nothing.
+pub async fn stop(id: &str) -> Result<(), AppError> {
+    let current = recording().take_if(|recording| recording.id == id);
+    finish(current).await
+}
+
+async fn finish(recording: Option<Recording>) -> Result<(), AppError> {
+    let Some(Recording { audio, worker, .. }) = recording else {
+        return Ok(());
+    };
+    drop(audio);
+    blocking(move || {
+        worker
+            .join()
+            .unwrap_or_else(|_| Err(AppError::Unavailable("speech recognition failed".into())))
+    })
+    .await
+}
+
+pub async fn transcript(
+    pool: &SqlitePool,
+    workspace_id: &str,
+    note_id: &str,
+) -> Result<String, AppError> {
+    sqlx::query_scalar("SELECT transcript FROM meeting_notes WHERE id = ? AND workspace_id = ?")
+        .bind(note_id)
+        .bind(workspace_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| AppError::not_found("meeting note", note_id))
+}
+
+pub async fn clear(pool: &SqlitePool, workspace_id: &str, note_id: &str) -> Result<(), AppError> {
+    ensure_meeting_note(pool, workspace_id, note_id).await?;
+    sqlx::query(
+        "UPDATE meeting_notes SET transcript = '', updated_at = ? WHERE id = ? AND workspace_id = ?",
+    )
+    .bind(Utc::now().to_rfc3339())
+    .bind(note_id)
+    .bind(workspace_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub(crate) async fn append(
+    pool: &SqlitePool,
+    workspace_id: &str,
+    note_id: &str,
+    text: &str,
+) -> Result<(), AppError> {
+    let result = sqlx::query(
+        "UPDATE meeting_notes SET transcript = transcript || ?, updated_at = ?
+         WHERE id = ? AND workspace_id = ?",
+    )
+    .bind(text)
+    .bind(Utc::now().to_rfc3339())
+    .bind(note_id)
+    .bind(workspace_id)
+    .execute(pool)
+    .await?;
+    if result.rows_affected() == 0 {
+        return Err(AppError::not_found("meeting note", note_id));
+    }
+    Ok(())
+}
+
+/// Runs until the sender of `samples` is dropped.
+fn recognize(
+    models: &Models,
+    codes: &[&str],
+    samples: Receiver<Vec<i16>>,
+    on_event: &impl Fn(TranscriptionEvent),
+    mut save: impl FnMut(&str) -> Result<(), AppError>,
+) -> Result<(), AppError> {
+    let clock = Instant::now();
+    let options = Options {
+        clock: Some(Box::new(move || clock.elapsed().as_secs_f64())),
+        ..Options::default()
+    };
+    let mut session = Session::new(models, codes, options);
+    let mut unsaved = String::new();
+    let mut saved_at = Instant::now();
+    let report = |events: Vec<Event>, unsaved: &mut String| {
+        for event in events {
+            match event {
+                Event::Commit(words) if !words.is_empty() => {
+                    let text = transcript_line(&words);
+                    unsaved.push_str(&text);
+                    on_event(TranscriptionEvent::Final { text });
+                }
+                Event::Partial { open, tail } => {
+                    let words: Vec<Word> = open.into_iter().chain(tail).collect();
+                    on_event(TranscriptionEvent::Partial {
+                        text: join_words(&words),
+                    });
+                }
+                _ => {}
+            }
+        }
+    };
+    loop {
+        match samples.recv_timeout(SAVE_INTERVAL) {
+            Ok(chunk) => {
+                let audio: Vec<f32> = chunk.iter().map(|&s| f32::from(s) / 32768.0).collect();
+                report(session.push(&audio), &mut unsaved);
+            }
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+        if !unsaved.is_empty() && saved_at.elapsed() >= SAVE_INTERVAL {
+            save(&unsaved)?;
+            unsaved.clear();
+            saved_at = Instant::now();
+        }
+    }
+    report(session.finish(), &mut unsaved);
+    if !unsaved.is_empty() {
+        save(&unsaved)?;
+    }
+    Ok(())
+}
+
+fn transcript_line(words: &[Word]) -> String {
+    let seconds = words.first().map_or(0.0, |word| word.start).max(0.0) as u64;
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    format!(
+        "[{hours:02}:{minutes:02}:{seconds:02}] {}\n",
+        join_words(words)
+    )
+}
+
+fn join_words(words: &[Word]) -> String {
+    let mut text = String::new();
+    for word in words {
+        if !text.is_empty() && !word.join {
+            text.push(' ');
+        }
+        text.push_str(&word.text);
+    }
+    text
+}
+
+fn load_models(asr: &Path, vad: &Path) -> Result<Models, AppError> {
+    let read = |path: &Path| std::fs::read(path).map_err(|e| AppError::Path(e.to_string()));
+    let mut models = Models::load(Files {
+        asr: &read(asr)?,
+        vad: &read(vad)?,
+    })
+    .map_err(|error| AppError::Unavailable(format!("speech model: {error}")))?;
+    // Half the cores at most: the meeting itself runs on this computer, too.
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    models.set_threads((cores / 2).clamp(1, 4));
+    Ok(models)
+}
+
+fn models_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("speech-models")
+}
+
+/// The unpacked model file, downloaded first when it is not there yet.
+async fn ensure_model(
+    http: &reqwest::Client,
+    dir: &Path,
+    model: &'static ModelFile,
+    on_percent: impl Fn(u8),
+) -> Result<PathBuf, AppError> {
+    let path = dir.join(model.local_name());
+    if path.is_file() {
+        return Ok(path);
+    }
+    let failed = |_: reqwest::Error| AppError::invalid("errors.invalid.speechModelDownload");
+    let mut response = http
+        .get(format!("{MODEL_BASE_URL}/{}", model.file))
+        .timeout(DOWNLOAD_TIMEOUT)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(failed)?;
+    let mut packed = Vec::with_capacity(model.bytes as usize);
+    let mut reported = None;
+    while let Some(chunk) = response.chunk().await.map_err(failed)? {
+        packed.extend_from_slice(&chunk);
+        if packed.len() as u64 > model.bytes {
+            break;
+        }
+        let percent = (packed.len() as u64 * 100 / model.bytes) as u8;
+        if reported.replace(percent) != Some(percent) {
+            on_percent(percent);
+        }
+    }
+    blocking(move || {
+        unpack(&packed, model, &path)?;
+        Ok(path)
+    })
+    .await
+}
+
+/// Checks a downloaded file against the catalog and stores it unpacked. The file
+/// appears under its final name only when it is complete.
+fn unpack(packed: &[u8], model: &ModelFile, path: &Path) -> Result<(), AppError> {
+    let hash = crate::infrastructure::sync::encode_hex(&Sha256::digest(packed));
+    if hash != model.sha256 {
+        return Err(AppError::invalid("errors.invalid.speechModelDownload"));
+    }
+    let io = |error: std::io::Error| AppError::Path(error.to_string());
+    let mut bytes = Vec::new();
+    flate2::read::GzDecoder::new(packed)
+        .read_to_end(&mut bytes)
+        .map_err(io)?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(io)?;
+    }
+    let partial = path.with_extension("part");
+    std::fs::write(&partial, bytes).map_err(io)?;
+    std::fs::rename(&partial, path).map_err(io)
+}
+
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, AppError> + Send + 'static,
+) -> Result<T, AppError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| AppError::Unavailable(error.to_string()))?
+}
+
+#[cfg(test)]
+mod tests;

@@ -4,7 +4,7 @@ import type { CalendarEvent } from "../../lib/tauri/calendars";
 import { formatTimeInTimezone } from "../../lib/format";
 import { formatMeetingDuration, formatTimeToMeeting, parseAttendees } from "../../lib/timeline";
 import { formatList, useI18n } from "../../lib/i18n";
-import { RepeatIcon, UsersIcon, VideoIcon } from "../shared/Icons";
+import { MicIcon, RepeatIcon, UsersIcon, VideoIcon } from "../shared/Icons";
 
 export interface TodayMeetingChipProps {
   event: CalendarEvent;
@@ -14,6 +14,8 @@ export interface TodayMeetingChipProps {
   swatchColor: string;
   workspaceTimezone: string;
   onSelectEvent: (event: CalendarEvent) => void;
+  /** Offered on the meeting that is on now or comes next. */
+  onOpenTranscript?: (event: CalendarEvent) => void;
 }
 
 export function TodayMeetingChip({
@@ -24,6 +26,7 @@ export function TodayMeetingChip({
   swatchColor,
   workspaceTimezone,
   onSelectEvent,
+  onOpenTranscript,
 }: TodayMeetingChipProps) {
   const { locale, t } = useI18n();
 
@@ -159,6 +162,21 @@ export function TodayMeetingChip({
           <span className={`today-meeting-status-pill status-${event.controlStatus}`}>
             {statusLabel}
           </span>
+          {onOpenTranscript && (isNow || isNext) && !isSkipped && !event.allDay && (
+            <button
+              type="button"
+              className="today-meeting-join-link"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenTranscript(event);
+              }}
+              // The chip itself opens on Enter and Space.
+              onKeyDown={(e) => e.stopPropagation()}
+            >
+              <MicIcon size={isCompact ? 10 : 12} />
+              <span>{t(($) => $.meetingsPage.transcript.title)}</span>
+            </button>
+          )}
           {event.meetingUrl && (
             <a
               href={event.meetingUrl}

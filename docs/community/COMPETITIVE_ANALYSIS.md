@@ -38,7 +38,7 @@ A short search found no other open-source app made for engineering managers or
 - Follow-ups, 1:1 briefs, competency scores, work reviews, post-mortems, and
   reports in one app.
 - KPIs that can be traced to their source.
-- MIT license.
+- Open source under the GPL, version 3 or later.
 
 ## Where others are ahead
 

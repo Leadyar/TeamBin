@@ -55,7 +55,9 @@ Every OS finds the TeamBin icon in its own way:
 
 - **macOS** takes the name and the icon from the app bundle that sends the
   notification. `tauri dev` runs a bare binary, so `src-tauri/src/main.rs` wraps
-  it in `target/debug/TeamBin.app`, with the icon.
+  it in `target/debug/TeamBin.app`, with the icon and the `Info.plist` of the
+  real app. macOS asks for the microphone and camera in the name of the app that
+  started `tauri dev` (the terminal or the IDE).
 - **Windows** takes them from the app ID, `com.teambin.desktop`. The installer
   puts it on the Start menu shortcut, and each notification registers its name
   and icon under `HKCU\Software\Classes\AppUserModelId`, so it also works

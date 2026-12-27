@@ -525,6 +525,9 @@
     "dueLabel": "Due",
     "assigneeLabel": "Assignee",
     "assigneeRequiredError": "Please choose a team member for this follow-up.",
+    "deleteUpdate": "Delete update",
+    "deleteUpdateConfirmTitle": "Delete this update?",
+    "deleteUpdateConfirm": "Only this update is removed. The follow-up and its other updates stay.",
     "deleteConfirmTitle": "Delete follow-up action?",
     "deleteConfirm": "This follow-up action and its progress history will be permanently removed.",
     "editAction": "Edit follow-up",
@@ -2684,6 +2687,7 @@
       "checklistTemplate": "checklist template",
       "evidence": "evidence item",
       "followUpAction": "follow-up",
+      "followUpUpdate": "update of the follow-up",
       "historyEvent": "history event",
       "notification": "notification",
       "observation": "observation",
@@ -2829,7 +2833,10 @@
       "documentFolderCycle": "A folder cannot move into itself or into one of its own sub-folders.",
       "documentFolderPlacement": "Choose a parent folder, or Subjects or Third-party services, for the new folder.",
       "documentSheetUnsupported": "Only spreadsheets, CSV and TSV files have a table preview.",
-      "documentSheetUnreadable": "This spreadsheet could not be read for a preview. Open it in its own app instead."
+      "documentSheetUnreadable": "This spreadsheet could not be read for a preview. Open it in its own app instead.",
+      "transcriptionLanguage": "This language is not available for transcription.",
+      "transcriptionStopped": "The recording has already stopped.",
+      "speechModelDownload": "The speech model could not be downloaded. Check the internet connection and try again."
     },
     "codes": {
       "database": "A database error occurred.",
@@ -3790,7 +3797,8 @@
         "happened": "What happened",
         "analysis": "Analysis",
         "review": "Review and lessons",
-        "follow": "Documents and actions"
+        "follow": "Documents and actions",
+        "transcript": "Transcript"
       },
       "fields": {
         "topic": "Meeting topic",
@@ -3950,6 +3958,30 @@
         "pageAlt": "Page {{page, number}} of {{count, number}}",
         "open": "PDF preview"
       }
+    },
+    "transcript": {
+      "title": "Transcript",
+      "desc": "Records the microphone and writes down what is said. Speech is recognized on this device and the audio is not kept. Tell everyone before you record.",
+      "language": "Meeting language",
+      "mixed": "Several languages",
+      "single": "One language",
+      "start": "Start recording",
+      "stop": "Stop",
+      "clear": "Clear transcript",
+      "clearConfirm": "Click again to delete it",
+      "preparing": "Preparing…",
+      "downloading": "Downloading the speech model: {{percent}}%",
+      "downloadOnce": "Downloads a {{size}} MB speech model the first time.",
+      "recording": "Recording",
+      "stopping": "Writing the last words…",
+      "microphone": {
+        "denied": "TeamBin may not use the microphone. Allow it in the system settings, then try again.",
+        "missing": "No microphone was found.",
+        "unavailable": "The microphone cannot be used here. Another app may be using it, or this system does not allow it."
+      },
+      "has": "Has a transcript",
+      "topicFirst": "Enter the topic first, then you can record.",
+      "listening": "Listening…"
     }
   },
   "profile": {

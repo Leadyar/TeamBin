@@ -6,6 +6,7 @@ import { DEFAULT_FOLLOWUP_FILTERS } from "../../lib/followups";
 import { BlockerRow } from "./BlockerRow";
 import { CreateFollowUpModal } from "./CreateFollowUpModal";
 import { FollowUpRow } from "./FollowUpRow";
+import { FollowUpThread } from "./FollowUpThread";
 import { FollowUpsKanbanBoard } from "./FollowUpsKanbanBoard";
 import { FollowUpsToolbar } from "./FollowUpsToolbar";
 
@@ -195,6 +196,7 @@ describe("Follow-ups redesigned components", () => {
         onOpenAddUpdateModal: () => undefined,
         onOpenEditModal: () => undefined,
         onDeleteAction: () => undefined,
+        onDeleteUpdate: () => undefined,
         onSelectTask: () => undefined,
         onOpenCreateTaskModal: () => undefined,
       }),
@@ -204,6 +206,35 @@ describe("Follow-ups redesigned components", () => {
     expect(markup).toContain('aria-haspopup="menu"');
     expect(markup).toContain('title="Open created task"');
     expect(markup).not.toContain('role="button"');
+  });
+
+  it("separates the original message from its updates, oldest first, each with a delete button", () => {
+    const update = (id: string, notes: string, createdAt: string) => ({
+      id,
+      workspaceId: "w1",
+      followUpActionId: "a1",
+      authorPersonId: null,
+      notes,
+      createdAt,
+    });
+    const markup = renderToStaticMarkup(
+      createElement(FollowUpThread, {
+        item: sampleActions[0],
+        updates: [
+          update("u2", "Second reply", "2026-06-16T09:00:00Z"),
+          update("u1", "First reply", "2026-06-15T09:00:00Z"),
+        ],
+        people: samplePeople,
+        formatDate: (iso: string) => iso,
+        onDeleteUpdate: () => undefined,
+      }),
+    );
+
+    const log = markup.indexOf('<ol class="fu-log"');
+    expect(markup.indexOf("Ask why merchant token is rejected")).toBeLessThan(log);
+    expect(markup.indexOf("First reply")).toBeGreaterThan(log);
+    expect(markup.indexOf("Second reply")).toBeGreaterThan(markup.indexOf("First reply"));
+    expect(markup.match(/aria-label="Delete update"/g)).toHaveLength(2);
   });
 
   it("renders BlockerRow with localized importance, reporter and clickable linked actions", () => {
@@ -238,6 +269,7 @@ describe("Follow-ups redesigned components", () => {
         onOpenAddUpdateModal: () => undefined,
         onOpenEditModal: () => undefined,
         onDeleteAction: () => undefined,
+        onDeleteUpdate: () => undefined,
         onSelectTask: () => undefined,
       }),
     );

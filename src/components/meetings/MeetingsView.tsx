@@ -12,7 +12,7 @@ import {
 import { formatCommandError, formatDateInWorkspaceTimezone, formatInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { PersonAvatar } from "../shared/PersonAvatar";
-import { AlertCircleIcon, AlertIcon, CalendarIcon, MessageSquareIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "../shared/Icons";
+import { AlertCircleIcon, AlertIcon, CalendarIcon, MessageSquareIcon, MicIcon, PlusIcon, SearchIcon, UsersIcon, XIcon } from "../shared/Icons";
 import { MeetingNoteEditor, type MeetingNoteDraft } from "./MeetingNoteEditor";
 import { getAvailabilityOverview, type TimeOff } from "../../lib/tauri/availability";
 import { formatDateKeyShort } from "../../lib/jalali";
@@ -30,7 +30,7 @@ import { getPersonDisplayName, nameOf } from "../../lib/people";
 export type MeetingsRequest =
   | { kind: "note"; noteId: string }
   | { kind: "person"; personId: string }
-  | { kind: "event"; event: CalendarEvent };
+  | { kind: "event"; event: CalendarEvent; transcript?: boolean };
 
 type Props = {
   workspace: Workspace;
@@ -55,7 +55,7 @@ type Props = {
 };
 
 type TabId = "one_on_ones" | "notes" | "post_mortems";
-type Editing = { note: MeetingNote | null; draft: MeetingNoteDraft };
+type Editing = { note: MeetingNote | null; draft: MeetingNoteDraft; focusTranscript?: boolean };
 
 const DAY = 86_400_000;
 
@@ -163,19 +163,21 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
   );
 
   const openEvent = useCallback(
-    async (event: CalendarEvent) => {
+    async (event: CalendarEvent, focusTranscript = false) => {
       const existing = await listMeetingNotes(workspace.id, { calendarEventId: event.id, limit: 1 });
       const eventLabel = `${event.title} · ${formatInWorkspaceTimezone(event.startsAt, timezone, locale, calendarSystem)}`;
       if (existing[0]) {
         setEditing({
           note: existing[0],
           draft: { kind: existing[0].kind, personId: existing[0].personId, calendarEventId: event.id, eventLabel, title: existing[0].title, heldAt: existing[0].heldAt },
+          focusTranscript,
         });
         return;
       }
       setEditing({
         note: null,
         draft: { kind: "meeting", personId: null, calendarEventId: event.id, eventLabel, title: event.title, heldAt: event.startsAt },
+        focusTranscript,
       });
     },
     [workspace.id, timezone, locale, calendarSystem],
@@ -198,7 +200,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
           if (person) startOneOnOne(person);
         } else {
           setTab("notes");
-          await openEvent(request.event);
+          await openEvent(request.event, request.transcript);
         }
       } catch (reason) {
         setError(formatCommandError(reason));
@@ -292,6 +294,11 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
               .join(" · ")}
           </small>
         </span>
+        {note.hasTranscript && (
+          <span className="mt-note-icon" role="img" aria-label={t(($) => $.meetingsPage.transcript.has)} title={t(($) => $.meetingsPage.transcript.has)}>
+            <MicIcon size={14} />
+          </span>
+        )}
         {note.actionItemCount > 0 && (
           <span className={`mt-note-items ${note.openActionItemCount > 0 ? "is-open" : ""}`}>
             {t(($) => $.meetingsPage.itemsCount, { open: note.openActionItemCount, count: note.actionItemCount })}
@@ -685,6 +692,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
           taskNames={taskNames}
           note={editing.note}
           draft={editing.draft}
+          focusTranscript={editing.focusTranscript}
           previousOneOnOne={previousOneOnOne}
           onClose={() => setEditing(null)}
           onSaved={() => void refresh()}

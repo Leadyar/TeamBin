@@ -75,6 +75,10 @@ The schema is defined only by the ordered SQLx migrations in
   links it to a calendar event; event ids are stable across calendar
   refreshes, and the event's title and start are copied into the note so it
   survives the event leaving the calendar.
+- `transcript` is written only by `application/transcription.rs`, which appends
+  finished text every ten seconds while recording. Saving the note never changes
+  it, and it is not part of what the AI analysis sends. It syncs with the note;
+  the audio is never stored.
 - Action items are `follow_up_actions` with `meeting_note_id` set. They are
   ordinary follow-ups: deleting the note keeps them and clears the link.
 - A post-mortem's action can become a task: its follow-up is completed with
@@ -234,11 +238,12 @@ metadata and tombstones. Secret columns (`p2p_secret_key_hex`, `relay_token`,
 | --- | --- |
 | `0031_baseline` | The complete schema of the first beta, its starter rows, and the sync triggers. |
 | `0032_calendar_event_cancelled_at` | `calendar_events.cancelled_at` (sync skipped the meeting because the calendar cancelled it) and `is_imported` (it came from a file). |
+| `0033_meeting_note_transcript` | `meeting_notes.transcript`: what was said, from the on-device speech recognition. |
 
 The 31 development migrations were combined into the baseline, which keeps the
 number of the last one
 ([ADR 0002](../decisions/0002-consolidated-baseline-migration.md)). The next
-migration is `0033`. From now on:
+migration is `0034`. From now on:
 
 1. Never edit an applied migration; add the next numbered file.
 2. Wrap data seeding in `suppress_triggers` so it does not pollute

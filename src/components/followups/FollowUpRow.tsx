@@ -21,6 +21,7 @@ import {
   XIcon,
 } from "../shared/Icons";
 import { getPersonDisplayName } from "../../lib/people";
+import { FollowUpThread } from "./FollowUpThread";
 
 export interface FollowUpRowProps {
   item: FollowUpActionItem;
@@ -34,6 +35,7 @@ export interface FollowUpRowProps {
   onOpenAddUpdateModal: (item: FollowUpActionItem) => void;
   onOpenEditModal: (item: FollowUpActionItem) => void;
   onDeleteAction: (item: FollowUpActionItem) => void;
+  onDeleteUpdate: (update: FollowUpUpdate) => void;
   onSelectTask: (taskId: string) => void;
   onOpenCreateTaskModal?: (item: FollowUpActionItem) => void;
 }
@@ -50,6 +52,7 @@ export function FollowUpRow({
   onOpenAddUpdateModal,
   onOpenEditModal,
   onDeleteAction,
+  onDeleteUpdate,
   onSelectTask,
   onOpenCreateTaskModal,
 }: FollowUpRowProps) {
@@ -203,39 +206,18 @@ export function FollowUpRow({
         </div>
 
         {expanded && (
-          <div className="fu-row-detail">
-            {item.description.trim() && (
-              <p className="fu-detail-text">
-                <bdi dir="auto">{item.description}</bdi>
-              </p>
-            )}
-            {item.resolutionNotes && (
-              <p className="fu-detail-note">
-                <span>{t(($) => $.followupsHub.resolutionNotesLabel)}</span>
-                <bdi dir="auto">{item.resolutionNotes}</bdi>
-              </p>
-            )}
-            {actionUpdates.length > 0 && (
-              <ul className="fu-updates" aria-label={t(($) => $.followupsHub.updatesHistory)}>
-                {actionUpdates.map((update) => {
-                  const author = update.authorPersonId ? people.find((p) => p.id === update.authorPersonId) : null;
-                  return (
-                    <li key={update.id}>
-                      <span className="fu-update-head">
-                        {author && <strong>{getPersonDisplayName(author)}</strong>}
-                        <span>{fmt(update.createdAt)}</span>
-                      </span>
-                      <bdi dir="auto">{update.notes}</bdi>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+          <FollowUpThread
+            item={item}
+            updates={actionUpdates}
+            people={people}
+            formatDate={fmt}
+            onAddUpdate={isActive ? () => onOpenAddUpdateModal(item) : undefined}
+            onDeleteUpdate={onDeleteUpdate}
+          />
         )}
       </div>
 
-      <div className="fu-row-actions">
+      <div className={`fu-row-actions ${menuOpen ? "is-menu-open" : ""}`}>
         {item.status === "open" && (
           <button
             type="button"

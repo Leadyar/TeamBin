@@ -18,6 +18,7 @@ export type TodayMeetingsTimelineProps = {
   workspaceTimezone: string;
   todayKey: string;
   onSelectEvent: (event: CalendarEvent) => void;
+  onOpenTranscript?: (event: CalendarEvent) => void;
   onRefreshCalendars?: () => Promise<void>;
   onSyncError?: (error: string | null) => void;
   externalSync?: ReturnType<typeof useCalendarSync>;
@@ -30,6 +31,7 @@ export function TodayMeetingsTimeline({
   workspaceTimezone,
   todayKey,
   onSelectEvent,
+  onOpenTranscript,
   onRefreshCalendars,
   onSyncError,
   externalSync,
@@ -146,6 +148,7 @@ export function TodayMeetingsTimeline({
         swatchColor={conn?.color || "var(--accent)"}
         workspaceTimezone={workspaceTimezone}
         onSelectEvent={onSelectEvent}
+        onOpenTranscript={onOpenTranscript}
       />
     );
   }

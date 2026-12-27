@@ -33,7 +33,7 @@ Only security reports and conduct cases stay private.
 
 ## What does not change without an open discussion
 
-- The project stays under the [MIT license](LICENSE). There is no contributor
+- The project stays under the [GPL, version 3 or later](LICENSE). There is no contributor
   license agreement; your work stays yours, under the same license.
 - Features are not removed or limited to sell them back.
 - Data stays on the user's computer. No telemetry and no required account.
@@ -59,7 +59,7 @@ who breaks the [Code of Conduct](CODE_OF_CONDUCT.md) loses the role.
 ## If the lead maintainer disappears
 
 As soon as there is a second maintainer, that person gets the rights needed to
-publish a release and to run the repository. Until then, the MIT license is the
+publish a release and to run the repository. Until then, the GPL is the
 safety net: anybody may continue the project under another name.
 
 ## Changing this document

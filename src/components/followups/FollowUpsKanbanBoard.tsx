@@ -13,6 +13,7 @@ export interface FollowUpsKanbanBoardProps {
   onOpenAddUpdateModal: (item: FollowUpActionItem) => void;
   onOpenEditModal: (item: FollowUpActionItem) => void;
   onDeleteAction: (item: FollowUpActionItem) => void;
+  onDeleteUpdate: (update: FollowUpUpdate) => void;
   onSelectTask: (taskId: string) => void;
   onOpenCreateTaskModal?: (item: FollowUpActionItem) => void;
 }
@@ -29,6 +30,7 @@ export function FollowUpsKanbanBoard({
   onOpenAddUpdateModal,
   onOpenEditModal,
   onDeleteAction,
+  onDeleteUpdate,
   onSelectTask,
   onOpenCreateTaskModal,
 }: FollowUpsKanbanBoardProps) {
@@ -128,6 +130,7 @@ export function FollowUpsKanbanBoard({
                     onOpenAddUpdateModal={onOpenAddUpdateModal}
                     onOpenEditModal={onOpenEditModal}
                     onDeleteAction={onDeleteAction}
+                    onDeleteUpdate={onDeleteUpdate}
                     onSelectTask={onSelectTask}
                     onOpenCreateTaskModal={onOpenCreateTaskModal}
                   />
