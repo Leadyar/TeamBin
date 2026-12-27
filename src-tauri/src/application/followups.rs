@@ -280,6 +280,8 @@ pub async fn follow_up_action_set_status(
     let status = validate_status(&input.status)?;
     let completed_at = (status == "completed").then(|| Utc::now().to_rfc3339());
     let updated_at = Utc::now().to_rfc3339();
+    // Without notes the earlier ones stay; empty notes clear them.
+    let changes_notes = input.resolution_notes.is_some();
     let resolution_notes = input
         .resolution_notes
         .as_deref()
@@ -308,14 +310,14 @@ pub async fn follow_up_action_set_status(
         "UPDATE follow_up_actions
          SET status = ?,
              completed_at = ?,
-             resolution_notes = CASE WHEN ? IS NOT NULL THEN ? ELSE resolution_notes END,
+             resolution_notes = CASE WHEN ? THEN ? ELSE resolution_notes END,
              resulting_task_instance_id = CASE WHEN ? IS NOT NULL THEN ? ELSE resulting_task_instance_id END,
              updated_at = ?
          WHERE id = ? AND workspace_id = ?",
     )
     .bind(status)
     .bind(&completed_at)
-    .bind(&resolution_notes)
+    .bind(changes_notes)
     .bind(&resolution_notes)
     .bind(&resulting_task_id)
     .bind(&resulting_task_id)

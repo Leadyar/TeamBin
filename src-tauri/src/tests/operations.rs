@@ -1352,6 +1352,26 @@ async fn follow_ups_overview_and_blocker_resolution_work_deterministically() {
     assert_eq!(resolved_standalone.status, "completed");
     assert!(resolved_standalone.resulting_task_instance_id.is_some());
 
+    // 5c. Reopening keeps the summary, and an empty one clears it
+    for (status, notes, expected) in [
+        ("open", None, Some("Evaluated Redis; decided to adopt it for cache")),
+        ("completed", Some(""), None),
+    ] {
+        let changed = followups::follow_up_action_set_status(
+            &pool,
+            crate::domain::types::SetFollowUpActionStatusInput {
+                workspace_id: ws.id.clone(),
+                id: standalone_action.id.clone(),
+                status: status.to_owned(),
+                resolution_notes: notes.map(str::to_owned),
+                create_task: None,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(changed.resolution_notes.as_deref(), expected);
+    }
+
     // 6. Resolve problem blocker
     followups::flagged_blocker_resolve(
         &pool,
