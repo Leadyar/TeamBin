@@ -632,7 +632,6 @@
     "approveBtn": "Approve",
     "rejectBtn": "Reject",
     "lastNote": "Last review note:",
-    "undoBtn": "Undo",
     "notice": {
       "approved": "Approved: {{title}}",
       "rejected": "Rejected: {{title}}",
@@ -2622,7 +2621,8 @@
     "search": "Search",
     "copied": "Copied",
     "showAllCount": "Show all ({{count, number}})",
-    "showFewer": "Show fewer"
+    "showFewer": "Show fewer",
+    "undo": "Undo"
   },
   "timezones": {
     "Pacific/Honolulu": "Hawaii (Honolulu)",

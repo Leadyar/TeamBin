@@ -739,6 +739,7 @@ export default interface Resources {
       "syncingEllipsis": "Syncing...",
       "today": "Today",
       "tomorrow": "Tomorrow",
+      "undo": "Undo",
       "unknownInitial": "?",
       "unspecified": "Unspecified",
       "untitledTask": "Untitled task"
@@ -3096,8 +3097,7 @@ export default interface Resources {
       "tabApproved": "Approved",
       "tabRejected": "Rejected",
       "tabUnverified": "Needs review",
-      "tabsLabel": "Review status tabs",
-      "undoBtn": "Undo"
+      "tabsLabel": "Review status tabs"
     },
     "richEditor": {
       "code": "Code",

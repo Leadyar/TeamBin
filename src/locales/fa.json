@@ -632,7 +632,6 @@
     "approveBtn": "تایید",
     "rejectBtn": "رد",
     "lastNote": "آخرین یادداشت مرور:",
-    "undoBtn": "واگرد",
     "notice": {
       "approved": "تایید شد: {{title}}",
       "rejected": "رد شد: {{title}}",
@@ -2622,7 +2621,8 @@
     "search": "جستجو",
     "copied": "کپی شد",
     "showAllCount": "نمایش همه ({{count, number}})",
-    "showFewer": "نمایش کمتر"
+    "showFewer": "نمایش کمتر",
+    "undo": "واگرد"
   },
   "timezones": {
     "Pacific/Honolulu": "هاوایی (هونولولو)",

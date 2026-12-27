@@ -43,6 +43,7 @@ import {
 } from "../../lib/taskReview";
 import { AssigneePicker } from "../shared/AssigneePicker";
 import { FilterIcon, RotateCcwIcon, SearchIcon, XIcon } from "../shared/Icons";
+import { PageNotice, PageNotices } from "../shared/PageNotice";
 import { EMPTY_REVIEW_DRAFT, ReviewRow, type ReviewDraft } from "./ReviewRow";
 
 const NO_REVIEWS: Review[] = [];
@@ -656,47 +657,26 @@ export function TaskReviewView({
         </section>
       </div>
 
-      <div className="rv-notice-region" role="status" aria-atomic="false">
+      <PageNotices>
         {hiddenErrors.map((task) => (
-          <div key={task.id} className="rv-notice is-error">
-            <span className="rv-notice-text">
-              <bdi dir="auto">{titleOf(task)}</bdi>: {errorOf(task)}
-            </span>
-            <button
-              type="button"
-              className="rv-icon-btn"
-              aria-label={t(($) => $.common.dismissError)}
-              onClick={() => clearError(task.id)}
-            >
-              <XIcon size={14} />
-            </button>
-          </div>
+          <PageNotice key={task.id} isError onDismiss={() => clearError(task.id)}>
+            <bdi dir="auto">{titleOf(task)}</bdi>: {errorOf(task)}
+          </PageNotice>
         ))}
         {currentNotice && (
-          <div className="rv-notice">
-            <span className="rv-notice-text">
-              {t(($) => $.reviewsHub.notice[currentNotice.verdict], { title: titleOf(currentNotice.task) })}
-            </span>
-            <button
-              type="button"
-              className="rv-btn"
-              aria-disabled={busyTaskIds.has(currentNotice.task.id)}
-              onClick={handleUndo}
-            >
-              <RotateCcwIcon size={14} />
-              <span>{t(($) => $.reviewsHub.undoBtn)}</span>
-            </button>
-            <button
-              type="button"
-              className="rv-icon-btn"
-              aria-label={t(($) => $.common.dismissFeedback)}
-              onClick={() => setNotice(null)}
-            >
-              <XIcon size={14} />
-            </button>
-          </div>
+          <PageNotice
+            action={{
+              icon: <RotateCcwIcon size={14} />,
+              label: t(($) => $.common.undo),
+              busy: busyTaskIds.has(currentNotice.task.id),
+              onClick: handleUndo,
+            }}
+            onDismiss={() => setNotice(null)}
+          >
+            {t(($) => $.reviewsHub.notice[currentNotice.verdict], { title: titleOf(currentNotice.task) })}
+          </PageNotice>
         )}
-      </div>
+      </PageNotices>
     </section>
   );
 }
