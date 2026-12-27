@@ -66,6 +66,14 @@ export function EditFollowUpModal({
 
   if (!isOpen || !item) return null;
 
+  const isDirty =
+    title !== item.title ||
+    description !== (item.description || "") ||
+    ownerType !== item.ownerType ||
+    assigneeId !== (item.assigneePersonId || "") ||
+    priority !== item.priority ||
+    dueAt !== toLocalDateTimeInput(new Date(item.dueAt));
+
   function getPriorityLabel(level: FollowUpAction["priority"]) {
     switch (level) {
       case "urgent":
@@ -140,6 +148,7 @@ export function EditFollowUpModal({
       isOpen={isOpen}
       onClose={onClose}
       busy={isSubmitting}
+      isDirty={isDirty}
       titleId="edit-followup-title"
       title={t(($) => $.followupsHub.editAction)}
       subtitle={item.taskTitle ? `${t(($) => $.followupsHub.parentTask)}: ${item.taskTitle}` : undefined}

@@ -68,19 +68,25 @@ export function ResolveFollowUpModal({
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDescription, setNewTaskDescription] = useState("");
   const [newTaskImportance, setNewTaskImportance] = useState<ImportanceLevel>("medium");
-  const [newTaskDueAt, setNewTaskDueAt] = useState(defaultTaskDueAtInput);
+  const [startDueAt, setStartDueAt] = useState(defaultTaskDueAtInput);
+  const [newTaskDueAt, setNewTaskDueAt] = useState(startDueAt);
   const [newTaskAssigneeId, setNewTaskAssigneeId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const startTaskTitle = initialTaskTitle
+    ? t(($) => $.followupsHub.createTaskDefaultPrefix, { title: initialTaskTitle })
+    : "";
   useEffect(() => {
     if (!isOpen) return;
     setNotes(initialNotes);
     setShouldCreateTask(defaultCreateTask || mode === "create_task_only");
-    setNewTaskTitle(initialTaskTitle ? t(($) => $.followupsHub.createTaskDefaultPrefix, { title: initialTaskTitle }) : "");
+    setNewTaskTitle(startTaskTitle);
     setNewTaskDescription(initialTaskDescription || "");
     setNewTaskImportance(followUpPriorityToImportance(initialPriority));
-    setNewTaskDueAt(defaultTaskDueAtInput());
+    const due = defaultTaskDueAtInput();
+    setStartDueAt(due);
+    setNewTaskDueAt(due);
     setNewTaskAssigneeId("");
     setError(null);
     const timer = window.setTimeout(() => {
@@ -91,7 +97,7 @@ export function ResolveFollowUpModal({
       }
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [isOpen, mode, defaultCreateTask, initialNotes, initialTaskTitle, initialTaskDescription, initialPriority, t]);
+  }, [isOpen, mode, defaultCreateTask, initialNotes, startTaskTitle, initialTaskDescription, initialPriority]);
 
   if (!isOpen) return null;
 
@@ -130,6 +136,15 @@ export function ResolveFollowUpModal({
     }
   }
 
+  const isDirty =
+    notes !== initialNotes ||
+    shouldCreateTask !== (defaultCreateTask || isCreateOnly) ||
+    newTaskTitle !== startTaskTitle ||
+    newTaskDescription !== (initialTaskDescription || "") ||
+    newTaskImportance !== followUpPriorityToImportance(initialPriority) ||
+    newTaskDueAt !== startDueAt ||
+    newTaskAssigneeId !== "";
+
   const footer = (
     <div className="followup-modal-footer-row">
       <span className="followup-shortcut-hint muted">
@@ -166,6 +181,7 @@ export function ResolveFollowUpModal({
       isOpen={isOpen}
       onClose={onClose}
       busy={isSubmitting}
+      isDirty={isDirty}
       titleId="resolve-modal-title"
       title={title}
       subtitle={subtitle}

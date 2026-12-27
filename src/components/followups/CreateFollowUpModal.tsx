@@ -84,7 +84,8 @@ export function CreateFollowUpModal({
   const [ownerType, setOwnerType] = useState<FollowUpAction["ownerType"]>("self");
   const [assigneeId, setAssigneeId] = useState("");
   const [priority, setPriority] = useState<FollowUpAction["priority"]>("medium");
-  const [dueAt, setDueAt] = useState(defaultDueAtInput);
+  const [startDueAt, setStartDueAt] = useState(defaultDueAtInput);
+  const [dueAt, setDueAt] = useState(startDueAt);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -106,7 +107,9 @@ export function CreateFollowUpModal({
     setOwnerType("self");
     setAssigneeId("");
     setPriority("medium");
-    setDueAt(defaultDueAtInput());
+    const due = defaultDueAtInput();
+    setStartDueAt(due);
+    setDueAt(due);
     setError(null);
     const timer = window.setTimeout(() => titleInputRef.current?.focus(), 60);
     return () => window.clearTimeout(timer);
@@ -215,6 +218,15 @@ export function CreateFollowUpModal({
     }
   }
 
+  const isDirty =
+    title !== (initialTitle || "") ||
+    description !== "" ||
+    ownerType !== "self" ||
+    assigneeId !== "" ||
+    priority !== "medium" ||
+    dueAt !== startDueAt ||
+    taskId !== (initialTaskId || "");
+
   const footer = (
     <div className="followup-modal-footer-row">
       <span className="followup-shortcut-hint muted">
@@ -247,6 +259,7 @@ export function CreateFollowUpModal({
       isOpen={isOpen}
       onClose={onClose}
       busy={isSubmitting}
+      isDirty={isDirty}
       titleId="create-followup-title"
       title={t(($) => $.followupsHub.newActionBtn)}
       subtitle={t(($) => $.followupsHub.subtitle)}

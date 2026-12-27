@@ -94,6 +94,7 @@ export function AddFollowUpUpdateModal({
       isOpen={isOpen}
       onClose={onClose}
       busy={isSubmitting}
+      isDirty={Boolean(notes.trim() || authorId)}
       titleId="add-update-modal-title"
       title={t(($) => $.followupsHub.addUpdateTitle)}
       subtitle={contextSubtitle}

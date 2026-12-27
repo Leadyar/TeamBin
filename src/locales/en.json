@@ -268,7 +268,7 @@
     "obsListHeading": "Task notes ({{n}})",
     "followUpHeading": "Follow-up actions ({{n}})",
     "addFollowUp": "Add follow-up action",
-    "followUpTitlePlaceholder": "Follow-up action title",
+    "followUpTitlePlaceholder": "Follow-up title",
     "followUpDescriptionPlaceholder": "What should happen next?",
     "followUpOwnerSelf": "Me",
     "followUpOwnerPerson": "Team member",

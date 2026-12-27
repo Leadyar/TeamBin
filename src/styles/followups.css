@@ -803,3 +803,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* It takes the focus only as a starting point for the keyboard. */
+.followup-modal-card:focus {
+  outline: none;
+}

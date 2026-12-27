@@ -268,7 +268,7 @@
     "obsListHeading": "یادداشت‌های این کار ({{n}})",
     "followUpHeading": "اقدام‌های پیگیری ({{n}})",
     "addFollowUp": "افزودن اقدام پیگیری",
-    "followUpTitlePlaceholder": "عنوان اقدام پیگیری",
+    "followUpTitlePlaceholder": "عنوان پیگیری",
     "followUpDescriptionPlaceholder": "قدم بعدی دقیقاً چیست؟",
     "followUpOwnerSelf": "خودم",
     "followUpOwnerPerson": "عضو تیم",

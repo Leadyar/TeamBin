@@ -1478,7 +1478,7 @@ export default interface Resources {
       "followUpStatusCompleted": "Completed",
       "followUpStatusInProgress": "In progress",
       "followUpStatusOpen": "Open",
-      "followUpTitlePlaceholder": "Follow-up action title",
+      "followUpTitlePlaceholder": "Follow-up title",
       "issueFlagLabel": "Mark as needing follow-up / blocker",
       "jiraHeading": "Linked Jira Issues",
       "labels": "Labels",

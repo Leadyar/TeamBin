@@ -11,6 +11,8 @@ export interface FollowUpModalShellProps {
   onClose: () => void;
   /** While it saves, the dialog stays open so that an error is not lost. */
   busy?: boolean;
+  /** Something differs from the start values: then only Cancel closes without a question. */
+  isDirty?: boolean;
   titleId: string;
   title: ReactNode;
   subtitle?: ReactNode;
@@ -26,6 +28,7 @@ export function FollowUpModalShell({
   isOpen,
   onClose,
   busy = false,
+  isDirty = false,
   titleId,
   title,
   subtitle,
@@ -38,10 +41,12 @@ export function FollowUpModalShell({
 }: FollowUpModalShellProps) {
   const { t } = useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
-  /** True once something was typed: then Escape or a click outside asks first. */
-  const edited = useRef(false);
   const [askDiscard, setAskDiscard] = useState(false);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
+  /** The field to go back to when the user keeps editing. */
+  const fieldBeforeQuestion = useRef<Element | null>(null);
+  /** A picker closes on pointerdown, so mousedown is too late to see that it was open. */
+  const pressClosesPicker = useRef(false);
   /** Read while rendering, because a field inside takes the focus before any effect runs. */
   const opener = useRef<Element | null>(null);
   if (!isOpen) opener.current = null;
@@ -50,7 +55,6 @@ export function FollowUpModalShell({
   useEffect(() => {
     if (!isOpen) return;
     const previous = opener.current;
-    edited.current = false;
     setAskDiscard(false);
     return () => {
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
@@ -58,16 +62,36 @@ export function FollowUpModalShell({
   }, [isOpen]);
 
   useEffect(() => {
-    if (askDiscard) keepEditingRef.current?.focus();
+    if (!askDiscard) return;
+    keepEditingRef.current?.focus();
+    return () => {
+      const field = fieldBeforeQuestion.current;
+      if (field instanceof HTMLElement && field.isConnected) field.focus();
+    };
   }, [askDiscard]);
 
+  useEffect(() => {
+    // The focus starts in the dialog, and comes back when the focused control disappears.
+    const panel = panelRef.current;
+    const active = document.activeElement;
+    if (panel && !panel.contains(active) && (active === document.body || active === opener.current)) panel.focus();
+  });
+
+  function hasOpenPicker() {
+    return Boolean(panelRef.current?.querySelector(INNER_POPOVER_SELECTOR));
+  }
+
   function close() {
-    if (!busy) onClose();
+    if (busy) return;
+    setAskDiscard(false);
+    onClose();
   }
 
   function leave() {
-    if (edited.current && !busy) setAskDiscard(true);
-    else close();
+    if (askDiscard) return;
+    if (!isDirty || busy) return close();
+    fieldBeforeQuestion.current = document.activeElement;
+    setAskDiscard(true);
   }
 
   useEffect(() => {
@@ -75,10 +99,7 @@ export function FollowUpModalShell({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        const hasOpenInnerPopover = Boolean(
-          panelRef.current?.querySelector(INNER_POPOVER_SELECTOR),
-        );
-        if (hasOpenInnerPopover) {
+        if (hasOpenPicker()) {
           return;
         }
         event.preventDefault();
@@ -88,9 +109,15 @@ export function FollowUpModalShell({
         return;
       }
 
+      // A held Enter on "Keep editing" continues in the field, where it would save the form.
+      if (event.key === "Enter" && event.repeat && event.target instanceof HTMLInputElement) {
+        event.preventDefault();
+        return;
+      }
+
       if (onSubmitShortcut && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
         event.preventDefault();
-        onSubmitShortcut();
+        if (!askDiscard) onSubmitShortcut();
       }
     }
 
@@ -112,10 +139,13 @@ export function FollowUpModalShell({
       className="modal-backdrop followups-modal-backdrop"
       role="presentation"
       // Not onClick: a text selection that ends outside the card is not a click on the backdrop.
+      onPointerDown={() => {
+        pressClosesPicker.current = hasOpenPicker();
+      }}
       onMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        leave();
+        if (!pressClosesPicker.current) leave();
       }}
     >
       <div
@@ -124,9 +154,7 @@ export function FollowUpModalShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onInput={() => {
-          edited.current = true;
-        }}
+        tabIndex={-1}
         onKeyDown={(event) => trapTab(event, panelRef.current)}
       >
         <div className="modal-header followup-modal-header">
@@ -145,17 +173,19 @@ export function FollowUpModalShell({
           <button
             type="button"
             className="modal-close-btn"
-            onClick={close}
+            onClick={leave}
             aria-label={t(($) => $.common.close)}
           >
             <XIcon size={16} />
           </button>
         </div>
 
-        <div className="followup-modal-body">{children}</div>
+        <div className="followup-modal-body" inert={askDiscard}>
+          {children}
+        </div>
 
         {askDiscard ? (
-          <div className="followup-modal-footer" role="alert">
+          <div key="question" className="followup-modal-footer" role="alert">
             <div className="followup-modal-footer-row">
               <span>{t(($) => $.followupsHub.discardQuestion)}</span>
               <div className="followup-modal-footer-actions">
@@ -169,7 +199,18 @@ export function FollowUpModalShell({
             </div>
           </div>
         ) : (
-          footer && <div className="followup-modal-footer">{footer}</div>
+          footer && (
+            <div
+              key="footer"
+              className="followup-modal-footer"
+              // The second half of a double click on "Keep editing" lands on Cancel.
+              onClickCapture={(event) => {
+                if (event.detail > 1) event.stopPropagation();
+              }}
+            >
+              {footer}
+            </div>
+          )
         )}
       </div>
     </div>
