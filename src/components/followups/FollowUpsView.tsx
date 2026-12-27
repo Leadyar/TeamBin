@@ -158,7 +158,7 @@ export function FollowUpsView({
 
   // The task drawer can change follow-ups and blockers, so load again when it closes.
   useEffect(() => {
-    if (!isTaskOpen) void loadData();
+    if (!isTaskOpen || lastLoad.current === 0) void loadData();
   }, [loadData, isTaskOpen]);
 
   function retryLoad() {
@@ -260,6 +260,8 @@ export function FollowUpsView({
     // An open dialog keeps the focus, and gives it back when it closes.
     if (!rowsToFocus.current || isDialogOpen) return;
     const ids = rowsToFocus.current;
+    // The list was loaded for another change; this one is still being saved.
+    if (busyIds.has(ids[0])) return;
     rowsToFocus.current = null;
     if (document.activeElement && document.activeElement !== document.body) return;
     const rows = new Map(
@@ -268,7 +270,7 @@ export function FollowUpsView({
     const row = ids.map((id) => rows.get(id)).find(Boolean);
     const target = row?.querySelector<HTMLElement>(".fu-btn.is-primary, .fu-menu-wrap button");
     (target ?? document.getElementById(`followups-tab-${activeTab}`))?.focus();
-  }, [overview, isDialogOpen]);
+  }, [overview, isDialogOpen, busyIds]);
 
   function openDelete(target: NonNullable<typeof deleteTarget>) {
     setDeleteError(null);
@@ -317,7 +319,11 @@ export function FollowUpsView({
       await setFollowUpActionStatus(workspaceId, item.id, nextStatus);
       // Going back to "completed" would set a new completion date, so that is not offered.
       const canUndo = item.status !== "completed";
-      if (!isUndo) setNotice({ type: "action", item, status: nextStatus, canUndo });
+      setNotice((curr) => {
+        if (!isUndo) return { type: "action", item, status: nextStatus, canUndo };
+        // Keep the message of another follow-up that was changed meanwhile.
+        return curr?.type === "action" && curr.item.id === item.id ? null : curr;
+      });
       await loadData();
     } catch (err) {
       setErrors((curr) => new Map(curr).set(item.id, { title: item.title, message: formatCommandError(err) }));

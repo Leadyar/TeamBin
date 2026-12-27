@@ -91,6 +91,33 @@ describe("a follow-up dialog", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("goes back to the field after Keep editing", async () => {
+    await open();
+    await click(button("New follow-up"));
+    titleInput().focus();
+    await typeInto(titleInput(), "Call the bank");
+    await press(titleInput(), "Escape");
+    await click(button("Keep editing"));
+    expect(document.activeElement).toBe(titleInput());
+  });
+
+  it("asks also after a change that is not typed, and on the close button", async () => {
+    await open();
+    await click(button("New follow-up"));
+    await click(button("Urgent"));
+    await click(dialog()!.querySelector<HTMLElement>(".modal-close-btn")!);
+    expect(button("Discard")).toBeDefined();
+  });
+
+  it("takes the focus when it has no field", async () => {
+    await open();
+    const menu = row("Alpha")!.querySelector<HTMLElement>(".fu-menu-wrap button")!;
+    menu.focus();
+    await click(menu);
+    await click(button("Delete"));
+    expect(dialog()!.contains(document.activeElement)).toBe(true);
+  });
+
   it("closes at once when nothing was typed, and returns the focus", async () => {
     await open();
     button("New follow-up").focus();
@@ -131,6 +158,11 @@ describe("loading the page", () => {
     await open({ isTaskOpen: false });
     expect(row("Alpha")).toBeDefined();
     expect(document.querySelector("[role=status]")!.textContent).toContain("Database is locked");
+  });
+
+  it("loads when it opens behind the task drawer", async () => {
+    await open({ isTaskOpen: true });
+    expect(row("Alpha")).toBeDefined();
   });
 
   it("loads again when the task drawer closes", async () => {
