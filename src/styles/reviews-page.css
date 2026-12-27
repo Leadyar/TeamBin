@@ -165,19 +165,6 @@
   color: var(--workspace-color-deep, var(--accent));
 }
 
-:root .reviews-stage .rv-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-}
-
 :root .reviews-stage .rv-row-meta {
   display: flex;
   flex-wrap: wrap;
@@ -204,9 +191,27 @@
   border-radius: 50%;
 }
 
-:root .reviews-stage .rv-jira {
-  color: var(--text);
+:root .reviews-stage .rv-meta-item.is-overdue {
+  color: var(--danger-text);
   font-weight: var(--weight-medium);
+}
+
+:root .reviews-stage .rv-jira {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: var(--weight-medium);
+}
+
+:root .reviews-stage button.rv-jira {
+  cursor: pointer;
+}
+
+:root .reviews-stage button.rv-jira:hover {
+  color: var(--workspace-color-deep, var(--accent));
+  text-decoration: underline;
 }
 
 :root .reviews-stage .rv-row-error {

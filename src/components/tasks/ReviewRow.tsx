@@ -1,9 +1,10 @@
 import { useMemo, useRef } from "react";
-import type { Person, TaskInstance, Team } from "../../lib/tauri";
+import { openExternalUrl, type Person, type TaskInstance, type Team } from "../../lib/tauri";
 import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { formatInWorkspaceTimezone } from "../../lib/format";
 import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
 import { CheckIcon, ClockIcon, EditIcon, JiraIcon, RotateCcwIcon, UserIcon, XIcon } from "../shared/Icons";
+import { VisibilityBadge } from "../shared/Badges";
 import { PersonAvatar } from "../shared/PersonAvatar";
 import { getPersonDisplayName } from "../../lib/people";
 
@@ -22,6 +23,7 @@ export interface ReviewRowProps {
   teams?: Team[];
   label: { name: string; color: string } | null;
   jiraLinks: TaskJiraLink[];
+  overdue: boolean;
   ageText?: string;
   ageTitle?: string;
   workspaceTimezone: string;
@@ -45,6 +47,7 @@ export function ReviewRow({
   teams,
   label,
   jiraLinks,
+  overdue,
   ageText,
   ageTitle,
   workspaceTimezone,
@@ -81,7 +84,12 @@ export function ReviewRow({
         .filter(Boolean)
         .join(" ")}
     >
-      <span className="rv-row-bar" aria-hidden="true" />
+      <span
+        className="rv-row-bar"
+        role="img"
+        aria-label={`${t(($) => $.common.priority)}: ${t(($) => $.badges.importance[task.importance])}`}
+        title={`${t(($) => $.common.priority)}: ${t(($) => $.badges.importance[task.importance])}`}
+      />
 
       <span className="rv-row-owner">
         {lead ? (
@@ -98,23 +106,21 @@ export function ReviewRow({
           <button type="button" className="rv-row-title" onClick={onInspect}>
             <bdi id={titleId} dir="auto">{title}</bdi>
           </button>
-          {nonObservable && <span className="rv-tag">{t(($) => $.reviewsHub.nonObservableBadge)}</span>}
+          {nonObservable && <VisibilityBadge visibility={task.outcomeVisibility} />}
         </div>
 
         <div className="rv-row-meta">
-          <span className="rv-meta-item" title={ageTitle}>
-            {task.executionStatus === "ready_for_deploy"
-              ? t(($) => $.reviewsHub.stageReadyForDeploy)
-              : t(($) => $.reviewsHub.stageInProgress)}
-            {ageText && <span className="rv-meta-age"> · {ageText}</span>}
-          </span>
           {when && (
-            <span className="rv-meta-item">
-              <ClockIcon size={11} aria-hidden="true" />
+            <span className={`rv-meta-item ${overdue ? "is-overdue" : ""}`}>
+              <ClockIcon size={12} aria-hidden="true" />
+              {overdue && <span>{t(($) => $.common.overdue)} ·</span>}
               {formatInWorkspaceTimezone(when, workspaceTimezone, locale, calendarSystem as CalendarSystem)}
             </span>
           )}
-          <span className="rv-meta-item">
+          <span
+            className="rv-meta-item"
+            title={assignees.length > 1 ? assignees.map(getPersonDisplayName).join(", ") : undefined}
+          >
             {lead ? (
               <>
                 {getPersonDisplayName(lead)}
@@ -124,23 +130,46 @@ export function ReviewRow({
               t(($) => $.taskRow.unassigned)
             )}
           </span>
+          {ageText && (
+            <span className="rv-meta-item" title={ageTitle}>
+              {ageText}
+            </span>
+          )}
           {label && (
             <span className="rv-meta-item">
               <span className="rv-label-swatch" style={{ backgroundColor: label.color }} aria-hidden="true" />
               {label.name}
             </span>
           )}
-          {jiraLinks.map((link) => (
-            <span
-              key={link.id}
-              className="rv-meta-item rv-jira"
-              title={link.issueStatus ? `${link.issueKey} · ${link.issueStatus}` : link.issueKey}
-            >
-              <JiraIcon size={11} />
-              <span>{link.issueKey}</span>
-              {link.issueStatus && <span className="rv-meta-age">{link.issueStatus}</span>}
-            </span>
-          ))}
+          {jiraLinks.map((link) => {
+            const status =
+              link.issueStatus === "Deleted in Jira"
+                ? t(($) => $.notifications.deletedInJiraBadge)
+                : link.issueStatus;
+            const content = (
+              <>
+                <JiraIcon size={12} aria-hidden="true" />
+                <bdi>{link.issueKey}</bdi>
+                {status && <bdi className="rv-meta-age">{status}</bdi>}
+              </>
+            );
+            const { issueUrl } = link;
+            return issueUrl ? (
+              <button
+                key={link.id}
+                type="button"
+                className="rv-meta-item rv-jira"
+                title={t(($) => $.taskRow.jiraOpenBrowser, { key: link.issueKey })}
+                onClick={() => void openExternalUrl(issueUrl)}
+              >
+                {content}
+              </button>
+            ) : (
+              <span key={link.id} className="rv-meta-item rv-jira">
+                {content}
+              </span>
+            );
+          })}
         </div>
 
         {noteOpen && (

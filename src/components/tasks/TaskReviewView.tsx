@@ -20,6 +20,7 @@ import {
 } from "../../lib/format";
 import { intlLocale, useI18n, type CalendarSystem } from "../../lib/i18n";
 import { getPersonDisplayName } from "../../lib/people";
+import { getTaskPlanState } from "../../lib/taskDate";
 import {
   computeReviewStats,
   countActiveReviewFilters,
@@ -466,10 +467,10 @@ export function TaskReviewView({
               onChange={(e) => setImportanceFilter(e.target.value as ReviewImportanceFilter)}
             >
               <option value="all">{t(($) => $.common.allPriorities)}</option>
-              <option value="critical">{t(($) => $.reviewsHub.importanceUrgent)}</option>
-              <option value="high">{t(($) => $.reviewsHub.importanceHigh)}</option>
-              <option value="medium">{t(($) => $.reviewsHub.importanceMedium)}</option>
-              <option value="low">{t(($) => $.reviewsHub.importanceLow)}</option>
+              <option value="critical">{t(($) => $.badges.importance.critical)}</option>
+              <option value="high">{t(($) => $.badges.importance.high)}</option>
+              <option value="medium">{t(($) => $.badges.importance.medium)}</option>
+              <option value="low">{t(($) => $.badges.importance.low)}</option>
             </select>
             {people.length > 0 && (
               <AssigneePicker
@@ -563,6 +564,7 @@ export function TaskReviewView({
                         label={
                           labelName ? { name: labelName, color: labelColorMap.get(labelName) ?? "var(--accent)" } : null
                         }
+                        overdue={getTaskPlanState(task, workspaceTimezone, todayKey) === "overdue"}
                         jiraLinks={jiraByTaskId.get(task.id) ?? []}
                         ageText={age.text}
                         ageTitle={age.title}

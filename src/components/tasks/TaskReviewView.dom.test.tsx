@@ -3,6 +3,7 @@ import { act, createElement, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/tauri";
 import type { Review, TaskInstance, TaskTemplate } from "../../lib/tauri";
+import type { TaskJiraLink } from "../../lib/tauri/jira";
 import { button, click, mount, press, type as typeInto, unmount } from "../../testing";
 import { TaskReviewView } from "./TaskReviewView";
 
@@ -11,6 +12,7 @@ vi.mock("../../lib/tauri", async (original) => ({
   createReview: vi.fn(),
   deleteReview: vi.fn(),
   setTaskVerificationStatus: vi.fn(),
+  openExternalUrl: vi.fn(),
 }));
 
 const template = (id: string, name: string) => ({ id, workspaceId: "w1", name }) as TaskTemplate;
@@ -49,7 +51,7 @@ function Host() {
     templates,
     people: [],
     taskLabels: [],
-    jiraLinks: [],
+    jiraLinks: [{ id: "j1", taskInstanceId: "a", issueKey: "TP-1", issueUrl: "https://jira.test/TP-1" } as TaskJiraLink],
     onInspectTask: vi.fn(),
     onTaskUpdated: (updated) => setTasks((curr) => curr.map((item) => (item.id === updated.id ? updated : item))),
   });
@@ -184,5 +186,21 @@ describe("the filter drawer", () => {
     expect(document.getElementById("reviews-filter-drawer")).toBeNull();
     expect(row("Beta")).toBeDefined();
     expect(row("Alpha")).toBeUndefined();
+  });
+});
+
+describe("the details of a row", () => {
+  it("marks an overdue task and names its priority", async () => {
+    stored = [task("a", { dueAt: "2020-01-01T08:00:00Z", importance: "critical" }), task("b")];
+    await open();
+    expect(inRow("Alpha", ".is-overdue").textContent).toContain("Overdue");
+    expect(inRow("Alpha", ".rv-row-bar").getAttribute("aria-label")).toBe("Priority: Urgent");
+    expect(row("Beta")!.querySelector(".is-overdue")).toBeNull();
+  });
+
+  it("opens the linked Jira issue", async () => {
+    await open();
+    await click(inRow("Alpha", "button.rv-jira"));
+    expect(api.openExternalUrl).toHaveBeenCalledWith("https://jira.test/TP-1");
   });
 });
