@@ -910,6 +910,7 @@ export default function App() {
                 workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
                 people={people}
+                teams={teams}
                 tasks={tasks}
                 taskTemplates={taskTemplates}
                 isTaskOpen={selectedTaskId !== null}

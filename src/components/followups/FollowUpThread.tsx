@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { FollowUpActionItem, FollowUpUpdate, Person } from "../../lib/tauri";
+import type { FollowUpActionItem, FollowUpUpdate, Person, Team } from "../../lib/tauri";
 import { useI18n } from "../../lib/i18n";
 import { getPersonDisplayName } from "../../lib/people";
 import { PersonAvatar } from "../shared/PersonAvatar";
@@ -9,6 +9,7 @@ interface FollowUpThreadProps {
   item: FollowUpActionItem;
   updates: FollowUpUpdate[];
   people: Person[];
+  teams?: Team[];
   formatDate: (iso: string) => string;
   /** Absent when the follow-up is closed and takes no more updates. */
   onAddUpdate?: () => void;
@@ -20,6 +21,7 @@ export function FollowUpThread({
   item,
   updates,
   people,
+  teams,
   formatDate,
   onAddUpdate,
   onDeleteUpdate,
@@ -49,7 +51,7 @@ export function FollowUpThread({
               <li key={update.id} className="fu-log-item">
                 <span className="fu-log-node" aria-hidden="true">
                   {author ? (
-                    <PersonAvatar person={author} size={24} showTooltip={false} />
+                    <PersonAvatar person={author} teams={teams} size={24} showTooltip={false} />
                   ) : (
                     <MessageSquareIcon size={12} />
                   )}

@@ -15,6 +15,8 @@ export interface FollowUpsToolbarProps {
   onResetFilters: () => void;
   drawerFilterCount: number;
   hasActiveFilters: boolean;
+  /** How many of the items the filters leave, when something is filtered. */
+  resultsLabel?: string | null;
   filtersOpen: boolean;
   onToggleFilters: () => void;
   viewMode: FollowUpViewMode;
@@ -40,6 +42,7 @@ export function FollowUpsToolbar({
   onResetFilters,
   drawerFilterCount,
   hasActiveFilters,
+  resultsLabel,
   filtersOpen,
   onToggleFilters,
   viewMode,
@@ -57,7 +60,8 @@ export function FollowUpsToolbar({
   const showDueFilter = activeTab !== "blockers" && activeTab !== "archive";
   const showLinkFilter = activeTab === "all" || activeTab === "actions";
   const showViewModeToggle = activeTab === "all" || activeTab === "actions";
-  const drawerVisible = filtersOpen || drawerFilterCount > 0 || filters.searchQuery !== "";
+  const filterButtonLabel = [t(($) => $.common.filters), resultsLabel].filter(Boolean).join(" · ");
+  const canReset = hasActiveFilters || drawerFilterCount > 0;
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: FollowUpTab) {
     const idx = TAB_ORDER.indexOf(current);
@@ -121,7 +125,7 @@ export function FollowUpsToolbar({
 
         <div className="task-board-list-actions">
           {showViewModeToggle && (
-            <div className="fu-view-switch" role="group" aria-label={t(($) => $.followupsHub.viewModeAria)}>
+            <div className={`fu-view-switch is-${viewMode}`} role="group" aria-label={t(($) => $.followupsHub.viewModeAria)}>
               <button
                 type="button"
                 className={`task-board-icon-btn ${viewMode === "list" ? "active" : ""}`}
@@ -146,15 +150,15 @@ export function FollowUpsToolbar({
           )}
           <button
             type="button"
-            className={`task-board-icon-btn ${drawerVisible ? "active" : ""}`}
-            aria-expanded={drawerVisible}
+            className={`task-board-icon-btn ${filtersOpen ? "active" : ""}`}
+            aria-expanded={filtersOpen}
             aria-controls="followups-filter-drawer"
-            aria-label={t(($) => $.common.filters)}
-            title={t(($) => $.common.filters)}
+            aria-label={filterButtonLabel}
+            title={filterButtonLabel}
             onClick={onToggleFilters}
           >
             <FilterIcon size={16} />
-            {(drawerFilterCount > 0 || filters.searchQuery !== "") && <span className="filter-dot" aria-hidden="true" />}
+            {canReset && <span className="filter-dot" aria-hidden="true" />}
           </button>
           <button
             type="button"
@@ -169,7 +173,7 @@ export function FollowUpsToolbar({
         </div>
       </div>
 
-      {drawerVisible && (
+      {filtersOpen && (
         <div
           id="followups-filter-drawer"
           className="task-board-filter-drawer fu-filters"
@@ -282,7 +286,9 @@ export function FollowUpsToolbar({
             <option value="newest">{t(($) => $.followupsHub.sortNewest)}</option>
           </select>
 
-          {hasActiveFilters && (
+          {resultsLabel && <span className="fu-results muted">{resultsLabel}</span>}
+
+          {canReset && (
             <button type="button" className="chip-btn reset-filters-btn" onClick={onResetFilters}>
               <XIcon size={12} />
               <span>{t(($) => $.common.clearFilters)}</span>

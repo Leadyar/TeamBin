@@ -109,28 +109,45 @@ export function computeFollowUpStats(
 }
 
 /**
- * Counts how many secondary filters inside the filter drawer are active.
+ * The filters that the drawer offers in this tab and view. The others keep their value for
+ * when the user comes back, but a filter that cannot be seen must not hide anything.
+ */
+export function applicableFilters(
+  filters: FollowUpFilterState,
+  opts: { tab: FollowUpTab; viewMode: FollowUpViewMode },
+): FollowUpFilterState {
+  const isActiveList = opts.tab === "all" || opts.tab === "actions";
+  const hasOwners = opts.tab !== "blockers";
+  return {
+    ...filters,
+    statusFilter: isActiveList && opts.viewMode !== "board" ? filters.statusFilter : "all",
+    dueFilter: isActiveList ? filters.dueFilter : "all",
+    linkFilter: isActiveList ? filters.linkFilter : "all",
+    ownerFilter: hasOwners ? filters.ownerFilter : "all",
+    assigneeIds: hasOwners ? filters.assigneeIds : [],
+  };
+}
+
+/**
+ * Counts how many secondary filters inside the filter drawer are active, with a changed sort order.
  */
 export function countDrawerFilters(
   filters: FollowUpFilterState,
   opts: { tab: FollowUpTab; viewMode: FollowUpViewMode },
 ): number {
-  let count = 0;
-  const showStatus = opts.tab !== "blockers" && opts.tab !== "archive" && opts.viewMode !== "board";
-  const showOwner = opts.tab !== "blockers";
-  const showDue = opts.tab !== "blockers" && opts.tab !== "archive";
-  const showLink = opts.tab === "all" || opts.tab === "actions";
-
-  if (showStatus && filters.statusFilter !== "all") count++;
-  if (filters.priorityFilter !== "all") count++;
-  if (showOwner && filters.ownerFilter !== "all") count++;
-  if (showOwner && filters.assigneeIds.length > 0) count++;
-  if (showDue && filters.dueFilter !== "all") count++;
-  if (showLink && filters.linkFilter !== "all") count++;
-  if (filters.sortBy !== "smart") count++;
-  return count;
+  const applied = applicableFilters(filters, opts);
+  return [
+    applied.statusFilter !== "all",
+    applied.priorityFilter !== "all",
+    applied.ownerFilter !== "all",
+    applied.assigneeIds.length > 0,
+    applied.dueFilter !== "all",
+    applied.linkFilter !== "all",
+    applied.sortBy !== "smart",
+  ].filter(Boolean).length;
 }
 
+/** True when something narrows the list. The sort order does not. */
 export function hasAnyActiveFilters(
   filters: FollowUpFilterState,
   opts: { tab: FollowUpTab; viewMode: FollowUpViewMode },
@@ -138,7 +155,7 @@ export function hasAnyActiveFilters(
   return (
     filters.searchQuery.trim() !== "" ||
     Boolean(filters.taskFilterId) ||
-    countDrawerFilters(filters, opts) > 0
+    countDrawerFilters({ ...filters, sortBy: "smart" }, opts) > 0
   );
 }
 
@@ -288,7 +305,7 @@ export function sortFollowUpActions(
 
 /**
  * Filters flagged blockers and hides them when action-exclusive filters (e.g. overdue, owner, standalone)
- * are actively narrowing the "all" tab.
+ * are actively narrowing a tab with both.
  */
 export function filterFlaggedBlockers(
   blockers: FlaggedBlockerItem[],
@@ -297,7 +314,7 @@ export function filterFlaggedBlockers(
 ): FlaggedBlockerItem[] {
   if (tab === "actions") return [];
 
-  if (tab === "all") {
+  if (tab !== "blockers") {
     const hasActionOnlyFilters =
       filters.statusFilter !== "all" ||
       filters.ownerFilter !== "all" ||

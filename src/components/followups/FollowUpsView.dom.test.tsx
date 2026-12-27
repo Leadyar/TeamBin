@@ -228,3 +228,83 @@ describe("deleting a follow-up", () => {
     expect(dialog()!.querySelector("[role=alert]")!.textContent).toBe("Database is locked");
   });
 });
+
+describe("filters of the follow-ups page", () => {
+  const blocker = {
+    id: "x",
+    itemKind: "problem_note",
+    taskInstanceId: "t1",
+    taskTitle: "Checkout",
+    notes: "Gateway is down",
+    importance: "high",
+    taskImportance: "high",
+    linkedFollowUpCount: 1,
+    createdAt: "2026-06-01T08:00:00Z",
+    resolvedAt: null,
+    resolutionNotes: null,
+  } as unknown as FlaggedBlockerItem;
+  const filterButton = () => document.querySelector<HTMLElement>("[aria-controls=followups-filter-drawer]")!;
+  const drawer = () => document.getElementById("followups-filter-drawer");
+  const tab = (id: string) => document.getElementById(`followups-tab-${id}`)!;
+  const choose = (value: string) =>
+    act(async () => {
+      const select = [...drawer()!.querySelectorAll("select")].find((node) =>
+        [...node.options].some((option) => option.value === value),
+      )!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+  it("closes the filters while one is active, and tells how much is shown", async () => {
+    await open();
+    await click(filterButton());
+    await typeInto(drawer()!.querySelector("input")!, "Alp");
+    await click(filterButton());
+    expect(drawer()).toBeNull();
+    expect(filterButton().getAttribute("aria-label")).toContain("Showing 1 of 3");
+  });
+
+  it("does not apply a filter in a tab that does not offer it", async () => {
+    stored.followUpActions.push(followUp("d", "Delta", { status: "completed" }));
+    await open();
+    await click(filterButton());
+    await choose("overdue");
+    expect(row("Alpha")).toBeUndefined();
+    await click(tab("archive"));
+    expect(row("Delta")).toBeDefined();
+  });
+
+  it("keeps the blockers and the view when the board is used", async () => {
+    stored.flaggedBlockers = [blocker];
+    await open();
+    await click(document.querySelector<HTMLElement>(".fu-view-switch button:last-child")!);
+    expect(document.querySelector(".followups-kanban-board")).not.toBeNull();
+    expect(row("Gateway is down")).toBeDefined();
+    await click(tab("blockers"));
+    await click(tab("all"));
+    expect(document.querySelector(".followups-kanban-board")).not.toBeNull();
+  });
+
+  it("opens the archive for a blocker whose follow-ups are all closed", async () => {
+    stored.flaggedBlockers = [blocker];
+    stored.followUpActions = [followUp("d", "Delta", { status: "completed", taskInstanceId: "t1" })];
+    await open();
+    await click(button("1 linked action"));
+    expect(tab("archive").getAttribute("aria-selected")).toBe("true");
+    expect(row("Delta")).toBeDefined();
+  });
+
+  it("marks a follow-up as overdue while the page stays open", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now: new Date("2026-06-10T08:00:00Z") });
+    try {
+      stored.followUpActions = [followUp("a", "Alpha", { dueAt: "2026-06-10T08:01:30Z" })];
+      await open();
+      expect(row("Alpha")!.textContent).not.toContain("Overdue");
+      await act(async () => vi.advanceTimersByTime(120_000));
+      expect(row("Alpha")!.textContent).toContain("Overdue");
+    } finally {
+      await unmount();
+      vi.useRealTimers();
+    }
+  });
+});

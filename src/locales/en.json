@@ -602,7 +602,8 @@
       "resolved": "Resolved: {{title}}"
     },
     "resolutionNotesOptionalLabel": "Resolution summary (optional)",
-    "cancelAction": "Cancel follow-up"
+    "cancelAction": "Cancel follow-up",
+    "emptyBlockersDesc": "Blockers that are reported on tasks appear here."
   },
   "reviewsHub": {
     "tabsLabel": "Review status tabs",

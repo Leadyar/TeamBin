@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { FollowUpAction, FollowUpActionItem, FollowUpUpdate, Person } from "../../lib/tauri";
+import type { FollowUpAction, FollowUpActionItem, FollowUpUpdate, Person, Team } from "../../lib/tauri";
 import { intlLocale, useI18n } from "../../lib/i18n";
 import { FollowUpRow } from "./FollowUpRow";
 
@@ -8,6 +8,8 @@ export interface FollowUpsKanbanBoardProps {
   updates: FollowUpUpdate[];
   busyIds?: ReadonlySet<string>;
   people: Person[];
+  teams?: Team[];
+  nowIso?: string;
   workspaceTimezone: string;
   onAdvanceStatus: (item: FollowUpActionItem, nextStatus: FollowUpAction["status"]) => void;
   onOpenResolveModal: (item: FollowUpActionItem, defaultCreateTask?: boolean) => void;
@@ -26,6 +28,8 @@ export function FollowUpsKanbanBoard({
   updates,
   busyIds,
   people,
+  teams,
+  nowIso,
   workspaceTimezone,
   onAdvanceStatus,
   onOpenResolveModal,
@@ -125,6 +129,8 @@ export function FollowUpsKanbanBoard({
                     item={item}
                     updates={updates}
                     people={people}
+                    teams={teams}
+                    nowIso={nowIso}
                     workspaceTimezone={workspaceTimezone}
                     compact
                     busy={busyIds?.has(item.id)}

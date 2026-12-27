@@ -6,7 +6,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import type { FollowUpAction, FollowUpActionItem, FollowUpUpdate, Person } from "../../lib/tauri";
+import type { FollowUpAction, FollowUpActionItem, FollowUpUpdate, Person, Team } from "../../lib/tauri";
 import { followUpPriorityToImportance, isFollowUpOverdue } from "../../lib/followups";
 import { formatInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
@@ -34,6 +34,9 @@ export interface FollowUpRowProps {
   item: FollowUpActionItem;
   updates: FollowUpUpdate[];
   people: Person[];
+  teams?: Team[];
+  /** The clock of the page, for what is overdue. */
+  nowIso?: string;
   workspaceTimezone: string;
   /** Board columns: the actions are below the text, and the column already tells the status. */
   compact?: boolean;
@@ -54,6 +57,8 @@ export function FollowUpRow({
   item,
   updates,
   people,
+  teams,
+  nowIso,
   workspaceTimezone,
   compact = false,
   busy = false,
@@ -112,7 +117,7 @@ export function FollowUpRow({
     items[next].focus();
   }
 
-  const isOverdue = isFollowUpOverdue(item);
+  const isOverdue = isFollowUpOverdue(item, nowIso);
   const isActive = item.status === "open" || item.status === "in_progress";
   const actionUpdates = useMemo(() => updates.filter((u) => u.followUpActionId === item.id), [updates, item.id]);
   const assignee = item.assigneePersonId ? (people.find((p) => p.id === item.assigneePersonId) ?? null) : null;
@@ -171,7 +176,7 @@ export function FollowUpRow({
 
       <span className="fu-row-owner" title={ownerLabel}>
         {assignee ? (
-          <PersonAvatar person={assignee} size={28} showTooltip={false} />
+          <PersonAvatar person={assignee} teams={teams} size={28} showTooltip={false} />
         ) : (
           <span className="fu-row-owner-icon">
             <UserIcon size={13} />
@@ -249,6 +254,7 @@ export function FollowUpRow({
             item={item}
             updates={actionUpdates}
             people={people}
+            teams={teams}
             formatDate={fmt}
             onAddUpdate={isActive ? () => onOpenAddUpdateModal(item) : undefined}
             onDeleteUpdate={onDeleteUpdate}

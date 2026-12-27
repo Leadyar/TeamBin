@@ -1827,6 +1827,7 @@ export default interface Resources {
       "emptyArchive": "No archived items",
       "emptyArchiveDesc": "Completed actions and resolved blockers will appear here.",
       "emptyBlockers": "No active blockers",
+      "emptyBlockersDesc": "Blockers that are reported on tasks appear here.",
       "emptyColumn": "Nothing in this stage",
       "emptyFilteredDesc": "Try adjusting your search or clearing active filters.",
       "emptyFilteredTitle": "No matching items",

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { FlaggedBlockerItem, Person } from "../../lib/tauri";
+import type { FlaggedBlockerItem, Person, Team } from "../../lib/tauri";
 import { followUpPriorityToImportance } from "../../lib/followups";
 import { formatInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
@@ -10,6 +10,7 @@ import { getPersonDisplayName } from "../../lib/people";
 export interface BlockerRowProps {
   item: FlaggedBlockerItem;
   people: Person[];
+  teams?: Team[];
   workspaceTimezone: string;
   onSelectTask: (taskId: string) => void;
   onAddFollowUpForBlocker: (item: FlaggedBlockerItem) => void;
@@ -21,6 +22,7 @@ export interface BlockerRowProps {
 export function BlockerRow({
   item,
   people,
+  teams,
   workspaceTimezone,
   onSelectTask,
   onAddFollowUpForBlocker,
@@ -61,7 +63,7 @@ export function BlockerRow({
 
       <span className="fu-row-owner" title={(reporter ? getPersonDisplayName(reporter) : undefined) ?? source}>
         {reporter ? (
-          <PersonAvatar person={reporter} size={28} showTooltip={false} />
+          <PersonAvatar person={reporter} teams={teams} size={28} showTooltip={false} />
         ) : (
           <span className="fu-row-owner-icon is-alert">
             <AlertIcon size={13} />

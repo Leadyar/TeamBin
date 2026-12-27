@@ -9,6 +9,7 @@ import type {
   Person,
   TaskInstance,
   TaskTemplate,
+  Team,
 } from "../../lib/tauri";
 import {
   addFollowUpUpdate,
@@ -22,6 +23,7 @@ import {
   updateFollowUpAction,
 } from "../../lib/tauri";
 import {
+  applicableFilters,
   computeFollowUpStats,
   countDrawerFilters,
   DEFAULT_FOLLOWUP_FILTERS,
@@ -57,6 +59,7 @@ export interface FollowUpsViewProps {
   workspaceName?: string;
   workspaceTimezone: string;
   people: Person[];
+  teams?: Team[];
   tasks: TaskInstance[];
   taskTemplates?: TaskTemplate[];
   /** True while the task drawer is open above the page. */
@@ -72,6 +75,7 @@ export function FollowUpsView({
   workspaceName,
   workspaceTimezone,
   people,
+  teams,
   tasks,
   taskTemplates,
   isTaskOpen = false,
@@ -90,6 +94,13 @@ export function FollowUpsView({
   const [overview, setOverview] = useState(EMPTY_OVERVIEW);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  /** The page can stay open for hours, so what is overdue is checked every minute. */
+  const [nowIso, setNowIso] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowIso(new Date().toISOString()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Changes of one item: which ones are being saved, and why the last one failed
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
@@ -136,6 +147,7 @@ export function FollowUpsView({
       // A newer load has started since then and knows more.
       if (load !== lastLoad.current) return;
       setOverview(data);
+      setNowIso(new Date().toISOString());
       setLoaded(true);
       setLoadError(null);
       onStatsChange?.(computeFollowUpStats(data));
@@ -204,23 +216,6 @@ export function FollowUpsView({
   function handleResetFilters() {
     setFilters(DEFAULT_FOLLOWUP_FILTERS);
     setTaskFilterTitle(null);
-  }
-
-  function handleTabChange(tab: FollowUpTab) {
-    setActiveTab(tab);
-    if (tab === "blockers" || tab === "archive") {
-      setViewMode("list");
-    }
-  }
-
-  function handleViewModeChange(mode: FollowUpViewMode) {
-    setViewMode(mode);
-    if (mode === "board") {
-      setFilters((curr) => ({ ...curr, statusFilter: "all" }));
-      if (activeTab === "blockers" || activeTab === "archive") {
-        setActiveTab("actions");
-      }
-    }
   }
 
   async function handleCreateFollowUp(data: {
@@ -399,9 +394,12 @@ export function FollowUpsView({
   }
 
   function handleFilterByTask(taskId: string, taskTitle: string) {
-    setActiveTab("actions");
+    const isActive = (item: FollowUpActionItem) => item.status === "open" || item.status === "in_progress";
+    const hasActive = overview.followUpActions.some((item) => item.taskInstanceId === taskId && isActive(item));
+    // The link counts closed follow-ups too, and other filters could hide what it leads to.
+    setActiveTab(hasActive ? "actions" : "archive");
     setTaskFilterTitle(taskTitle);
-    setFilters((curr) => ({ ...curr, taskFilterId: taskId }));
+    setFilters((curr) => ({ ...DEFAULT_FOLLOWUP_FILTERS, sortBy: curr.sortBy, taskFilterId: taskId }));
   }
 
   /** Undo is only for a follow-up that still has the status from the message. */
@@ -411,43 +409,32 @@ export function FollowUpsView({
       ? notice
       : null;
 
-  const nowIso = new Date().toISOString();
-
   const stats = useMemo(
     () => computeFollowUpStats(overview, nowIso),
     [overview, nowIso],
   );
 
-  const filteredActions = useMemo(() => {
-    const matched = filterFollowUpActions(overview.followUpActions, activeTab, filters, {
-      nowIso,
-      workspaceTimezone,
-    });
-    return sortFollowUpActions(matched, filters.sortBy, nowIso);
-  }, [overview.followUpActions, activeTab, filters, nowIso, workspaceTimezone]);
+  const isBoardActive = viewMode === "board" && activeTab !== "blockers" && activeTab !== "archive";
+  const applied = useMemo(
+    () => applicableFilters(filters, { tab: activeTab, viewMode }),
+    [filters, activeTab, viewMode],
+  );
 
-  const boardActions = useMemo(() => {
-    const matched = filterFollowUpActionsForBoard(overview.followUpActions, filters, {
-      nowIso,
-      workspaceTimezone,
-    });
-    return sortFollowUpActions(matched, filters.sortBy, nowIso);
-  }, [overview.followUpActions, filters, nowIso, workspaceTimezone]);
+  const shownActions = useMemo(() => {
+    const context = { nowIso, workspaceTimezone };
+    const matched = isBoardActive
+      ? filterFollowUpActionsForBoard(overview.followUpActions, applied, context)
+      : filterFollowUpActions(overview.followUpActions, activeTab, applied, context);
+    return sortFollowUpActions(matched, applied.sortBy, nowIso);
+  }, [overview.followUpActions, activeTab, isBoardActive, applied, nowIso, workspaceTimezone]);
 
   const filteredBlockers = useMemo(
-    () => filterFlaggedBlockers(overview.flaggedBlockers, activeTab, filters),
-    [overview.flaggedBlockers, activeTab, filters],
+    () => filterFlaggedBlockers(overview.flaggedBlockers, activeTab, applied),
+    [overview.flaggedBlockers, activeTab, applied],
   );
 
-  const drawerFilterCount = useMemo(
-    () => countDrawerFilters(filters, { tab: activeTab, viewMode }),
-    [filters, activeTab, viewMode],
-  );
-
-  const hasFilters = useMemo(
-    () => hasAnyActiveFilters(filters, { tab: activeTab, viewMode }),
-    [filters, activeTab, viewMode],
-  );
+  const drawerFilterCount = countDrawerFilters(filters, { tab: activeTab, viewMode });
+  const hasFilters = hasAnyActiveFilters(filters, { tab: activeTab, viewMode });
 
   const tabCounts: Record<FollowUpTab, number> = {
     all: stats.activeTotal,
@@ -456,8 +443,11 @@ export function FollowUpsView({
     archive: stats.resolvedCount,
   };
 
-  const isBoardActive = viewMode === "board" && activeTab !== "blockers" && activeTab !== "archive";
-  const hasVisibleListItems = filteredActions.length > 0 || filteredBlockers.length > 0;
+  const shownCount = shownActions.length + filteredBlockers.length;
+  // The board has the completed follow-ups too.
+  const totalCount =
+    tabCounts[activeTab] +
+    (isBoardActive ? overview.followUpActions.filter((item) => item.status === "completed").length : 0);
 
   const openCreate = () => {
     setCreateInitialTaskId(undefined);
@@ -467,10 +457,10 @@ export function FollowUpsView({
 
   const actionGroups =
     activeTab === "archive"
-      ? filteredActions.length > 0
-        ? [{ key: "archive", label: t(($) => $.followupsHub.archiveActionsTitle), items: filteredActions }]
+      ? shownActions.length > 0
+        ? [{ key: "archive", label: t(($) => $.followupsHub.archiveActionsTitle), items: shownActions }]
         : []
-      : groupFollowUpsByDue(filteredActions, { nowIso, workspaceTimezone }).map((group) => ({
+      : groupFollowUpsByDue(shownActions, { nowIso, workspaceTimezone }).map((group) => ({
           key: group.bucket,
           label: t(($) => $.followupsHub.dueBucket[group.bucket]),
           items: group.items,
@@ -488,6 +478,37 @@ export function FollowUpsView({
     onSelectTask,
     onOpenCreateTaskModal: handleOpenCreateTaskForAction,
   };
+
+  const blockersGroup = filteredBlockers.length > 0 && (
+    <div className="fu-group is-blockers">
+      <h2 className="fu-group-head">
+        <AlertIcon size={13} />
+        <span>
+          {activeTab === "archive"
+            ? t(($) => $.followupsHub.archiveBlockersTitle)
+            : t(($) => $.followupsHub.tabBlockers)}
+        </span>
+        <span className="fu-group-count">{numFmt.format(filteredBlockers.length)}</span>
+      </h2>
+      <ul className="fu-list">
+        {filteredBlockers.map((blocker) => (
+          <BlockerRow
+            key={blocker.id}
+            item={blocker}
+            people={people}
+            teams={teams}
+            workspaceTimezone={workspaceTimezone}
+            onSelectTask={onSelectTask}
+            onAddFollowUpForBlocker={handleAddFollowUpForBlocker}
+            onOpenResolveBlockerModal={(item) =>
+              setResolveModalTarget({ type: "blocker", mode: "resolve", item })
+            }
+            onFilterByTask={handleFilterByTask}
+          />
+        ))}
+      </ul>
+    </div>
+  );
 
   const summary = t(($) => $.followupsHub.summary, {
     actions: numFmt.format(stats.activeActions),
@@ -524,17 +545,25 @@ export function FollowUpsView({
       <div className="today-board-card">
         <FollowUpsToolbar
           activeTab={activeTab}
-          onSelectTab={handleTabChange}
+          onSelectTab={setActiveTab}
           tabCounts={loaded ? tabCounts : null}
           filters={filters}
           onFiltersChange={updateFilters}
           onResetFilters={handleResetFilters}
           drawerFilterCount={drawerFilterCount}
           hasActiveFilters={hasFilters}
+          resultsLabel={
+            hasFilters
+              ? t(($) => $.followupsHub.showingTasksCount, {
+                  shown: numFmt.format(shownCount),
+                  total: numFmt.format(totalCount),
+                })
+              : null
+          }
           filtersOpen={filtersOpen}
           onToggleFilters={() => setFiltersOpen((prev) => !prev)}
           viewMode={viewMode}
-          onViewModeChange={handleViewModeChange}
+          onViewModeChange={setViewMode}
           onOpenCreateModal={openCreate}
           people={people}
           taskFilterTitle={taskFilterTitle}
@@ -560,47 +589,23 @@ export function FollowUpsView({
                 <p className="muted">{t(($) => $.followupsHub.loading)}</p>
               </div>
             )
-          ) : isBoardActive ? (
-            <FollowUpsKanbanBoard
-              items={boardActions}
-              updates={overview.updates}
-              busyIds={busyIds}
-              people={people}
-              workspaceTimezone={workspaceTimezone}
-              {...rowHandlers}
-            />
-          ) : hasVisibleListItems ? (
+          ) : shownCount > 0 && isBoardActive ? (
             <>
-              {filteredBlockers.length > 0 && (
-                <div className="fu-group is-blockers">
-                  <h2 className="fu-group-head">
-                    <AlertIcon size={13} />
-                    <span>
-                      {activeTab === "archive"
-                        ? t(($) => $.followupsHub.archiveBlockersTitle)
-                        : t(($) => $.followupsHub.tabBlockers)}
-                    </span>
-                    <span className="fu-group-count">{numFmt.format(filteredBlockers.length)}</span>
-                  </h2>
-                  <ul className="fu-list">
-                    {filteredBlockers.map((blocker) => (
-                      <BlockerRow
-                        key={blocker.id}
-                        item={blocker}
-                        people={people}
-                        workspaceTimezone={workspaceTimezone}
-                        onSelectTask={onSelectTask}
-                        onAddFollowUpForBlocker={handleAddFollowUpForBlocker}
-                        onOpenResolveBlockerModal={(item) =>
-                          setResolveModalTarget({ type: "blocker", mode: "resolve", item })
-                        }
-                        onFilterByTask={handleFilterByTask}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              )}
-
+              {blockersGroup}
+              <FollowUpsKanbanBoard
+                items={shownActions}
+                updates={overview.updates}
+                busyIds={busyIds}
+                people={people}
+                teams={teams}
+                nowIso={nowIso}
+                workspaceTimezone={workspaceTimezone}
+                {...rowHandlers}
+              />
+            </>
+          ) : shownCount > 0 ? (
+            <>
+              {blockersGroup}
               {actionGroups.map((group) => (
                 <div key={group.key} className={`fu-group is-${group.key}`}>
                   <h2 className="fu-group-head">
@@ -615,6 +620,8 @@ export function FollowUpsView({
                         updates={overview.updates}
                         busy={busyIds.has(action.id)}
                         people={people}
+                        teams={teams}
+                        nowIso={nowIso}
                         workspaceTimezone={workspaceTimezone}
                         {...rowHandlers}
                       />
@@ -639,7 +646,9 @@ export function FollowUpsView({
                   ? t(($) => $.followupsHub.emptyFilteredDesc)
                   : activeTab === "archive"
                     ? t(($) => $.followupsHub.emptyArchiveDesc)
-                    : t(($) => $.followupsHub.emptyActiveDesc)}
+                    : activeTab === "blockers"
+                      ? t(($) => $.followupsHub.emptyBlockersDesc)
+                      : t(($) => $.followupsHub.emptyActiveDesc)}
               </p>
               {hasFilters && (
                 <button type="button" className="chip-btn" onClick={handleResetFilters}>
