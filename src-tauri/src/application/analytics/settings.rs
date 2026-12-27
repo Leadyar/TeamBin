@@ -7,6 +7,7 @@
 use chrono::Utc;
 use sqlx::{FromRow, SqlitePool};
 
+use super::dataset::AnalyticsDataset;
 use super::metrics::WorkingSchedule;
 use crate::domain::types::{
     AnalyticsSettings, AnalyticsSettingsInput, PersonalReportThresholds, WorkspaceIdInput,
@@ -197,6 +198,24 @@ pub(super) fn resolve_schedule(
         overrides
             .enabled
             .or_else(|| stored.map(|s| s.working_hours_enabled)),
+    )
+}
+
+/// The working schedule of the dataset's workspace, as its reports use it.
+pub async fn workspace_schedule(
+    pool: &SqlitePool,
+    data: &AnalyticsDataset,
+) -> Result<WorkingSchedule, AppError> {
+    let stored = load(pool, &data.scope.workspace_id).await?;
+    let overrides = ScheduleOverrides {
+        working_days: None,
+        start_hour: None,
+        end_hour: None,
+        enabled: None,
+    };
+    Ok(
+        resolve_schedule(data.timezone.clone(), overrides, stored.as_ref())
+            .with_availability(&data.availability),
     )
 }
 

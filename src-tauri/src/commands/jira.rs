@@ -1,5 +1,6 @@
 use super::{notify_changed, notify_notifications, notify_sync};
-use crate::application::{jira_sync, operations};
+use crate::application::jira_sync::{TimeRepairApplyInput, TimeRepairPreview, TimeRepairResult};
+use crate::application::{backup, jira_sync, operations};
 use crate::domain::types::*;
 use crate::error::AppError;
 use crate::state::AppState;
@@ -404,6 +405,50 @@ pub async fn sync_linked_jira_tasks(
     notify_notifications(&state);
     let _ = app.emit("teambin://notifications-updated", &ws_id);
     Ok(res)
+}
+
+#[tauri::command]
+pub async fn jira_time_repair_preview(
+    state: State<'_, AppState>,
+    input: WorkspaceIdInput,
+) -> Result<TimeRepairPreview, AppError> {
+    let pool = state.pool().await;
+    let (preview, plan) = jira_sync::time_repair_preview(
+        &pool,
+        &state.http_client,
+        state.credential_store.as_ref(),
+        &input.workspace_id,
+    )
+    .await?;
+    *state.time_repair.lock().await = Some(plan);
+    Ok(preview)
+}
+
+#[tauri::command]
+pub async fn jira_time_repair_apply(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: TimeRepairApplyInput,
+) -> Result<TimeRepairResult, AppError> {
+    let mut previewed = state.time_repair.lock().await;
+    let plan = previewed
+        .as_ref()
+        .filter(|plan| plan.id == input.repair_id && plan.workspace_id == input.workspace_id)
+        .ok_or_else(|| AppError::invalid("errors.invalid.timeRepairExpired"))?;
+    backup::backup_create(
+        &state,
+        BackupCreateInput {
+            workspace_id: Some(input.workspace_id.clone()),
+            protection_mode: None,
+            passphrase: None,
+        },
+    )
+    .await?;
+    let pool = state.pool().await;
+    let result = jira_sync::time_repair_apply(&pool, plan, &input.skip_task_ids).await?;
+    *previewed = None;
+    notify_changed(&app, &state, &input.workspace_id);
+    Ok(result)
 }
 
 #[tauri::command]

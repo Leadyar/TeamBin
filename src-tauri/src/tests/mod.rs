@@ -20,6 +20,7 @@ mod preferences;
 mod schema;
 pub(crate) mod support;
 mod sync;
+mod time_repair;
 mod tls;
 mod weekly_report;
 mod workspace;

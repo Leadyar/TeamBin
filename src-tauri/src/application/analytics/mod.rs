@@ -31,5 +31,5 @@ pub use kpi::{
 pub use personal::personal_kpi_analysis;
 pub use report::{report_snapshot_generate, report_snapshot_list};
 pub use saved::{saved_report_delete, saved_report_get, saved_report_list, saved_report_save};
-pub use settings::{analytics_settings_get, analytics_settings_save};
+pub use settings::{analytics_settings_get, analytics_settings_save, workspace_schedule};
 pub use team::team_effectiveness_breakdown;

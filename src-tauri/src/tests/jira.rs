@@ -10,18 +10,18 @@ use crate::infrastructure::jira::{
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-struct FixtureJiraClient {
+pub(super) struct FixtureJiraClient {
     unauthorized: bool,
     search_calls: AtomicUsize,
     last_jql: std::sync::Mutex<Option<String>>,
     deactivated_usernames: std::sync::Mutex<std::collections::HashSet<String>>,
     last_created_payload: std::sync::Mutex<Option<serde_json::Value>>,
-    custom_issues: std::sync::Mutex<std::collections::HashMap<String, JiraIssue>>,
-    changelogs: std::sync::Mutex<std::collections::HashMap<String, serde_json::Value>>,
+    pub(super) custom_issues: std::sync::Mutex<std::collections::HashMap<String, JiraIssue>>,
+    pub(super) changelogs: std::sync::Mutex<std::collections::HashMap<String, serde_json::Value>>,
 }
 
 impl FixtureJiraClient {
-    fn ok() -> Self {
+    pub(super) fn ok() -> Self {
         Self {
             unauthorized: false,
             search_calls: AtomicUsize::new(0),
@@ -43,7 +43,7 @@ impl FixtureJiraClient {
             changelogs: std::sync::Mutex::new(std::collections::HashMap::new()),
         }
     }
-    fn sample_issue(
+    pub(super) fn sample_issue(
         id: &str,
         key: &str,
         summary: &str,

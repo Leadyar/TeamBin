@@ -1513,7 +1513,7 @@ pub async fn task_generate(
 }
 
 /// The position of a status in the normal order of the work. Cancelled has none.
-fn stage_rank(status: &str) -> Option<usize> {
+pub(crate) fn stage_rank(status: &str) -> Option<usize> {
     [
         "pending",
         "in_progress",

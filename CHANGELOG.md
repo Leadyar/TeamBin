@@ -8,6 +8,17 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Repair of old stage times (2026-12-28)
+
+- New in Integrations → Jira → Settings: "Repair old stage times". It finds the times older
+  versions made up and replaces them with the real ones from Jira. You see every change
+  first, can leave tasks out, and a backup is made before anything is written.
+- Times you entered stay, also start times that Jira sync had replaced with the creation
+  date. Where Jira has no time, the stage is shown as not measured.
+- Map your test statuses to "Ready for QA" and save before you run it.
+- Fixed: a task completed twice without a reopen ended its work at the first completion.
+- Fixed: a stage without a recorded beginning was measured from the task's creation.
+
 ### Scores for development, testing and deployment (2026-12-28)
 
 - Each stage is scored by the share of completed tasks that kept to a time limit. Set the

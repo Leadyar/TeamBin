@@ -1,7 +1,14 @@
 mod description;
 mod history;
+mod repair;
 mod status_mapping;
 
+pub use repair::{
+    time_repair_apply, time_repair_preview, TimeRepairApplyInput, TimeRepairPlan,
+    TimeRepairPreview, TimeRepairResult,
+};
+#[cfg(test)]
+pub(crate) use repair::{time_repair_preview_with_client, TaskStageTimes};
 pub use status_mapping::{
     jira_board_columns, jira_board_list, jira_status_mapping_settings,
     jira_status_mapping_settings_save,
@@ -320,7 +327,17 @@ pub async fn sync_linked_tasks_for_issue(
                 .filter(|h| h.agrees_with(cur_start_at.as_deref(), cur_comp_at.as_deref()))
             {
                 let mut tx = pool.begin().await?;
-                history.store(&mut tx, &ws_id, &t_id, &issue.id).await?;
+                let (start, done) = (cur_start_at.as_deref(), cur_comp_at.as_deref());
+                history
+                    .store(
+                        &mut tx,
+                        &ws_id,
+                        &t_id,
+                        &issue.id,
+                        history::parse(start),
+                        history::parse(done),
+                    )
+                    .await?;
                 tx.commit().await?;
             }
             continue;
@@ -353,7 +370,16 @@ pub async fn sync_linked_tasks_for_issue(
 
         let mut tx = pool.begin().await?;
         if let Some(history) = &history {
-            history.store(&mut tx, &ws_id, &t_id, &issue.id).await?;
+            history
+                .store(
+                    &mut tx,
+                    &ws_id,
+                    &t_id,
+                    &issue.id,
+                    history::parse(final_start_at.as_deref()),
+                    history::parse(final_completed_at.as_deref()),
+                )
+                .await?;
             // Jira also overrides a status that was changed only in TeamBin.
             // No Jira entry describes that move; it happens now.
             if status_changed {

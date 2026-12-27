@@ -54,6 +54,8 @@ mapping still works.
   - Every move between two mapped statuses becomes a `task_events` row with the
     time Jira recorded. Its id is made from the issue, the history entry, and
     the task, so a repeated sync adds nothing.
+  - A time recorded in TeamBin wins over Jira. A move that contradicts it, such
+    as testing before the recorded start, is not imported.
   - The first move into active work sets `task_instances.start_at`, and the last
     move into `completed` sets `completed_at`. A start that was entered in
     TeamBin is kept.
@@ -65,6 +67,31 @@ mapping still works.
   - A status change creates a `jira_status` notification.
   - If Jira returns 404 for a linked issue, the issue is treated as deleted and
     a notification is recorded; local tasks are kept.
+
+## Repairing old stage times
+
+Older versions made up missing stage times. `jira_sync/repair.rs` finds those
+copies and replaces them, from the Jira settings in Integrations:
+
+- `jira_time_repair_preview` reads the history of every linked issue and returns
+  each task's stage times before and after. It writes nothing. The plan stays in
+  memory (`AppState.time_repair`).
+- `jira_time_repair_apply` makes a backup, then writes that plan in one
+  transaction. It leaves out the tasks the user unticked and tasks that changed
+  after the preview.
+
+A time counts as made up only when it is
+
+- on a linked task, the creation of the task or the issue;
+- a handoff at the same time as the start or the completion, or a start at the
+  same time as a handoff or the completion;
+- exactly five minutes after another stage, the gap older forms used; or
+- a completion equal to the issue's last update, resolution, or a move.
+
+The real time comes from Jira. A start that survived as an event comes back
+first, because sync used to replace it on the task. What Jira does not know
+becomes empty, and every other time stays. Tasks whose status differs from Jira,
+and issues Jira does not return, are listed and left alone.
 
 ## Creating issues from tasks
 

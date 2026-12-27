@@ -226,7 +226,7 @@ impl StageMinutes {
             total
         };
         let stage = |status: &str| {
-            (ongoing != Some(status))
+            (ongoing != Some(status) && !timeline.began_unrecorded(status))
                 .then(|| measure(&|segment| segment == status))
                 .flatten()
         };

@@ -146,6 +146,61 @@
   color: var(--success);
 }
 
+:root .jira-repair {
+  display: grid;
+  gap: var(--space-3);
+}
+
+:root .jira-repair-tasks {
+  max-height: 26rem;
+  overflow: auto;
+}
+
+:root .jira-repair-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+:root .jira-repair-table caption {
+  padding-block-end: 0.4rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+:root .jira-repair-table :is(th, td) {
+  padding: 0.45rem 0.6rem;
+  border-block-end: 1px solid var(--border);
+  font-weight: 400;
+  text-align: start;
+  vertical-align: top;
+}
+
+:root .jira-repair-table thead th {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .jira-repair-table small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .jira-repair-table :is(del, .is-empty) {
+  color: var(--muted);
+}
+
+:root .jira-repair-table label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+:root .jira-repair-table .is-skipped td {
+  opacity: 0.5;
+}
+
 :root .jira-stage .jira-settings-actions {
   justify-content: flex-end;
 }

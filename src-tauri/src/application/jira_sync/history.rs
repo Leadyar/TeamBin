@@ -9,32 +9,50 @@ use sqlx::{Sqlite, Transaction};
 
 use super::parse_jira_iso_to_utc;
 use super::status_mapping::map_jira_status_with_mappings;
+use crate::application::operations::stage_rank;
 use crate::domain::parse_due_at;
 use crate::domain::types::JiraStatusMapping;
 use crate::error::AppError;
 
 const PENDING: &str = "pending";
+const IN_PROGRESS: &str = "in_progress";
 const COMPLETED: &str = "completed";
 const CANCELLED: &str = "cancelled";
 
 /// Forms edit times to the minute, so two times closer than this are the same.
 const SAME_TIME_SECONDS: i64 = 60;
 
-fn same_time(a: DateTime<Utc>, b: DateTime<Utc>) -> bool {
+pub(super) fn same_time(a: DateTime<Utc>, b: DateTime<Utc>) -> bool {
     (a - b).num_seconds().abs() < SAME_TIME_SECONDS
 }
 
-fn parse(raw: Option<&str>) -> Option<DateTime<Utc>> {
+pub(super) fn parse(raw: Option<&str>) -> Option<DateTime<Utc>> {
     raw.and_then(|value| parse_due_at(value).ok())
 }
 
 /// One move between two different TeamBin statuses.
 #[derive(Debug, Clone, PartialEq)]
-struct StatusMove {
+pub(super) struct StatusMove {
     entry_id: String,
-    from: String,
-    to: String,
-    at: DateTime<Utc>,
+    pub(super) from: String,
+    pub(super) to: String,
+    pub(super) at: DateTime<Utc>,
+}
+
+/// A status change recorded in TeamBin.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct LocalMove {
+    pub(super) id: String,
+    pub(super) from: Option<String>,
+    pub(super) to: String,
+    pub(super) at: DateTime<Utc>,
+}
+
+/// The Jira moves to add to a task's own history.
+pub(super) struct FittingMoves<'a> {
+    pub(super) moves: Vec<&'a StatusMove>,
+    /// Jira has a handoff that contradicts a time recorded in TeamBin.
+    pub(super) has_conflict: bool,
 }
 
 /// The mapped status history of one Jira issue, oldest move first.
@@ -149,6 +167,80 @@ impl IssueHistory {
             .map(|change| change.at)
     }
 
+    /// Whether a move of the issue happened at `at`.
+    pub(super) fn has_move_at(&self, at: DateTime<Utc>) -> bool {
+        self.moves.iter().any(|change| same_time(change.at, at))
+    }
+
+    /// The task's status after the last move, `pending` without moves.
+    pub(super) fn last_status(&self) -> &str {
+        self.moves.last().map_or(PENDING, |change| &change.to)
+    }
+
+    /// The moves that fit into what TeamBin recorded for a task that started
+    /// at `start` and was completed at `done`. A recorded time always wins:
+    /// Jira cannot have the task in a later stage before it, nor send the task
+    /// back afterwards unless Jira itself had come that far.
+    pub(super) fn fitting(
+        &self,
+        recorded: &[LocalMove],
+        start: Option<DateTime<Utc>>,
+        done: Option<DateTime<Utc>>,
+    ) -> FittingMoves<'_> {
+        const CLOSED: usize = 4;
+        let rank = |status: &str| stage_rank(status).unwrap_or(CLOSED);
+        let is_active = |status: &str| (1..CLOSED).contains(&rank(status));
+        let in_range =
+            |at: DateTime<Utc>| done.is_none_or(|done| at <= done || same_time(at, done));
+
+        let mut fixed: Vec<(&str, DateTime<Utc>)> = recorded
+            .iter()
+            .filter(|local| in_range(local.at))
+            .filter(|local| !is_active(&local.to) || start.is_none_or(|start| local.at >= start))
+            .map(|local| (local.to.as_str(), local.at))
+            .chain(start.map(|at| (IN_PROGRESS, at)))
+            .chain(done.map(|at| (COMPLETED, at)))
+            .collect();
+        fixed.sort_by_key(|(_, at)| *at);
+
+        let mut has_conflict = false;
+        let mut moves = Vec::new();
+        for (index, change) in self.moves.iter().enumerate() {
+            let is_recorded = recorded
+                .iter()
+                .any(|local| local.to == change.to && same_time(local.at, change.at));
+            if is_recorded || !in_range(change.at) {
+                continue;
+            }
+            let until_now = |at: DateTime<Utc>| at <= change.at || same_time(at, change.at);
+            let before = fixed.iter().rev().find(|(_, at)| until_now(*at));
+            let after = fixed.iter().find(|(_, at)| !until_now(*at));
+            let had_come_that_far = |to: &str| {
+                self.moves[..=index]
+                    .iter()
+                    .any(|earlier| rank(&earlier.to) >= rank(to))
+            };
+            let reopened_before = |at: DateTime<Utc>| {
+                self.moves
+                    .get(index + 1)
+                    .is_some_and(|next| rank(&change.to) == CLOSED && next.at < at)
+            };
+            let fits = before.is_none_or(|(to, _)| had_come_that_far(to))
+                && after.is_none_or(|(to, at)| {
+                    *to == PENDING || rank(&change.to) < rank(to) || reopened_before(*at)
+                });
+            if fits {
+                moves.push(change);
+            } else {
+                has_conflict |= is_active(&change.to) && change.to != IN_PROGRESS;
+            }
+        }
+        FittingMoves {
+            moves,
+            has_conflict,
+        }
+    }
+
     /// The start time a linked task should have. A start that is neither the
     /// issue's creation nor one of its moves was entered in TeamBin and stays.
     pub(super) fn resolve_start(&self, current: Option<&str>) -> Option<String> {
@@ -175,15 +267,16 @@ impl IssueHistory {
         same(parse(start_at), self.started_at()) && same(parse(completed_at), self.completed_at())
     }
 
-    /// Makes the task's imported events match this history. Events recorded in
-    /// TeamBin are never touched, and a move they already describe is not
-    /// added again.
+    /// Makes the task's imported events match the moves of this history that
+    /// fit the task. Events recorded in TeamBin are never touched.
     pub(super) async fn store(
         &self,
         tx: &mut Transaction<'_, Sqlite>,
         workspace_id: &str,
         task_id: &str,
         issue_id: &str,
+        start: Option<DateTime<Utc>>,
+        done: Option<DateTime<Utc>>,
     ) -> Result<(), AppError> {
         let prefix = format!("jira-{issue_id}-");
         let stored = sqlx::query_as::<_, (String, Option<String>, Option<String>, String)>(
@@ -200,15 +293,21 @@ impl IssueHistory {
             .into_iter()
             .partition(|(id, ..)| id.starts_with(&prefix));
 
-        let wanted: Vec<(String, &StatusMove)> = self
-            .moves
-            .iter()
-            .filter(|change| {
-                !local.iter().any(|(_, _, to, at)| {
-                    to.as_deref() == Some(change.to.as_str())
-                        && parse(Some(at)).is_some_and(|at| same_time(at, change.at))
+        let recorded: Vec<LocalMove> = local
+            .into_iter()
+            .filter_map(|(id, from, to, at)| {
+                Some(LocalMove {
+                    id,
+                    from,
+                    to: to?,
+                    at: parse(Some(&at))?,
                 })
             })
+            .collect();
+        let wanted: Vec<(String, &StatusMove)> = self
+            .fitting(&recorded, start, done)
+            .moves
+            .into_iter()
             .map(|change| (format!("{prefix}{}-{task_id}", change.entry_id), change))
             .collect();
         let is_current = |(id, from, to, at): &(String, Option<String>, Option<String>, String)| {
@@ -323,6 +422,125 @@ mod tests {
         assert_eq!(history.completed_at(), at("2026-11-12T12:00:00Z"));
         assert_eq!(history.first_reached("ready_for_deploy"), None);
         assert_eq!(history.moves.len(), 2);
+    }
+
+    fn local(to: &str, raw: &str) -> LocalMove {
+        LocalMove {
+            id: format!("local-{raw}"),
+            from: None,
+            to: to.to_owned(),
+            at: parse_due_at(raw).unwrap(),
+        }
+    }
+
+    /// In progress on the 10th, released on the 12th, sent back and released
+    /// again on the 13th, done on the 14th.
+    fn reworked() -> IssueHistory {
+        history(
+            vec![
+                entry("1", "2026-11-10T08:00:00Z", "To Do", "In Progress"),
+                entry(
+                    "2",
+                    "2026-11-12T08:00:00Z",
+                    "In Progress",
+                    "Ready To Release",
+                ),
+                entry(
+                    "3",
+                    "2026-11-13T08:00:00Z",
+                    "Ready To Release",
+                    "In Progress",
+                ),
+                entry(
+                    "4",
+                    "2026-11-13T18:00:00Z",
+                    "In Progress",
+                    "Ready To Release",
+                ),
+                entry("5", "2026-11-14T08:00:00Z", "Ready To Release", "Done"),
+            ],
+            "completed",
+        )
+    }
+
+    fn fitting_days(
+        history: &IssueHistory,
+        recorded: &[LocalMove],
+        start: &str,
+        done: &str,
+    ) -> (Vec<String>, bool) {
+        let fitting = history.fitting(recorded, at(start), at(done));
+        let days = fitting
+            .moves
+            .iter()
+            .map(|change| format!("{} {}", change.at.format("%d"), change.to))
+            .collect();
+        (days, fitting.has_conflict)
+    }
+
+    #[test]
+    fn every_round_fits_a_task_without_times_of_its_own() {
+        let (days, has_conflict) = fitting_days(
+            &reworked(),
+            &[],
+            "2026-11-10T08:00:00Z",
+            "2026-11-14T08:00:00Z",
+        );
+        assert_eq!(
+            days,
+            [
+                "10 in_progress",
+                "12 ready_for_deploy",
+                "13 in_progress",
+                "13 ready_for_deploy",
+                "14 completed"
+            ]
+        );
+        assert!(!has_conflict);
+    }
+
+    #[test]
+    fn a_recorded_time_wins_over_jira() {
+        // The start was corrected to after Jira's first release handoff.
+        let (days, has_conflict) = fitting_days(
+            &reworked(),
+            &[local("in_progress", "2026-11-12T12:00:00Z")],
+            "2026-11-12T12:00:00Z",
+            "2026-11-14T08:00:00Z",
+        );
+        assert_eq!(
+            days,
+            ["13 in_progress", "13 ready_for_deploy", "14 completed"]
+        );
+        assert!(has_conflict);
+
+        // The handoff was recorded before Jira's: no round is made up from
+        // Jira catching up with it.
+        let once = history(
+            vec![
+                entry("1", "2026-11-11T08:00:00Z", "To Do", "In Progress"),
+                entry("2", "2026-11-14T08:00:00Z", "In Progress", "Done"),
+            ],
+            "completed",
+        );
+        let (days, _) = fitting_days(
+            &once,
+            &[local("ready_for_deploy", "2026-11-10T20:00:00Z")],
+            "2026-11-10T08:00:00Z",
+            "2026-11-14T08:00:00Z",
+        );
+        assert_eq!(days, ["14 completed"]);
+    }
+
+    #[test]
+    fn nothing_is_added_after_a_corrected_completion() {
+        let (days, _) = fitting_days(
+            &reworked(),
+            &[local("completed", "2026-11-12T20:00:00Z")],
+            "2026-11-10T08:00:00Z",
+            "2026-11-12T20:00:00Z",
+        );
+        assert_eq!(days, ["10 in_progress", "12 ready_for_deploy"]);
     }
 
     #[test]

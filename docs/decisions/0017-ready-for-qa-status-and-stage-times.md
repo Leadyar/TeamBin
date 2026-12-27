@@ -38,6 +38,8 @@ stage or placed a few minutes after it, and the reports scored the result.
 - Migration 0034 rebuilds `task_instances` and `jira_status_mappings`, because
   SQLite cannot change a `CHECK`.
 - Paired devices must run a version with this migration before they can sync.
+- Times that older versions made up stay until someone runs the repair in the
+  Jira settings. It shows every change first and makes a backup.
 - Scores changed with this decision. Saved reports keep the old ones, so do not
   compare a new report with an older one.
 - Existing Jira mappings do not change on their own. Until someone maps the test

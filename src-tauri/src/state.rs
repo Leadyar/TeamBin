@@ -5,6 +5,7 @@ use std::sync::Arc;
 use tauri::Manager;
 use tokio::sync::RwLock;
 
+use crate::application::jira_sync::TimeRepairPlan;
 use crate::error::AppError;
 use crate::infrastructure::credentials::{CredentialStore, EncryptedVaultCredentialStore};
 use crate::infrastructure::crypto::generate_random_key;
@@ -97,6 +98,8 @@ pub struct AppState {
     pub sync_runtime: Arc<RwLock<SyncRuntimeState>>,
     pub sync_notify: Arc<tokio::sync::Notify>,
     pub notification_notify: Arc<tokio::sync::Notify>,
+    /// The last previewed repair of stage times, until it is applied.
+    pub time_repair: tokio::sync::Mutex<Option<TimeRepairPlan>>,
 }
 
 async fn open_sqlite_pool_with_foreign_keys(
@@ -257,6 +260,7 @@ impl AppState {
             sync_runtime,
             sync_notify,
             notification_notify,
+            time_repair: Default::default(),
         })
     }
 
@@ -322,6 +326,7 @@ impl AppState {
             sync_runtime: Default::default(),
             sync_notify: Default::default(),
             notification_notify: Default::default(),
+            time_repair: Default::default(),
         }
     }
 }

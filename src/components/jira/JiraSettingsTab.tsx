@@ -8,6 +8,7 @@ import type {
 } from "../../lib/tauri/jira";
 import { useI18n } from "../../lib/i18n";
 import { SettingsGroup, SettingsRow } from "../shared/SettingsLayout";
+import { JiraTimeRepair } from "./JiraTimeRepair";
 import { CheckIcon, FileTextIcon, KeyIcon, PlusIcon, RefreshIcon, TrashIcon } from "../shared/Icons";
 
 export interface JiraSettingsTabProps {
@@ -343,6 +344,8 @@ export function JiraSettingsTab(props: JiraSettingsTabProps) {
           </button>
         </div>
       </SettingsGroup>
+
+      <JiraTimeRepair workspaceId={connection.workspaceId} />
     </div>
   );
 }

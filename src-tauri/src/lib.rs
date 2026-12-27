@@ -333,6 +333,8 @@ pub fn run() {
             commands::jira::jira_sync,
             commands::jira::jira_sync_run_list,
             commands::jira::sync_linked_jira_tasks,
+            commands::jira::jira_time_repair_preview,
+            commands::jira::jira_time_repair_apply,
             commands::jira::jira_create_issue_from_task,
             commands::analytics::kpi_definition_list,
             commands::analytics::kpi_definition_create,

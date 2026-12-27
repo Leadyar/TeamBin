@@ -157,7 +157,7 @@ Report metrics share one set of definitions in
   - Development, testing, and release always add up to the time from start to
     completion. With waiting, they add up to the lead time.
   - A stage that was skipped, is still going on, or whose beginning nobody
-    recorded is not measured. It is never zero, and medians and means leave it
+    recorded (the first event leaves it) is not measured. It is never zero, and medians and means leave it
     out.
 - A flagged review (`issue_flag` or `needs_follow_up`) stays open until its
   `resolved_at`, or a later clean approval of the same task.

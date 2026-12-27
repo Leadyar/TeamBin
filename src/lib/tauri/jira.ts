@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { TaskInstance } from "../tauri";
+import type { TaskInstance, WorkStage } from "../tauri";
 
 export type TaskJiraLink = {
   id: string;
@@ -399,6 +399,56 @@ export function syncLinkedJiraTasks(
 ): Promise<SyncLinkedJiraTasksResult> {
   return invoke<SyncLinkedJiraTasksResult>("sync_linked_jira_tasks", {
     input: { workspaceId, taskInstanceId: taskInstanceId ?? null },
+  });
+}
+
+/** A task's times and working minutes per stage; null when not measured. */
+export type TaskStageTimes = Record<WorkStage, number | null> & {
+  startAt: string | null;
+  completedAt: string | null;
+};
+
+export type TimeRepairTask = {
+  taskId: string;
+  name: string;
+  issueKey: string | null;
+  before: TaskStageTimes;
+  after: TaskStageTimes;
+  /** Jira contradicts a time recorded in TeamBin, which stays. */
+  hasConflict: boolean;
+};
+
+export type TimeRepairPreview = {
+  id: string;
+  checkedCount: number;
+  /** Every completed task, before and after the repair. */
+  stages: Array<{
+    stage: WorkStage;
+    medianBefore: number | null;
+    measuredBefore: number;
+    medianAfter: number | null;
+    measuredAfter: number;
+  }>;
+  tasks: TimeRepairTask[];
+  needsSyncKeys: string[];
+  unavailableKeys: string[];
+};
+
+export type TimeRepairResult = { repairedCount: number; changedSinceCount: number };
+
+/** Compares every task's times with Jira. Changes nothing. */
+export function previewTimeRepair(workspaceId: string): Promise<TimeRepairPreview> {
+  return invoke<TimeRepairPreview>("jira_time_repair_preview", { input: { workspaceId } });
+}
+
+/** Makes a backup and writes the approved preview, without the skipped tasks. */
+export function applyTimeRepair(
+  workspaceId: string,
+  repairId: string,
+  skipTaskIds: string[],
+): Promise<TimeRepairResult> {
+  return invoke<TimeRepairResult>("jira_time_repair_apply", {
+    input: { workspaceId, repairId, skipTaskIds },
   });
 }
 

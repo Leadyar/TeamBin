@@ -84,6 +84,10 @@ impl TaskTimeline {
                 .rposition(|change| change.to == COMPLETED)
                 .map(|index| changes.remove(index));
             changes.retain(|change| change.at <= done_at);
+            // Completed again without a reopen: the date was corrected.
+            while changes.last().is_some_and(|change| change.to == COMPLETED) {
+                changes.pop();
+            }
             let from = recorded
                 .and_then(|change| change.from)
                 .or_else(|| changes.last().map(|change| change.to.clone()));
@@ -105,6 +109,9 @@ impl TaskTimeline {
                 .position(|change| is_active_status(&change.to));
             match first {
                 Some(index) if changes[index].to == IN_PROGRESS => changes[index].at = start_at,
+                // The start is the time of a later stage, so when the work
+                // itself began is not known.
+                Some(index) if changes[index].at == start_at => {}
                 _ => {
                     // Before a change at the same time: a task that was closed
                     // as it started would otherwise look open again.
@@ -123,9 +130,12 @@ impl TaskTimeline {
             changes.sort_by_key(|change| change.at);
         }
 
+        // Nothing was under way before a known start, whatever the first change
+        // says it came from.
         let initial_status = changes
             .first()
             .and_then(|c| c.from.clone())
+            .filter(|_| start_at.is_none())
             .unwrap_or_else(|| {
                 if changes.is_empty() {
                     current_status.clone()
@@ -219,10 +229,18 @@ impl TaskTimeline {
     /// Whether the first stage of the work was recorded. A task that is first
     /// seen in a later stage started at an unknown time.
     pub fn start_is_known(&self) -> bool {
-        self.changes
-            .iter()
-            .find(|change| is_active_status(&change.to))
-            .is_some_and(|change| change.to == IN_PROGRESS)
+        !is_active_status(&self.initial_status)
+            && self
+                .changes
+                .iter()
+                .find(|change| is_active_status(&change.to))
+                .is_some_and(|change| change.to == IN_PROGRESS)
+    }
+
+    /// Whether the task was in `status` before its first recorded change, so
+    /// nobody knows when that stage began.
+    pub fn began_unrecorded(&self, status: &str) -> bool {
+        is_active_status(status) && self.initial_status == status
     }
 
     /// Consecutive status spans until `until`, oldest first. Empty spans are
@@ -366,6 +384,63 @@ mod tests {
         assert_eq!(timeline.started_at, Some(at("2026-01-01T09:00:00Z")));
         assert_eq!(timeline.ready_at, Some(at("2026-01-02T09:00:00Z")));
         assert!(timeline.start_is_known());
+    }
+
+    #[test]
+    fn a_start_copied_from_a_later_stage_is_not_a_start() {
+        let timeline = TaskTimeline::build(
+            TaskRowFacts {
+                created_at: at("2026-01-01T08:00:00Z"),
+                current_status: READY_FOR_DEPLOY,
+                start_at: Some(at("2026-01-02T09:00:00Z")),
+                completed_at: None,
+            },
+            vec![change(PENDING, READY_FOR_DEPLOY, "2026-01-02T09:00:00Z")],
+        );
+        assert!(!timeline.start_is_known());
+        assert_eq!(timeline.ready_at, Some(at("2026-01-02T09:00:00Z")));
+    }
+
+    #[test]
+    fn a_stage_that_was_never_entered_began_at_an_unknown_time() {
+        let facts = |start_at| TaskRowFacts {
+            created_at: at("2026-01-01T08:00:00Z"),
+            current_status: COMPLETED,
+            start_at,
+            completed_at: Some(at("2026-01-03T09:00:00Z")),
+        };
+        let only_completed = || vec![change(READY_FOR_DEPLOY, COMPLETED, "2026-01-03T09:00:00Z")];
+        let timeline = TaskTimeline::build(facts(None), only_completed());
+        assert!(timeline.began_unrecorded(READY_FOR_DEPLOY));
+        assert!(!timeline.start_is_known());
+
+        // With a start, the task was waiting until then.
+        let started = Some(at("2026-01-02T09:00:00Z"));
+        let timeline = TaskTimeline::build(facts(started), only_completed());
+        assert!(!timeline.began_unrecorded(READY_FOR_DEPLOY));
+        let first = &timeline.segments(at("2026-01-04T09:00:00Z"))[0];
+        assert_eq!(first.status, PENDING);
+        assert_eq!(first.end, at("2026-01-02T09:00:00Z"));
+    }
+
+    #[test]
+    fn completing_a_task_again_corrects_its_completion() {
+        let timeline = TaskTimeline::build(
+            TaskRowFacts {
+                created_at: at("2026-01-01T08:00:00Z"),
+                current_status: COMPLETED,
+                start_at: Some(at("2026-01-01T09:00:00Z")),
+                completed_at: Some(at("2026-01-03T09:00:00Z")),
+            },
+            vec![
+                change(PENDING, IN_PROGRESS, "2026-01-01T09:00:00Z"),
+                change(IN_PROGRESS, COMPLETED, "2026-01-02T09:00:00Z"),
+                change(COMPLETED, COMPLETED, "2026-01-03T09:00:00Z"),
+            ],
+        );
+        let work = &timeline.segments(at("2026-01-04T09:00:00Z"))[1];
+        assert_eq!(work.status, IN_PROGRESS);
+        assert_eq!(work.end, at("2026-01-03T09:00:00Z"));
     }
 
     #[test]
