@@ -11,14 +11,15 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 ### A clearer follow-ups page (2026-12-27)
 
 - **Start**, **Complete**, **Log update** and **Resolve** are labelled buttons now, not
-  faint icons. After a change, a message names the follow-up and offers **Undo**.
+  faint icons. After a change, a message names the follow-up and offers **Undo** where
+  the change can be taken back.
 - A follow-up can be completed without a summary. If you open it again, its earlier
   summary is kept.
 - The board shows blockers and owners, and stays selected when you open another tab.
 - High and urgent follow-ups say so in words, and the page uses one name, "follow-up",
   everywhere.
 - Fixed: a click outside a dialog, or Escape, threw away what you had typed. The dialog
-  now asks first.
+  now asks first, and one-key shortcuts no longer leave the page behind an open dialog.
 - Fixed: when a dialog could not save, it showed "[object Object]" instead of the reason.
 - Fixed: a filter from one tab also hid items in tabs that do not show that filter, and
   the filters could not be closed while one was active. The page now tells how many
