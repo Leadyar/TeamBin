@@ -174,3 +174,15 @@ describe("a verdict from the row", () => {
     expect(noteInput().value).toBe("Too early");
   });
 });
+
+describe("the filter drawer", () => {
+  it("closes while a filter is active, and its button tells how much is shown", async () => {
+    await open();
+    await click(button("Filters"));
+    await typeInto(document.querySelector<HTMLInputElement>("#reviews-filter-drawer input")!, "beta");
+    await click(button("Filters · Showing 1 of 3"));
+    expect(document.getElementById("reviews-filter-drawer")).toBeNull();
+    expect(row("Beta")).toBeDefined();
+    expect(row("Alpha")).toBeUndefined();
+  });
+});

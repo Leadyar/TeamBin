@@ -178,7 +178,6 @@ export function TaskReviewView({
   });
   const hasNarrowingFilters = activeFilterCount > 0 || searchQuery.trim().length > 0;
   const hasAnyFilterOrSort = hasNarrowingFilters || sortBy !== "smart";
-  const drawerVisible = filtersOpen || hasNarrowingFilters;
 
   function handleClearAllFilters() {
     setStageFilter("all");
@@ -347,6 +346,15 @@ export function TaskReviewView({
     .map((stage) => ({ stage, items: sortedTasks.filter((task) => task.executionStatus === stage) }))
     .filter((group) => group.items.length > 0);
 
+  const showingCount = t(($) => $.reviewsHub.showingCount, {
+    shown: numFmt.format(sortedTasks.length),
+    total: numFmt.format(tabBaseCount),
+  });
+  // Filters stay active while their drawer is closed, so the button tells about them.
+  const filterButtonLabel = hasNarrowingFilters
+    ? `${t(($) => $.common.filters)} · ${showingCount}`
+    : t(($) => $.common.filters);
+
   /** An error whose row is not on screen, e.g. after the tab was changed. */
   const hiddenError = error && !sortedTasks.some((task) => task.id === error.taskId) ? error.message : null;
 
@@ -411,11 +419,11 @@ export function TaskReviewView({
           <div className="task-board-list-actions">
             <button
               type="button"
-              className={`task-board-icon-btn ${drawerVisible ? "active" : ""}`}
-              aria-expanded={drawerVisible}
+              className={`task-board-icon-btn ${filtersOpen ? "active" : ""}`}
+              aria-expanded={filtersOpen}
               aria-controls="reviews-filter-drawer"
-              aria-label={t(($) => $.common.filters)}
-              title={t(($) => $.common.filters)}
+              aria-label={filterButtonLabel}
+              title={filterButtonLabel}
               onClick={() => setFiltersOpen((prev) => !prev)}
             >
               <FilterIcon size={16} />
@@ -424,7 +432,7 @@ export function TaskReviewView({
           </div>
         </div>
 
-        {drawerVisible && (
+        {filtersOpen && (
           <div
             id="reviews-filter-drawer"
             className="task-board-filter-drawer rv-filters"
@@ -486,12 +494,7 @@ export function TaskReviewView({
               <option value="importance_desc">{t(($) => $.reviewsHub.sortImportanceDesc)}</option>
             </select>
             {hasNarrowingFilters && (
-              <span className="rv-showing">
-                {t(($) => $.reviewsHub.showingCount, {
-                  shown: numFmt.format(sortedTasks.length),
-                  total: numFmt.format(tabBaseCount),
-                })}
-              </span>
+              <span className="rv-showing">{showingCount}</span>
             )}
             {hasAnyFilterOrSort && (
               <button type="button" className="chip-btn" onClick={handleClearAllFilters}>
