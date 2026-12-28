@@ -3414,13 +3414,17 @@
       "unfiled": "Not in a folder"
     },
     "picker": {
+      "title": "Attach from Document center",
       "placeholder": "Search documents and folders",
-      "placeholderItems": "Search documents"
+      "hint": "Select documents or folders",
+      "selectFolder": "Select folder {{name}}",
+      "attached": "Attached",
+      "more": "Show more",
+      "attach": "Attach"
     },
     "linked": {
       "title": "Documents",
       "attach": "Attach document",
-      "done": "Done",
       "unlink": "Remove link",
       "empty": "No documents linked yet.",
       "saveFirst": "Save the meeting first to attach documents."

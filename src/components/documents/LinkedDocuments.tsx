@@ -62,21 +62,25 @@ export function LinkedDocuments({ workspaceId, targetType, targetId, title, onOp
     setError(null);
     try {
       await action();
-      await load();
     } catch (reason) {
       setError(formatCommandError(reason));
     } finally {
+      // Also after an error: some of several documents may be linked by then.
+      await load();
       setBusy(false);
     }
   }
 
-  function attach(pick: DocumentPick) {
-    void mutate(() =>
-      pick.type === "item"
-        ? linkDocument(workspaceId, pick.item.id, targetType, targetId)
-        : linkDocument(workspaceId, { folderId: pick.folder.id }, targetType, targetId),
-    );
+  function attach(picks: DocumentPick[]) {
+    setPicking(false);
+    void mutate(async () => {
+      for (const pick of picks) {
+        await linkDocument(workspaceId, pick.type === "item" ? pick.item.id : { folderId: pick.folder.id }, targetType, targetId);
+      }
+    });
   }
+
+  const closePicker = useCallback(() => setPicking(false), []);
 
   const openDocument = onOpenDocument ?? navigation?.openDocument;
   const openFolder = onOpenFolder ?? navigation?.openFolder;
@@ -91,9 +95,9 @@ export function LinkedDocuments({ workspaceId, targetType, targetId, title, onOp
     <section className="docs-linked" aria-label={title ?? t(($) => $.documents.linked.title)}>
       <div className="docs-linked-head">
         <h4>{title ?? t(($) => $.documents.linked.title)}</h4>
-        <button type="button" className="sx-btn is-sm is-ghost" aria-expanded={picking} disabled={busy} onClick={() => setPicking((value) => !value)}>
-          {picking ? <XIcon size={13} /> : <PaperclipIcon size={13} />}
-          <span>{picking ? t(($) => $.documents.linked.done) : t(($) => $.documents.linked.attach)}</span>
+        <button type="button" className="sx-btn is-sm is-ghost" aria-haspopup="dialog" disabled={busy || data === null} onClick={() => setPicking(true)}>
+          <PaperclipIcon size={13} />
+          <span>{t(($) => $.documents.linked.attach)}</span>
         </button>
       </div>
       {error && <p className="docs-linked-error">{error}</p>}
@@ -110,10 +114,10 @@ export function LinkedDocuments({ workspaceId, targetType, targetId, title, onOp
       {picking && (
         <DocumentPicker
           workspaceId={workspaceId}
-          autoFocus
           excludeItemIds={(data?.items ?? []).map((item) => item.id)}
           excludeFolderIds={(data?.folders ?? []).map((folder) => folder.id)}
-          onPick={attach}
+          onAttach={attach}
+          onClose={closePicker}
         />
       )}
     </section>

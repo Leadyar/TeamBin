@@ -1266,7 +1266,6 @@ export default interface Resources {
       },
       "linked": {
         "attach": "Attach document",
-        "done": "Done",
         "empty": "No documents linked yet.",
         "saveFirst": "Save the meeting first to attach documents.",
         "title": "Documents",
@@ -1287,8 +1286,13 @@ export default interface Resources {
       },
       "pageTitle": "Documents",
       "picker": {
+        "attach": "Attach",
+        "attached": "Attached",
+        "hint": "Select documents or folders",
+        "more": "Show more",
         "placeholder": "Search documents and folders",
-        "placeholderItems": "Search documents"
+        "selectFolder": "Select folder {{name}}",
+        "title": "Attach from Document center"
       },
       "preview": {
         "sheet": "Sheet",

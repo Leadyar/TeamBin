@@ -8,6 +8,14 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### New document picker (2026-12-28)
+
+- "Attach document" in tasks and meeting notes opens a glass window over the page. Browse the
+  Document center's folders or search everything, select several, and attach them at once.
+- Folders start closed, and heavy folders are drawn in steps.
+- The upload box in the task details has a matching look.
+- Fixed: the assignee list closed again when it was opened right after the new task form.
+
 ### Blocked tasks (2026-12-28)
 
 - New task status "Blocked" with its own section on the Today board and in the widget. A task

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CreateTaskModal } from "./CreateTaskModal";
 import { CreateTaskJiraSection } from "./CreateTaskJiraSection";
@@ -83,6 +83,8 @@ describe("CreateTaskModal", () => {
       }),
     );
     await click(document.querySelector<HTMLElement>(".assignee-picker-trigger")!);
+    // The form focuses its title shortly after opening; that must not close the list.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
 
     const options = () => document.querySelector(".assignee-picker-options")?.textContent;
     expect(options()).toContain("Mina");

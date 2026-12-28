@@ -283,7 +283,11 @@ export function CreateTaskModal({
       setLoadedJiraIssue(null);
       setJiraFetchError(null);
       setIsJiraSectionOpen(false);
-      const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 60);
+      // Leave the focus alone when the user is already in the form: taking it
+      // away closes an open menu.
+      const focusTimer = window.setTimeout(() => {
+        if (!panelRef.current?.contains(document.activeElement)) inputRef.current?.focus();
+      }, 60);
       return () => window.clearTimeout(focusTimer);
     }
   }, [isOpen, defaultDateKey, initialJiraIssue, resolvedTimezone]);
