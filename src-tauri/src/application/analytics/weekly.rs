@@ -24,7 +24,7 @@ use super::metrics::{
     median, moved, percentile,
 };
 use super::personal::{in_period, Report, TaskFacts};
-use super::timeline::{IN_PROGRESS, PENDING, READY_FOR_DEPLOY, READY_FOR_QA};
+use super::timeline::{BLOCKED, IN_PROGRESS, PENDING, READY_FOR_DEPLOY, READY_FOR_QA};
 use crate::domain::importance_rank;
 use crate::domain::types::{PersonalBlocker, PersonalKpiPersonSummary, StageTimeSummary};
 use crate::error::AppError;
@@ -108,6 +108,8 @@ pub struct WeeklyPersonLoad {
     #[serde(default)]
     pub ready_for_qa: i64,
     pub ready_for_deploy: i64,
+    #[serde(default)]
+    pub blocked: i64,
     pub overdue: i64,
     pub task_ids: Vec<String>,
 }
@@ -216,6 +218,8 @@ pub struct WeeklySummary {
     #[serde(default)]
     pub ready_for_qa_count: i64,
     pub ready_for_deploy_count: i64,
+    #[serde(default)]
+    pub blocked_count: i64,
     pub overdue_count: i64,
     pub postponed_task_count: i64,
     pub postponement_count: i64,
@@ -555,11 +559,12 @@ fn group<'t>(tasks: impl Iterator<Item = (&'t WeeklyTask, Vec<String>)>) -> Vec<
 
 fn status_rank(status: &str) -> u8 {
     match status {
-        READY_FOR_DEPLOY => 0,
-        READY_FOR_QA => 1,
-        IN_PROGRESS => 2,
-        PENDING => 3,
-        _ => 4,
+        BLOCKED => 0,
+        READY_FOR_DEPLOY => 1,
+        READY_FOR_QA => 2,
+        IN_PROGRESS => 3,
+        PENDING => 4,
+        _ => 5,
     }
 }
 
@@ -650,6 +655,7 @@ pub(super) fn build_weekly_report(
                 ready_for_qa: mine.iter().filter(|t| t.status == READY_FOR_QA).count() as i64,
                 ready_for_deploy: mine.iter().filter(|t| t.status == READY_FOR_DEPLOY).count()
                     as i64,
+                blocked: mine.iter().filter(|t| t.status == BLOCKED).count() as i64,
                 overdue: mine.iter().filter(|t| t.overdue).count() as i64,
                 task_ids: mine.iter().map(|t| t.task_id.clone()).collect(),
             })
@@ -886,6 +892,7 @@ pub(super) fn build_weekly_report(
         in_progress_count: open_at(IN_PROGRESS),
         ready_for_qa_count: open_at(READY_FOR_QA),
         ready_for_deploy_count: open_at(READY_FOR_DEPLOY),
+        blocked_count: open_at(BLOCKED),
         overdue_count: facts.iter().filter(|f| f.overdue).count() as i64,
         postponed_task_count: facts
             .iter()

@@ -530,6 +530,10 @@
   background: linear-gradient(90deg, var(--accent-hover), var(--accent));
 }
 
+.drawer-stage-fill.tone-purple {
+  background: var(--purple);
+}
+
 .drawer-stage-fill.tone-amber {
   background: linear-gradient(90deg, var(--warning), var(--amber-600));
 }

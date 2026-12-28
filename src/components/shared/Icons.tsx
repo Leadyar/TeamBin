@@ -594,6 +594,7 @@ export type ExecutionStatusIconKind =
   | "in_progress"
   | "ready_for_qa"
   | "ready_for_deploy"
+  | "blocked"
   | "completed"
   | "cancelled";
 
@@ -608,6 +609,8 @@ export function ExecutionStatusIcon({
       return <ClipboardCheckIcon {...props} />;
     case "ready_for_deploy":
       return <RocketIcon {...props} />;
+    case "blocked":
+      return <BanIcon {...props} />;
     case "completed":
       return <CheckCircleIcon {...props} />;
     case "cancelled":

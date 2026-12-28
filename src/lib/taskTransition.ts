@@ -44,8 +44,9 @@ export function computeTransitionStages(
   currentStatus: ExecutionStatus,
   targetStatus: ExecutionStatus,
 ): ExecutionStatus[] {
-  if (targetStatus === "cancelled") return ["cancelled"];
-  if (targetStatus === "pending") return ["pending"];
+  if (targetStatus === "cancelled" || targetStatus === "blocked" || targetStatus === "pending") {
+    return [targetStatus];
+  }
 
   const currentIdx = EXECUTION_STAGE_ORDER.indexOf(currentStatus);
   const targetIdx = EXECUTION_STAGE_ORDER.indexOf(targetStatus);

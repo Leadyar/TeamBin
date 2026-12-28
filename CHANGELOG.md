@@ -8,6 +8,20 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Blocked tasks (2026-12-28)
+
+- New task status "Blocked" with its own section on the Today board and in the widget. A task
+  can be blocked from any stage, and the details show since when.
+- Jira statuses can be mapped to "Blocked" in Integrations → Jira → Settings. Linked tasks
+  then follow their issue into the section and out of it.
+- Reports list blocked tasks as blockers. Blocked time no longer counts as development,
+  testing or release time.
+- Task details show Blocked and Cancelled in a row below the five stages, so the labels and
+  dates have more room.
+- Fixed: the progress line in the task details was invisible for "Ready for QA".
+- Fixed: "Ready for QA" was missing from the status filter on the Labels page.
+- Update every paired device before syncing.
+
 ### Repair of old stage times (2026-12-28)
 
 - New in Integrations → Jira → Settings: "Repair old stage times". It finds the times older

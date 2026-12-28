@@ -30,6 +30,9 @@ describe("taskTransition", () => {
     expect(computeTransitionStages("in_progress", "cancelled")).toEqual(["cancelled"]);
     expect(computeTransitionStages("cancelled", "in_progress")).toEqual(["in_progress"]);
     expect(computeTransitionStages("pending", "pending")).toEqual(["pending"]);
+    expect(computeTransitionStages("ready_for_qa", "blocked")).toEqual(["blocked"]);
+    expect(computeTransitionStages("blocked", "blocked")).toEqual(["blocked"]);
+    expect(computeTransitionStages("blocked", "ready_for_qa")).toEqual(["ready_for_qa"]);
   });
 
   it("suggests now for the new status and leaves skipped stages empty", () => {

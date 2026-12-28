@@ -18,7 +18,13 @@ function extractCancellationReason(metadataJson?: string | null): string | null 
 
 function timelineTone(ev: TaskEvent) {
   if (ev.toExecutionStatus === "completed" || ev.toVerificationStatus === "approved") return "green";
-  if (ev.toExecutionStatus === "cancelled" || ev.toVerificationStatus === "rejected") return "red";
+  if (
+    ev.toExecutionStatus === "blocked" ||
+    ev.toExecutionStatus === "cancelled" ||
+    ev.toVerificationStatus === "rejected"
+  ) {
+    return "red";
+  }
   if (ev.toExecutionStatus === "ready_for_deploy") return "amber";
   if (ev.toDueAt || ev.eventType.toLowerCase().includes("postpon") || ev.eventType === "deadline_updated") {
     return "amber";
@@ -31,8 +37,9 @@ function statusPillClass(kind: "execution" | "verification", status: string): st
   if (kind === "execution") {
     if (status === "completed") return "pill-success";
     if (status === "in_progress") return "pill-info";
+    if (status === "ready_for_qa") return "badge-purple";
     if (status === "ready_for_deploy") return "badge-warn";
-    if (status === "cancelled") return "badge-critical";
+    if (status === "blocked" || status === "cancelled") return "badge-critical";
     return "pill-subtle";
   }
   if (status === "approved") return "pill-success";

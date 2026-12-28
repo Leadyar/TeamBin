@@ -1610,6 +1610,10 @@
   color: var(--success-text, var(--success));
 }
 
+.calendar-task-indicator.is-blocked {
+  color: var(--danger-text);
+}
+
 .calendar-task-indicator.is-in_progress {
   color: var(--accent);
 }

@@ -56,6 +56,7 @@ export function ExecutionBadge({ status }: { status: TaskInstance["executionStat
     in_progress: "pill-info",
     ready_for_qa: "badge-purple",
     ready_for_deploy: "badge-warn",
+    blocked: "badge-critical",
     completed: "pill-success",
     cancelled: "pill-muted",
   };

@@ -188,7 +188,7 @@ impl WorkingSchedule {
 }
 
 /// Working minutes a task spent in each stage of its life, summed over every
-/// round. `None` means not measured: the stage was skipped, is not over yet, or
+/// round. Time the task was blocked counts in `lead` only. `None` means not measured: the stage was skipped, is not over yet, or
 /// nobody recorded when it began. The active stages always add up to
 /// [`StageMinutes::active`].
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -240,8 +240,8 @@ impl StageMinutes {
         }
     }
 
-    /// Time from start to completion, without time the task was closed or back
-    /// on the list. Not measured when the development time is unknown.
+    /// Time from start to completion, without time the task was closed, blocked
+    /// or back on the list. Not measured when the development time is unknown.
     pub fn active(&self) -> Option<i64> {
         self.development
             .map(|minutes| minutes + self.testing.unwrap_or(0) + self.release.unwrap_or(0))

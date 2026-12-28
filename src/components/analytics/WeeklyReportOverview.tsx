@@ -154,6 +154,7 @@ export function WeeklyReportOverview({ report, t, locale, workspaceTimezone, cal
     { key: "inProgress", label: t(($) => st($).inProgress), value: s.inProgressCount },
     { key: "qa", label: t(($) => st($).readyForQa), value: s.readyForQaCount ?? 0 },
     { key: "ready", label: t(($) => st($).readyForDeploy), value: s.readyForDeployCount },
+    { key: "blocked", label: t(($) => st($).blocked), value: s.blockedCount ?? 0 },
     {
       key: "overdue",
       label: t(($) => st($).overdue),

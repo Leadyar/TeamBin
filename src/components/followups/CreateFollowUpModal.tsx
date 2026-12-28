@@ -170,6 +170,8 @@ export function CreateFollowUpModal({
         return t(($) => $.badges.execution.ready_for_qa);
       case "ready_for_deploy":
         return t(($) => $.followupsHub.statusReadyTask);
+      case "blocked":
+        return t(($) => $.badges.execution.blocked);
       case "completed":
         return t(($) => $.followupsHub.stageCompleted);
       case "cancelled":

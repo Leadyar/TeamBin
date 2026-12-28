@@ -241,6 +241,7 @@ export function OperationalFlowReport({
         readyForDeployCount={
           activeTasks.filter((t) => t.executionStatus === "ready_for_deploy").length
         }
+        blockedCount={activeTasks.filter((t) => t.executionStatus === "blocked").length}
         postponedCount={postponedTasks.length}
         postponedPercent={
           activeTasks.length > 0

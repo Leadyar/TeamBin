@@ -274,6 +274,7 @@ export function TaskLayerSheet({
                 { id: "in_progress", label: t(($) => $.drawer.filterInProgress), count: jiraIssueCounts.in_progress },
                 { id: "ready_for_qa", label: t(($) => $.badges.execution.ready_for_qa), count: jiraIssueCounts.ready_for_qa },
                 { id: "ready_for_deploy", label: t(($) => $.drawer.filterDeployment), count: jiraIssueCounts.ready_for_deploy },
+                { id: "blocked", label: t(($) => $.badges.execution.blocked), count: jiraIssueCounts.blocked },
                 { id: "completed", label: t(($) => $.drawer.filterDone), count: jiraIssueCounts.completed },
               ]}
               activeFilter={jiraStatusFilter}

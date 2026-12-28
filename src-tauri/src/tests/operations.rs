@@ -2003,6 +2003,79 @@ async fn rework_keeps_every_round_and_a_correction_replaces_one_entry() {
 }
 
 #[tokio::test]
+async fn a_task_can_be_blocked_and_unblocked_without_losing_its_start() {
+    let pool = temp_pool().await;
+    let ws = workspace::workspace_create(
+        &pool,
+        CreateWorkspaceInput {
+            name: "Blocked".to_owned(),
+            timezone: "UTC".to_owned(),
+            color: None,
+        },
+    )
+    .await
+    .unwrap();
+    let task = operations::quick_create_task(&pool, new_task(&ws.id, "pending"))
+        .await
+        .unwrap()
+        .task;
+    let go = |status: &'static str, at: &'static str| {
+        operations::task_transition_execution(
+            &pool,
+            crate::domain::types::TransitionTaskExecutionInput {
+                workspace_id: ws.id.clone(),
+                task_id: task.id.clone(),
+                target_status: status.to_owned(),
+                stages: vec![crate::domain::types::ExecutionStageTransition {
+                    status: status.to_owned(),
+                    occurred_at: at.to_owned(),
+                }],
+                cancellation_reason: None,
+            },
+        )
+    };
+    go("in_progress", "2026-05-02T08:00:00Z").await.unwrap();
+    let blocked = go("blocked", "2026-05-03T08:00:00Z").await.unwrap();
+    assert_eq!(blocked.execution_status, "blocked");
+    // Another time for the same block corrects it.
+    go("blocked", "2026-05-03T12:00:00Z").await.unwrap();
+    go("in_progress", "2026-05-04T08:00:00Z").await.unwrap();
+    go("blocked", "2026-05-05T08:00:00Z").await.unwrap();
+    let corrected = go("blocked", "2026-05-06T08:00:00Z").await.unwrap();
+    assert_eq!(
+        corrected.start_at.as_deref(),
+        Some("2026-05-02T08:00:00+00:00")
+    );
+    let moves: Vec<String> = status_moves(&pool, &task.id)
+        .await
+        .iter()
+        .map(|(from, to, at)| format!("{} {to} {}", from.as_deref().unwrap_or("-"), &at[..13]))
+        .collect();
+    assert_eq!(
+        moves,
+        [
+            "pending in_progress 2026-05-02T08",
+            "in_progress blocked 2026-05-03T12",
+            "blocked in_progress 2026-05-04T08",
+            "in_progress blocked 2026-05-06T08",
+        ]
+    );
+
+    // A new task can be blocked from the start; nobody said since when.
+    let created = operations::quick_create_task(&pool, new_task(&ws.id, "blocked"))
+        .await
+        .unwrap()
+        .task;
+    assert_eq!(created.execution_status, "blocked");
+    assert_eq!(created.start_at, None);
+    let moves = status_moves(&pool, &created.id).await;
+    assert_eq!(moves.len(), 1);
+    assert_eq!(moves[0].1, "blocked");
+    assert!(moves[0].2 > created.created_at);
+    pool.close().await;
+}
+
+#[tokio::test]
 async fn template_usage_counts_generated_tasks_and_used_templates_cannot_be_deleted() {
     let pool = temp_pool().await;
     let ws = workspace::workspace_create(

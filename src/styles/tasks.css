@@ -2037,7 +2037,7 @@
 
 .create-task-choice-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .25rem;
   padding: .22rem;
   border: 1px solid var(--border-strong);
@@ -2104,6 +2104,12 @@
   border-color: var(--warning-border);
   background: var(--warning-soft);
   color: var(--high-text);
+}
+
+.create-task-choice.status-blocked.active {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger-text);
 }
 
 .create-task-choice.status-completed.active {

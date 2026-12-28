@@ -73,7 +73,7 @@ export default interface Resources {
       "linkedJira": "Linked to Jira",
       "loadSavedReport": "View Report",
       "methodologyItems": {
-        "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress, long in testing or waiting for release past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
+        "blocker_rules": "Blockers are measured at the period end, or now if earlier: tasks marked as blocked, work stalled in progress, long in testing or waiting for release past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
         "completion_scope": "Completed tasks use completed_at; due or original due dates keep a completed task cohort visible when completion was recorded later.",
         "duration_coverage": "Every task is measured in four stages: waiting (creation to in progress), development (in progress to ready for QA), testing (ready for QA to ready for release), and deployment (ready for release to done). Work that is sent back counts in the stage it returns to. Durations are working minutes; a stage that was skipped is not measured. Only days an assignee works count: holidays, time off, and days outside a part-time schedule are left out. With working hours off, durations are calendar minutes. Tasks without a known start count as missing and are never estimated.",
         "evidence_attribution": "Evidence follows its task or observation link. A multi-assignee task contributes to every assigned person.",
@@ -137,6 +137,7 @@ export default interface Resources {
           "overdue_follow_up": "Overdue follow-up",
           "repeat_postponement": "Postponed repeatedly",
           "stalled_in_progress": "Stalled in progress",
+          "task_blocked": "Blocked",
           "waiting_deploy": "Waiting for release",
           "waiting_qa": "Long in testing"
         },
@@ -541,6 +542,7 @@ export default interface Resources {
         "since": "Since {{date}}",
         "stats": {
           "averageRating": "Average rating",
+          "blocked": "Blocked",
           "blockers": "Blockers",
           "cancelled": "Cancelled",
           "carriedOver": "Carried over",
@@ -665,6 +667,7 @@ export default interface Resources {
         "recognition": "Highlight"
       },
       "execution": {
+        "blocked": "Blocked",
         "cancelled": "Cancelled",
         "completed": "Done",
         "in_progress": "In progress",
@@ -3963,6 +3966,7 @@ export default interface Resources {
       "boardEmptyStage": "No tasks in this stage.",
       "boardRailAria": "Task workflow stages",
       "boardStages": {
+        "blocked": "Blocked",
         "completed": "Done",
         "in_progress": "In progress",
         "open": "Open",

@@ -165,6 +165,7 @@
       "in_progress": "In progress",
       "ready_for_qa": "Ready for QA",
       "ready_for_deploy": "Ready for release",
+      "blocked": "Blocked",
       "completed": "Done",
       "cancelled": "Cancelled"
     },
@@ -687,6 +688,7 @@
       "in_progress": "In progress",
       "ready_for_qa": "Ready for QA",
       "ready_for_deploy": "Ready for release",
+      "blocked": "Blocked",
       "completed": "Done"
     },
     "deploymentPlanHint": "Planned release time is shown from each task's planned date.",
@@ -1386,7 +1388,7 @@
       "evidence_attribution": "Evidence follows its task or observation link. A multi-assignee task contributes to every assigned person.",
       "score_formula": "The visible score weights delivery 35%, timeliness 20%, quality 20%, review coverage 10%, evidence 10%, recognition 5%, then subtracts unresolved-problem penalties.",
       "on_time_definition": "On time means completed by the commitment: the deadline, else the first planned date. Postponing a task does not move its commitment. A commitment on a normal working day that the assignees have off (holiday, time off, part-time day) moves to the end of their next working day.",
-      "blocker_rules": "Blockers are measured at the period end, or now if earlier: work stalled in progress, long in testing or waiting for release past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
+      "blocker_rules": "Blockers are measured at the period end, or now if earlier: tasks marked as blocked, work stalled in progress, long in testing or waiting for release past the thresholds, overdue tasks, repeated postponements, open problems, unresolved review flags, and overdue follow-ups. Stalled and waiting time counts only the person's working days.",
       "scorecard_formula": "Each scorecard dimension is the average of its measured ratios, shown with their sample sizes. Unmeasured inputs are left out, never assumed. Flow counts the completed tasks whose development, testing and deployment time kept to the limits in the settings. Waiting time is shown for the team and is never part of a personal score. The overall score needs at least three measured dimensions."
     },
     "defineKpi": "Define KPI",
@@ -1599,6 +1601,7 @@
       "blockersDesc": "What is holding this person's work back, most severe first.",
       "noBlockers": "No blockers found.",
       "blockerKinds": {
+        "task_blocked": "Blocked",
         "stalled_in_progress": "Stalled in progress",
         "waiting_qa": "Long in testing",
         "waiting_deploy": "Waiting for release",
@@ -1788,6 +1791,7 @@
         "inProgress": "In progress",
         "readyForQa": "Ready for QA",
         "readyForDeploy": "Ready for release",
+        "blocked": "Blocked",
         "pending": "Not started",
         "overdue": "Overdue",
         "postponed": "Postponed",

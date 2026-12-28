@@ -1,4 +1,5 @@
-//! Blockers derived from the data: nothing here needs a "blocked" status.
+//! Blockers derived from the data. A task marked as blocked is one of them; the
+//! others are found without anyone marking them.
 //!
 //! Each blocker is measured at one as-of instant (the period end, or now when
 //! that is earlier) and names the record it comes from, so the report can
@@ -10,9 +11,10 @@ use chrono::{DateTime, Utc};
 
 use super::dataset::{AnalyticsDataset, FollowUpRecord, ObservationRecord, TaskRecord};
 use super::metrics::{effective_due_at, flag_resolved_at, WorkingSchedule};
-use super::timeline::{IN_PROGRESS, READY_FOR_DEPLOY, READY_FOR_QA};
+use super::timeline::{BLOCKED, IN_PROGRESS, READY_FOR_DEPLOY, READY_FOR_QA};
 use crate::domain::types::{PersonalBlocker, PersonalReportThresholds};
 
+pub(super) const TASK_BLOCKED: &str = "task_blocked";
 pub(super) const STALLED_IN_PROGRESS: &str = "stalled_in_progress";
 pub(super) const WAITING_QA: &str = "waiting_qa";
 pub(super) const WAITING_DEPLOY: &str = "waiting_deploy";
@@ -107,6 +109,18 @@ fn task_blockers(ctx: &BlockerContext<'_>, task: &TaskRecord, out: &mut Vec<Pers
     let open = timeline.is_open_at(as_of);
 
     if let Some((status, since)) = timeline.status_since(as_of) {
+        if status == BLOCKED {
+            out.push(blocker(
+                ctx,
+                TASK_BLOCKED,
+                importance_severity(&task.importance),
+                &task.id,
+                Some(&task.id),
+                &task.name,
+                None,
+                since,
+            ));
+        }
         let limits = ctx.thresholds;
         let stuck = match status {
             IN_PROGRESS => Some((STALLED_IN_PROGRESS, limits.stalled_working_days)),

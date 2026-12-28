@@ -92,7 +92,7 @@ export function CreateTaskTimingSection({
           />
         </div>
 
-        {hasReachedStage(initialStatus, "in_progress") && (
+        {(hasReachedStage(initialStatus, "in_progress") || initialStatus === "blocked") && (
           <div className="create-task-timing-cell">
             <label>{t(($) => $.createTaskModal.startAtCustomLabel)}</label>
             <DatePicker

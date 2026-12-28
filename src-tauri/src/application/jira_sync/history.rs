@@ -16,6 +16,7 @@ use crate::error::AppError;
 
 const PENDING: &str = "pending";
 const IN_PROGRESS: &str = "in_progress";
+const BLOCKED: &str = "blocked";
 const COMPLETED: &str = "completed";
 const CANCELLED: &str = "cancelled";
 
@@ -146,7 +147,7 @@ impl IssueHistory {
     pub(super) fn started_at(&self) -> Option<DateTime<Utc>> {
         self.moves
             .iter()
-            .find(|change| ![PENDING, COMPLETED, CANCELLED].contains(&change.to.as_str()))
+            .find(|change| ![PENDING, BLOCKED, COMPLETED, CANCELLED].contains(&change.to.as_str()))
             .map(|change| change.at)
     }
 
@@ -180,7 +181,8 @@ impl IssueHistory {
     /// The moves that fit into what TeamBin recorded for a task that started
     /// at `start` and was completed at `done`. A recorded time always wins:
     /// Jira cannot have the task in a later stage before it, nor send the task
-    /// back afterwards unless Jira itself had come that far.
+    /// back afterwards unless Jira itself had come that far. A block only pauses
+    /// a stage, so it says nothing about how far the task has come.
     pub(super) fn fitting(
         &self,
         recorded: &[LocalMove],
@@ -188,14 +190,17 @@ impl IssueHistory {
         done: Option<DateTime<Utc>>,
     ) -> FittingMoves<'_> {
         const CLOSED: usize = 4;
-        let rank = |status: &str| stage_rank(status).unwrap_or(CLOSED);
+        let rank = |status: &str| match status {
+            BLOCKED => 0,
+            _ => stage_rank(status).unwrap_or(CLOSED),
+        };
         let is_active = |status: &str| (1..CLOSED).contains(&rank(status));
         let in_range =
             |at: DateTime<Utc>| done.is_none_or(|done| at <= done || same_time(at, done));
 
         let mut fixed: Vec<(&str, DateTime<Utc>)> = recorded
             .iter()
-            .filter(|local| in_range(local.at))
+            .filter(|local| local.to != BLOCKED && in_range(local.at))
             .filter(|local| !is_active(&local.to) || start.is_none_or(|start| local.at >= start))
             .map(|local| (local.to.as_str(), local.at))
             .chain(start.map(|at| (IN_PROGRESS, at)))
@@ -375,6 +380,7 @@ mod tests {
             mapping("3", "Ready To Release", "ready_for_deploy"),
             mapping("4", "Done", "completed"),
             mapping("5", "Closed", "completed"),
+            mapping("6", "Blocked", "blocked"),
         ]
     }
 
@@ -494,6 +500,43 @@ mod tests {
                 "13 in_progress",
                 "13 ready_for_deploy",
                 "14 completed"
+            ]
+        );
+        assert!(!has_conflict);
+    }
+
+    #[test]
+    fn a_block_pauses_the_work_without_changing_how_far_it_came() {
+        let blocked = history(
+            vec![
+                entry("1", "2026-11-09T20:00:00Z", "To Do", "Blocked"),
+                entry("2", "2026-11-10T08:00:00Z", "Blocked", "In Progress"),
+                entry("3", "2026-11-11T08:00:00Z", "In Progress", "Blocked"),
+                entry("4", "2026-11-12T08:00:00Z", "Blocked", "Ready To Release"),
+                entry("5", "2026-11-14T08:00:00Z", "Ready To Release", "Done"),
+            ],
+            "completed",
+        );
+        // Being blocked before any work is not the start.
+        assert_eq!(blocked.started_at(), at("2026-11-10T08:00:00Z"));
+        // Neither Jira's blocks nor one recorded in TeamBin push out the moves
+        // around them.
+        let (days, has_conflict) = fitting_days(
+            &blocked,
+            &[
+                local("blocked", "2026-11-11T12:00:00Z"),
+                local("completed", "2026-11-14T08:00:00Z"),
+            ],
+            "2026-11-10T08:00:00Z",
+            "2026-11-14T08:00:00Z",
+        );
+        assert_eq!(
+            days,
+            [
+                "09 blocked",
+                "10 in_progress",
+                "11 blocked",
+                "12 ready_for_deploy"
             ]
         );
         assert!(!has_conflict);

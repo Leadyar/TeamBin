@@ -778,8 +778,28 @@
   background: color-mix(in srgb, var(--surface-2) 86%, var(--surface) 14%);
 }
 
-.drawer-stage-track.drawer-stage-track-6 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+/* The five stages in order with the progress line under them, then Blocked and
+   Cancelled, which a task can reach from any stage. */
+@media (min-width: 861px) {
+  .drawer-stage-track.has-off-track {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .drawer-stage-track.has-off-track .drawer-stage-step {
+    grid-column: span 2;
+  }
+
+  .drawer-stage-track.has-off-track .drawer-stage-step:nth-last-child(-n + 2) {
+    grid-column: span 5;
+    justify-content: center;
+    min-height: 2.5rem;
+  }
+
+  .drawer-stage-track.has-off-track .drawer-stage-fill {
+    position: static;
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
 }
 
 .drawer-stage-step.is-draft {
@@ -929,7 +949,7 @@
 }
 
 @media (max-width: 860px) {
-  .drawer-stage-track.drawer-stage-track-6 {
+  .drawer-stage-track.has-off-track {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

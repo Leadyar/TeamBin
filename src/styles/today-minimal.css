@@ -1299,6 +1299,10 @@
   background: var(--blue);
 }
 
+:root :is(.daily-stage.task-board-stage, .widget-shell) .jira-issue-real-status.status-blocked .jira-status-dot {
+  background: var(--danger);
+}
+
 :root :is(.daily-stage.task-board-stage, .widget-shell) .jira-issue-real-status.status-completed .jira-status-dot {
   background: var(--success);
 }

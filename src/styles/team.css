@@ -1742,6 +1742,10 @@
   background: var(--warning);
 }
 
+.task-board-dot-blocked {
+  background: var(--danger);
+}
+
 .task-board-dot-planned {
   background: var(--muted);
 }

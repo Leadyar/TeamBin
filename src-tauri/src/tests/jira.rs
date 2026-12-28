@@ -1054,6 +1054,7 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
                 ("1", "In Progress", "in_progress"),
                 ("2", "Ready for Release", "ready_for_deploy"),
                 ("3", "Testing", "ready_for_qa"),
+                ("4", "Blocked", "blocked"),
             ]
             .map(|(id, name, status)| JiraStatusMappingInput {
                 jira_status_id: id.to_owned(),
@@ -1228,6 +1229,61 @@ async fn linked_task_gets_every_stage_from_the_jira_history_or_none() {
         result.tasks[0].start_at.as_deref(),
         Some("2026-10-01T12:00:00+00:00")
     );
+
+    // A mapped block holds the task until Jira moves the issue on.
+    let mut entries = vec![
+        entry("1", "2026-10-02T08:00:00.000+0000", "To Do", "In Progress"),
+        entry(
+            "2",
+            "2026-10-03T08:00:00.000+0000",
+            "In Progress",
+            "Ready for Release",
+        ),
+    ];
+    for (id, at, from, to, expected) in [
+        (
+            "6",
+            "2026-10-06T08:00:00.000+0000",
+            "Ready for Release",
+            "Blocked",
+            "blocked",
+        ),
+        (
+            "7",
+            "2026-10-07T08:00:00.000+0000",
+            "Blocked",
+            "In Progress",
+            "in_progress",
+        ),
+    ] {
+        entries.push(entry(id, at, from, to));
+        set_status(to);
+        set_history(serde_json::json!({ "histories": entries }));
+        let result = jira_sync::sync_linked_jira_tasks_with_client(
+            &pool,
+            &ws.id,
+            None,
+            &connection.id,
+            &client,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.tasks[0].execution_status, expected);
+        assert_eq!(
+            result.tasks[0].start_at.as_deref(),
+            Some("2026-10-01T12:00:00+00:00")
+        );
+        let last: (String, String) = sqlx::query_as(
+            "SELECT to_execution_status, substr(occurred_at, 1, 10) FROM task_events
+             WHERE task_instance_id = ? AND event_type = 'execution_status_changed'
+             ORDER BY julianday(occurred_at) DESC LIMIT 1",
+        )
+        .bind(&task.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(last, (expected.to_owned(), at[..10].to_owned()));
+    }
     pool.close().await;
 }
 

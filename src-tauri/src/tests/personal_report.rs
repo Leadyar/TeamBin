@@ -295,6 +295,76 @@ async fn saved_reports_from_before_the_rework_still_load() {
     assert_eq!(parsed.as_of, "");
 }
 
+/// Time a task was blocked is nobody's development time, and a task that is
+/// still blocked is listed as a blocker instead of as stalled work.
+#[tokio::test]
+async fn blocked_time_belongs_to_no_stage_and_a_blocked_task_is_a_blocker() {
+    let pool = temp_pool().await;
+    seed(&pool).await;
+    for (id, moves) in [
+        (
+            "was-blocked",
+            &[
+                ("in_progress", "2026-03-08T06:00:00Z"),
+                ("blocked", "2026-03-08T12:00:00Z"),
+                ("in_progress", "2026-03-10T12:00:00Z"),
+                ("completed", "2026-03-10T18:00:00Z"),
+            ][..],
+        ),
+        (
+            "is-blocked",
+            &[
+                ("in_progress", "2026-03-08T06:00:00Z"),
+                ("blocked", "2026-03-09T00:00:00Z"),
+            ][..],
+        ),
+    ] {
+        sqlx::query(
+            "INSERT INTO task_instances (id, workspace_id, template_id, assignee_ids, original_due_at, due_at, execution_status, created_at, updated_at)
+             VALUES (?, 'w', 'tpl', '[\"ana\"]', '2026-03-20T18:00:00+00:00', '2026-03-20T18:00:00+00:00', 'pending', '2026-03-08T00:00:00+00:00', '2026-03-08T00:00:00+00:00')",
+        )
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        for (status, at) in moves {
+            operations::task_transition_execution(
+                &pool,
+                TransitionTaskExecutionInput {
+                    workspace_id: "w".to_owned(),
+                    task_id: id.to_owned(),
+                    target_status: (*status).to_owned(),
+                    stages: vec![ExecutionStageTransition {
+                        status: (*status).to_owned(),
+                        occurred_at: (*at).to_owned(),
+                    }],
+                    cancellation_reason: None,
+                },
+            )
+            .await
+            .unwrap();
+        }
+    }
+
+    let analysis = report(&pool, "weekly", None).await;
+    let ana = &analysis.people[0];
+    let done = ana
+        .tasks
+        .iter()
+        .find(|t| t.task_id == "was-blocked")
+        .unwrap();
+    assert_eq!(done.dev_time_minutes, Some(12 * 60));
+    assert_eq!(done.total_time_minutes, Some(12 * 60));
+
+    let kinds: Vec<(&str, i64)> = ana
+        .blockers
+        .iter()
+        .filter(|b| b.task_id.as_deref() == Some("is-blocked"))
+        .map(|b| (b.kind.as_str(), b.age_minutes))
+        .collect();
+    assert_eq!(kinds, [("task_blocked", 5 * 24 * 60)]);
+}
+
 /// The whole path: a person moves a task through every status, testing sends
 /// it back once, and the report shows the time of each stage.
 #[tokio::test]

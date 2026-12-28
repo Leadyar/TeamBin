@@ -150,6 +150,7 @@ export function TodayView({
         saved === "in_progress" ||
         saved === "ready_for_qa" ||
         saved === "ready_for_deploy" ||
+        saved === "blocked" ||
         saved === "done" ||
         saved === "all"
       ) {
@@ -428,6 +429,11 @@ export function TodayView({
         label: t(($) => $.today.boardStages.ready_for_deploy),
         dotClass: "task-board-dot-ready-for-deploy",
       },
+      {
+        id: "blocked" as const,
+        label: t(($) => $.today.boardStages.blocked),
+        dotClass: "task-board-dot-blocked",
+      },
     ],
     [t],
   );
@@ -491,7 +497,8 @@ export function TodayView({
     activeStage === "open" ||
     activeStage === "in_progress" ||
     activeStage === "ready_for_qa" ||
-    activeStage === "ready_for_deploy";
+    activeStage === "ready_for_deploy" ||
+    activeStage === "blocked";
   const allReorderableIds = useMemo(
     () =>
       tasks

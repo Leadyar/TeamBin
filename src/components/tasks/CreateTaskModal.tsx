@@ -82,6 +82,7 @@ const INITIAL_STATUS_OPTIONS: Array<{
   { id: "in_progress", toneClass: "status-progress" },
   { id: "ready_for_qa", toneClass: "status-ready-for-qa" },
   { id: "ready_for_deploy", toneClass: "status-ready-for-deploy" },
+  { id: "blocked", toneClass: "status-blocked" },
   { id: "completed", toneClass: "status-completed" },
 ];
 
@@ -447,6 +448,8 @@ export function CreateTaskModal({
         return t(($) => $.badges.execution.ready_for_qa);
       case "ready_for_deploy":
         return t(($) => $.createTaskModal.statusDeployment);
+      case "blocked":
+        return t(($) => $.badges.execution.blocked);
       case "completed":
         return t(($) => $.createTaskModal.statusDone);
     }

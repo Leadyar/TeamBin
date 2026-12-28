@@ -18,6 +18,7 @@ export interface OperationalFlowMetricsProps {
   inProgressCount: number;
   readyForQaCount: number;
   readyForDeployCount: number;
+  blockedCount: number;
   postponedCount: number;
   postponedPercent: number;
   completedWeekCount: number;
@@ -36,6 +37,7 @@ export function OperationalFlowMetrics({
   inProgressCount,
   readyForQaCount,
   readyForDeployCount,
+  blockedCount,
   postponedCount,
   postponedPercent,
   completedWeekCount,
@@ -80,6 +82,7 @@ export function OperationalFlowMetrics({
           {readyForQaCount > 0 && ` · ${readyForQaCount} ${t(($) => $.badges.execution.ready_for_qa)}`}
           {readyForDeployCount > 0 &&
             ` · ${readyForDeployCount} ${t(($) => $.badges.execution.ready_for_deploy)}`}
+          {blockedCount > 0 && ` · ${blockedCount} ${t(($) => $.badges.execution.blocked)}`}
         </span>
       </div>
 

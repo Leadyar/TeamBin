@@ -143,6 +143,7 @@ export function TaskOverviewTab({
       in_progress: taskExecutionStatusTimestamp("in_progress", task, events),
       ready_for_qa: taskExecutionStatusTimestamp("ready_for_qa", task, events),
       ready_for_deploy: taskExecutionStatusTimestamp("ready_for_deploy", task, events),
+      blocked: taskExecutionStatusTimestamp("blocked", task, events),
       completed: taskExecutionStatusTimestamp("completed", task, events),
       cancelled: taskExecutionStatusTimestamp("cancelled", task, events),
     };
@@ -177,6 +178,7 @@ export function TaskOverviewTab({
 
   const allStageButtons: Array<{ status: TaskExecutionStatus; label: string; tone: string }> = [
     ...workflowStages,
+    { status: "blocked", label: t(($) => $.badges.execution.blocked), tone: "red" },
     {
       status: "cancelled",
       label: t(($) => $.badges.execution.cancelled),
@@ -185,6 +187,8 @@ export function TaskOverviewTab({
   ];
 
   const effectiveTarget = draftTarget ?? task.executionStatus;
+  // A blocked or cancelled task has left the normal order of the stages.
+  const isOffTrack = effectiveTarget === "blocked" || effectiveTarget === "cancelled";
   const effectiveIndex = workflowStages.findIndex((s) => s.status === effectiveTarget);
 
   return (
@@ -194,7 +198,7 @@ export function TaskOverviewTab({
         className={`drawer-card drawer-workflow-card ${
           isAllDone
             ? "is-done"
-            : isCancelled || task.verificationStatus === "rejected"
+            : isCancelled || task.executionStatus === "blocked" || task.verificationStatus === "rejected"
               ? "is-alert"
               : task.executionStatus === "in_progress"
                 ? "is-progress"
@@ -217,13 +221,13 @@ export function TaskOverviewTab({
             </div>
 
             <div
-              className={`drawer-stage-track drawer-stage-track-6 ${effectiveTarget === "cancelled" ? "is-cancelled" : ""}`}
+              className={`drawer-stage-track has-off-track ${effectiveTarget === "cancelled" ? "is-cancelled" : ""}`}
               role="group"
               aria-label={t(($) => $.drawer.executionStatus)}
             >
               <div
                 className={`drawer-stage-fill ${
-                  effectiveTarget === "cancelled"
+                  isOffTrack
                     ? "tone-red"
                     : effectiveTarget === "completed"
                       ? "tone-green"
@@ -237,18 +241,16 @@ export function TaskOverviewTab({
                 }`}
                 style={{
                   width:
-                    effectiveTarget === "cancelled"
+                    isOffTrack
                       ? "100%"
-                      : `${((effectiveIndex + 1) / allStageButtons.length) * 100}%`,
+                      : `${((effectiveIndex + 1) / workflowStages.length) * 100}%`,
                 }}
               />
               {allStageButtons.map(({ status, label, tone }, idx) => {
                 const isActive = task.executionStatus === status;
                 const isDraft = draftTarget === status;
                 const isPassed =
-                  status !== "cancelled" &&
-                  effectiveTarget !== "cancelled" &&
-                  (effectiveIndex > idx || (draftTarget === null && !isCancelled && workflowIndex > idx));
+                  !isOffTrack && (effectiveIndex > idx || (draftTarget === null && workflowIndex > idx));
                 const stageTimestamp = taskExecutionStatusTimestamp(status, task, events);
                 return (
                   <button

@@ -193,7 +193,7 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
   stat(t(($) => w($).stats.carriedOver), s.carriedOverCount);
   stat(
     t(($) => w($).stats.inProgress),
-    `${s.inProgressCount} · ${t(($) => w($).stats.readyForQa)}: ${s.readyForQaCount ?? 0} · ${t(($) => w($).stats.readyForDeploy)}: ${s.readyForDeployCount} · ${t(($) => w($).stats.pending)}: ${s.pendingCount}`,
+    `${s.inProgressCount} · ${t(($) => w($).stats.readyForQa)}: ${s.readyForQaCount ?? 0} · ${t(($) => w($).stats.readyForDeploy)}: ${s.readyForDeployCount} · ${t(($) => w($).stats.blocked)}: ${s.blockedCount ?? 0} · ${t(($) => w($).stats.pending)}: ${s.pendingCount}`,
   );
   stat(t(($) => w($).stats.overdue), s.overdueCount);
   stat(
@@ -353,6 +353,7 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
           t(($) => w($).stats.inProgress),
           t(($) => w($).stats.readyForQa),
           t(($) => w($).stats.readyForDeploy),
+          t(($) => w($).stats.blocked),
           t(($) => w($).columns.overdue),
         ],
         teamOrdered(report.currentByPerson).map((p) => [
@@ -362,6 +363,7 @@ export function weeklyReportMarkdown(report: WeeklyReport, context: WeeklyFormat
           p.inProgress,
           p.readyForQa ?? 0,
           p.readyForDeploy,
+          p.blocked ?? 0,
           p.overdue,
         ]),
       ),

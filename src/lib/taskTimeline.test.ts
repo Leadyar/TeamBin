@@ -21,4 +21,16 @@ describe("task execution status timestamps", () => {
       ]),
     ).toBe("2026-04-02T11:30:00Z");
   });
+
+  it("shows since when a task is blocked, and nothing once it is not", () => {
+    const blockedAgain = [
+      { toExecutionStatus: "blocked" as const, occurredAt: "2026-04-05T08:00:00Z" },
+      { toExecutionStatus: "blocked" as const, occurredAt: "2026-04-02T10:00:00Z" },
+      { toExecutionStatus: "in_progress" as const, occurredAt: "2026-04-03T08:00:00Z" },
+      { toExecutionStatus: null, occurredAt: "2026-04-05T09:00:00Z" },
+      { toExecutionStatus: "blocked" as const, occurredAt: "2026-04-06T08:00:00Z" },
+    ];
+    expect(taskExecutionStatusTimestamp("blocked", task, blockedAgain)).toBe("2026-04-05T08:00:00Z");
+    expect(taskExecutionStatusTimestamp("blocked", task, blockedAgain.slice(1, 3))).toBeNull();
+  });
 });

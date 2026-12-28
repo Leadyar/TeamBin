@@ -136,6 +136,7 @@ export function CreateTaskJiraSection({
                 { id: "in_progress", label: t(($) => $.drawer.filterInProgress), count: counts.in_progress },
                 { id: "ready_for_qa", label: t(($) => $.badges.execution.ready_for_qa), count: counts.ready_for_qa },
                 { id: "ready_for_deploy", label: t(($) => $.drawer.filterDeployment), count: counts.ready_for_deploy },
+                { id: "blocked", label: t(($) => $.badges.execution.blocked), count: counts.blocked },
                 { id: "completed", label: t(($) => $.drawer.filterDone), count: counts.completed },
               ]}
               activeFilter={statusFilter}

@@ -315,16 +315,18 @@ export function WeeklyReportView({
                 t(($) => $.analytics.weeklyReport.stats.inProgress),
                 t(($) => $.analytics.weeklyReport.stats.readyForQa),
                 t(($) => $.analytics.weeklyReport.stats.readyForDeploy),
+                t(($) => $.analytics.weeklyReport.stats.blocked),
                 t(($) => $.analytics.weeklyReport.columns.overdue),
               ]}
             >
-              {byTeam(report.currentByPerson, 6, (person) => (
+              {byTeam(report.currentByPerson, 7, (person) => (
                 <tr key={person.personId}>
                   <td>{person.name}</td>
                   <td>{person.pending}</td>
                   <td>{person.inProgress}</td>
                   <td>{person.readyForQa ?? 0}</td>
                   <td>{person.readyForDeploy}</td>
+                  <td>{person.blocked ?? 0}</td>
                   <td>{person.overdue}</td>
                 </tr>
               ))}

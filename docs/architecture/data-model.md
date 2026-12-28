@@ -44,9 +44,12 @@ The schema is defined only by the ordered SQLx migrations in
   planned date) moves only through `task_postpone`, which appends a
   `postponement_events` row. `deadline_at` is a separate hard deadline.
 - `execution_status`: `pending`, `in_progress`, `ready_for_qa`,
-  `ready_for_deploy` (shown as "Ready for release"), `completed`, `cancelled`.
+  `ready_for_deploy` (shown as "Ready for release"), `blocked`,
+  `completed`, `cancelled`.
   The two `ready_` statuses are optional checkpoints; `in_progress → completed`
   is also valid ([ADR 0017](../decisions/0017-ready-for-qa-status-and-stage-times.md)).
+  A task can become `blocked` from any stage and go on in any stage
+  ([ADR 0018](../decisions/0018-blocked-is-a-stored-status.md)).
 - `verification_status`: `unverified`, `approved`, `rejected`.
 - Every task gets a `created` event; status changes and postponements append
   `task_events`. Rework adds new entries and keeps the earlier ones. Only a
@@ -151,7 +154,7 @@ Report metrics share one set of definitions in
 - **Stage times** (`StageMinutes` in `analytics/metrics.rs`) are the working
   minutes between those status changes, and every report uses the same ones:
   waiting is `pending`, development is `in_progress`, testing is `ready_for_qa`,
-  and release is `ready_for_deploy`.
+  and release is `ready_for_deploy`. Time in `blocked` belongs to no stage.
   - Each stage sums all its rounds, so work that testing sends back counts as
     development again. The time a task was closed counts nowhere.
   - Development, testing, and release always add up to the time from start to
@@ -261,7 +264,7 @@ metadata and tombstones. Secret columns (`p2p_secret_key_hex`, `relay_token`,
 The 31 development migrations were combined into the baseline, which keeps the
 number of the last one
 ([ADR 0002](../decisions/0002-consolidated-baseline-migration.md)). The next
-migration is `0034`. From now on:
+migration is `0035`. From now on:
 
 1. Never edit an applied migration; add the next numbered file.
 2. Wrap data seeding in `suppress_triggers` so it does not pollute

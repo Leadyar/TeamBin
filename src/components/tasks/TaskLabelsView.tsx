@@ -7,7 +7,15 @@ import { PageHeader } from "../shared/PageHeader";
 
 type Props = { workspace: Workspace; labels: TaskLabel[]; tasks: TaskInstance[]; templates: TaskTemplate[]; onLabelsChanged: (labels: TaskLabel[]) => void; onTasksChanged: (tasks: TaskInstance[]) => void };
 
-const STATUSES: TaskInstance["executionStatus"][] = ["pending", "in_progress", "ready_for_deploy", "completed", "cancelled"];
+const STATUSES: TaskInstance["executionStatus"][] = [
+  "pending",
+  "in_progress",
+  "ready_for_qa",
+  "ready_for_deploy",
+  "blocked",
+  "completed",
+  "cancelled",
+];
 const DEFAULT_COLOR = "#2563eb";
 const dotStyle = (color: string) => ({ "--team-color": color }) as CSSProperties;
 

@@ -181,7 +181,8 @@ Reserve each specialized icon for one clear domain concept across the app:
 
 - **Execution Stages (`ExecutionStatusIcon`):** `pending` → `CircleDotIcon`,
   `in_progress` → `PlayIcon`, `ready_for_deploy` → `RocketIcon` (keep
-  `UploadIcon` strictly for file uploads), `completed` → `CheckCircleIcon`,
+  `UploadIcon` strictly for file uploads), `blocked` → `BanIcon`,
+  `completed` → `CheckCircleIcon`,
   `cancelled` → `XCircleIcon`.
 - **Time & Recurrence vs. Deferred:** `RepeatIcon` → recurring calendar events
   only; `SkipForwardIcon` (with `.rtl-flip`) → postponed/rescheduled due dates;

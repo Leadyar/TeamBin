@@ -17,6 +17,7 @@ import {
   ClockIcon,
   FlagIcon,
   JiraIcon,
+  BanIcon,
   ClipboardCheckIcon,
   RocketIcon,
   SkipForwardIcon,
@@ -221,6 +222,8 @@ export function CalendarMobileView({
                       <ClipboardCheckIcon size={13} />
                     ) : task.executionStatus === "ready_for_deploy" ? (
                       <RocketIcon size={13} />
+                    ) : task.executionStatus === "blocked" ? (
+                      <BanIcon size={13} />
                     ) : task.executionStatus === "cancelled" ? (
                       <XIcon size={13} />
                     ) : (

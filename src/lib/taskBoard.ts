@@ -14,6 +14,7 @@ export type TaskBoardStage =
   | "in_progress"
   | "ready_for_qa"
   | "ready_for_deploy"
+  | "blocked"
   | "planned"
   | "completed"
   | "cancelled"
@@ -26,6 +27,7 @@ const ACTIVE_BOARD_STAGES: ReadonlySet<TaskBoardStage> = new Set([
   "in_progress",
   "ready_for_qa",
   "ready_for_deploy",
+  "blocked",
 ]);
 
 export const TASK_BOARD_FILTERS: readonly TaskBoardFilter[] = [
@@ -34,6 +36,7 @@ export const TASK_BOARD_FILTERS: readonly TaskBoardFilter[] = [
   "in_progress",
   "ready_for_qa",
   "ready_for_deploy",
+  "blocked",
   "planned",
   "completed",
   "cancelled",
@@ -57,9 +60,13 @@ export function getTaskBoardStage(
     return completedKey === todayKey ? "completed" : "archived";
   }
   if (task.executionStatus === "cancelled") return "cancelled";
-  // Handoffs are date-independent: a task that waits for QA or release stays in
-  // that tab even when it is planned for later, so nobody overlooks it.
-  if (task.executionStatus === "ready_for_qa" || task.executionStatus === "ready_for_deploy") {
+  // Date-independent: a task that waits for QA or release, or that is blocked,
+  // stays in that tab even when it is planned for later, so nobody overlooks it.
+  if (
+    task.executionStatus === "ready_for_qa" ||
+    task.executionStatus === "ready_for_deploy" ||
+    task.executionStatus === "blocked"
+  ) {
     return task.executionStatus;
   }
 
@@ -95,6 +102,7 @@ export function countTaskBoardFilters(
     in_progress: 0,
     ready_for_qa: 0,
     ready_for_deploy: 0,
+    blocked: 0,
     planned: 0,
     completed: 0,
     cancelled: 0,
@@ -112,7 +120,13 @@ export function countTaskBoardFilters(
   return counts;
 }
 
-export type JiraBoardStage = "open" | "in_progress" | "ready_for_qa" | "ready_for_deploy" | "completed";
+export type JiraBoardStage =
+  | "open"
+  | "in_progress"
+  | "ready_for_qa"
+  | "ready_for_deploy"
+  | "blocked"
+  | "completed";
 
 export type JiraStageFilter = "all" | JiraBoardStage;
 
@@ -120,7 +134,7 @@ export type JiraStageFilter = "all" | JiraBoardStage;
 export function countJiraBoardStages(
   issues: readonly { status?: string | null }[],
 ): Record<JiraBoardStage, number> {
-  const counts = { open: 0, in_progress: 0, ready_for_qa: 0, ready_for_deploy: 0, completed: 0 };
+  const counts = { open: 0, in_progress: 0, ready_for_qa: 0, ready_for_deploy: 0, blocked: 0, completed: 0 };
   for (const issue of issues) counts[classifyJiraStatus(issue.status)] += 1;
   return counts;
 }
@@ -131,6 +145,8 @@ export function classifyJiraStatus(rawStatus?: string | null): JiraBoardStage {
   // Ready to Develop is the pre-work handoff state and maps to a pending
   // TeamBin task, represented by the open board stage.
   if (s === "ready to develop") return "open";
+  // Matches remote Jira data written in English or Persian; not UI text, so it stays out of the catalogs.
+  if (/\b(blocked|on hold)\b/.test(s) || s.includes("مسدود")) return "blocked";
   if (
     s === "deployment" ||
     s === "deploying" ||

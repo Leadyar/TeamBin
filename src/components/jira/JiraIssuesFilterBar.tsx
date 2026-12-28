@@ -119,6 +119,7 @@ export function JiraIssuesFilterBar({
         <option value="ready_for_deploy">
           {withCount(t(($) => $.integrations.filterDeploymentIssues), issueCounts.stages.ready_for_deploy)}
         </option>
+        <option value="blocked">{withCount(t(($) => $.badges.execution.blocked), issueCounts.stages.blocked)}</option>
         <option value="completed">{withCount(t(($) => $.integrations.filterDoneIssues), issueCounts.stages.completed)}</option>
       </select>
 

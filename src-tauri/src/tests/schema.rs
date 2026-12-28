@@ -108,7 +108,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(applied_count, 4);
+    assert_eq!(applied_count, 5);
 
     let max_version: i64 = sqlx::query_scalar(
         "SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1",
@@ -116,7 +116,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(max_version, 34);
+    assert_eq!(max_version, 35);
 
     let sync_device_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sync_device_state'",
@@ -350,7 +350,7 @@ async fn upgrading_from_the_baseline_keeps_meetings_and_their_status() {
 }
 
 #[tokio::test]
-async fn adding_the_qa_status_keeps_tasks_with_everything_that_refers_to_them() {
+async fn adding_statuses_keeps_tasks_with_everything_that_refers_to_them() {
     let temp_dir = TempDirGuard::new("test-upgrade-qa-status");
     let path = temp_dir.0.join("test.sqlite3");
     let pool = crate::state::open_sqlite_migration_pool(&path)
@@ -380,7 +380,13 @@ async fn adding_the_qa_status_keeps_tasks_with_everything_that_refers_to_them() 
          INSERT INTO follow_up_actions
              (id, workspace_id, task_instance_id, title, description, due_at, created_at,
               updated_at)
-         VALUES ('f', 'w', 'i', 'Ask', '', '2026-12-05', '2026-12-01', '2026-12-01');",
+         VALUES ('f', 'w', 'i', 'Ask', '', '2026-12-05', '2026-12-01', '2026-12-01');
+         INSERT INTO jira_connections (id, workspace_id, name, base_url, credential_ref, created_at)
+         VALUES ('c', 'w', 'Jira', 'https://jira.example.com', 'ref', '2026-12-01');
+         INSERT INTO jira_status_mappings
+             (id, connection_id, jira_status_id, jira_status_name, execution_status, created_at,
+              updated_at)
+         VALUES ('m', 'c', '7', 'Blocked', 'in_progress', '2026-12-01', '2026-12-01');",
     )
     .execute(&pool)
     .await
@@ -428,15 +434,30 @@ async fn adding_the_qa_status_keeps_tasks_with_everything_that_refers_to_them() 
         .unwrap();
     assert!(broken.is_empty());
 
-    // The new status is accepted, and the change is still announced to sync.
-    let queued = "SELECT COUNT(*) FROM sync_changelog WHERE table_name = 'task_instances'";
-    let queued_before: i64 = sqlx::query_scalar(queued).fetch_one(&pool).await.unwrap();
-    sqlx::query("UPDATE task_instances SET execution_status = 'ready_for_qa' WHERE id = 'i'")
+    // The user's mapping stays as it was, and can now be set to the new status.
+    let mapped: String =
+        sqlx::query_scalar("SELECT execution_status FROM jira_status_mappings WHERE id = 'm'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(mapped, "in_progress");
+    sqlx::query("UPDATE jira_status_mappings SET execution_status = 'blocked' WHERE id = 'm'")
         .execute(&pool)
         .await
         .unwrap();
+
+    // The new statuses are accepted, and changes are still announced to sync.
+    let queued = "SELECT COUNT(*) FROM sync_changelog WHERE table_name = 'task_instances'";
+    let queued_before: i64 = sqlx::query_scalar(queued).fetch_one(&pool).await.unwrap();
+    for status in ["ready_for_qa", "blocked"] {
+        sqlx::query("UPDATE task_instances SET execution_status = ? WHERE id = 'i'")
+            .bind(status)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
     let queued_after: i64 = sqlx::query_scalar(queued).fetch_one(&pool).await.unwrap();
-    assert_eq!(queued_after, queued_before + 1);
+    assert_eq!(queued_after, queued_before + 2);
     assert!(
         sqlx::query("UPDATE task_instances SET execution_status = 'testing' WHERE id = 'i'")
             .execute(&pool)

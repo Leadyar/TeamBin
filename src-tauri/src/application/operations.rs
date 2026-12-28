@@ -972,7 +972,7 @@ pub async fn quick_create_task(
         .map(|dt| dt.to_rfc3339());
     let execution_status = match input.execution_status.as_deref() {
         Some(status) => {
-            if stage_rank(status).is_none() {
+            if stage_rank(status).is_none() && status != "blocked" {
                 return Err(AppError::InvalidInput(format!(
                     "unsupported initial execution status: {status}"
                 )));
@@ -1010,6 +1010,11 @@ pub async fn quick_create_task(
     };
     let qa_at = checkpoint("ready_for_qa", input.qa_at.as_deref())?;
     let ready_at = checkpoint("ready_for_deploy", input.ready_at.as_deref())?;
+    // Nobody said since when, so a backdated task is blocked from now on.
+    let blocked_at = (execution_status == "blocked").then(|| match input.created_at {
+        None => created_at.clone(),
+        Some(_) => Utc::now().to_rfc3339(),
+    });
     let completed_at = match input.completed_at.as_deref() {
         _ if execution_status != "completed" => None,
         Some(raw) => Some(parse_due_at(raw)?.to_rfc3339()),
@@ -1021,6 +1026,7 @@ pub async fn quick_create_task(
         start_at.clone(),
         qa_at.clone(),
         ready_at.clone(),
+        blocked_at.clone(),
         completed_at.clone(),
     ];
     let mut previous_time = None;
@@ -1119,6 +1125,7 @@ pub async fn quick_create_task(
         ("in_progress", &start_at),
         ("ready_for_qa", &qa_at),
         ("ready_for_deploy", &ready_at),
+        ("blocked", &blocked_at),
         ("completed", &completed_at),
     ] {
         let Some(occurred_at) = occurred_at else {
@@ -1512,7 +1519,8 @@ pub async fn task_generate(
     Ok(generated)
 }
 
-/// The position of a status in the normal order of the work. Cancelled has none.
+/// The position of a status in the normal order of the work. Blocked and
+/// cancelled have none: a task can get there from any stage.
 pub(crate) fn stage_rank(status: &str) -> Option<usize> {
     [
         "pending",
@@ -1531,8 +1539,8 @@ fn is_active_stage(status: &str) -> bool {
 }
 
 /// Corrects when the task entered `status`: its first entry for a stage of the
-/// work, its last one for the final status. This is the entry the task shows
-/// as its start, ready, or completion time. Events are append-only, so the
+/// work, its last one for a block and the final status. This is the entry the
+/// task shows as its start, ready, blocked, or completion time. Events are append-only, so the
 /// entry is replaced. Returns false when there is none.
 async fn redate_status_event(
     tx: &mut Transaction<'_, Sqlite>,
@@ -1553,7 +1561,7 @@ async fn redate_status_event(
     .bind(status)
     .fetch_all(&mut **tx)
     .await?;
-    let entry = if matches!(status, "completed" | "cancelled") {
+    let entry = if matches!(status, "blocked" | "completed" | "cancelled") {
         entries.pop()
     } else {
         entries.into_iter().next()
@@ -1779,9 +1787,12 @@ pub async fn task_transition_execution(
         let occurred_iso = occurred_at.to_rfc3339();
         last_occurred_at = occurred_iso.clone();
 
-        // A stage the task already passed is a correction. Anything else is a
-        // new entry, also when rework brings the task to that stage again.
-        let passed = is_forward_or_edit && stage_rank(stage_status) <= current_rank;
+        // A stage the task already passed is a correction, and so is another
+        // time for a block that still holds. Anything else is a new entry,
+        // also when rework brings the task to that stage again.
+        let still_blocked = stage_status == "blocked" && task.execution_status == "blocked";
+        let passed =
+            still_blocked || (is_forward_or_edit && stage_rank(stage_status) <= current_rank);
         let redated = passed
             && redate_status_event(
                 &mut tx,

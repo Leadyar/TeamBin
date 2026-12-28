@@ -913,7 +913,7 @@ export function TaskDetailDrawer({
   }
 
   const workflowStages: Array<{
-    status: Exclude<TaskInstance["executionStatus"], "cancelled">;
+    status: Exclude<TaskInstance["executionStatus"], "blocked" | "cancelled">;
     label: string;
     tone: SemanticTone;
   }> = [
@@ -1068,7 +1068,7 @@ export function TaskDetailDrawer({
                 className={`priority-dot priority-dot-${task.importance}`}
                 title={t(($) => $.badges.importance[task.importance])}
               />
-              <span className={`drawer-hero-status tone-${isCancelled ? "red" : workflowStages[workflowIndex].tone}`}>
+              <span className={`drawer-hero-status tone-${workflowStages[workflowIndex]?.tone ?? "red"}`}>
                 <ExecutionStatusIcon status={task.executionStatus} size={12} />
                 {executionLabel}
               </span>

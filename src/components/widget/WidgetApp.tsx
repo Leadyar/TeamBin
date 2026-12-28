@@ -69,6 +69,9 @@ function windowLabelForMode(mode: WidgetMode): string {
   return "tray-popover";
 }
 
+const WIDGET_STAGES = ["open", "in_progress", "ready_for_qa", "ready_for_deploy", "blocked"] as const;
+type WidgetStage = (typeof WIDGET_STAGES)[number];
+
 export function WidgetApp({ mode }: { mode: WidgetMode }) {
   const { locale, calendarSystem, t } = useI18n();
   const [allWorkspaces, setAllWorkspaces] = useState<Workspace[]>([]);
@@ -87,12 +90,11 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
   const [calendarConnections, setCalendarConnections] = useState<CalendarConnection[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [now, setNow] = useState(() => new Date());
-  const [activeStage, setActiveStage] = useState<"open" | "in_progress" | "ready_for_qa" | "ready_for_deploy">(() => {
+  const [activeStage, setActiveStage] = useState<WidgetStage>(() => {
     try {
       const saved = localStorage.getItem("teambin.widgetActiveStage");
-      if (saved === "open" || saved === "in_progress" || saved === "ready_for_qa" || saved === "ready_for_deploy") {
-        return saved;
-      }
+      const stage = WIDGET_STAGES.find((id) => id === saved);
+      if (stage) return stage;
     } catch {
       // ignore
     }
@@ -323,6 +325,11 @@ export function WidgetApp({ mode }: { mode: WidgetMode }) {
         id: "ready_for_deploy" as const,
         label: t(($) => $.today.boardStages.ready_for_deploy),
         dotClass: "task-board-dot-ready-for-deploy",
+      },
+      {
+        id: "blocked" as const,
+        label: t(($) => $.today.boardStages.blocked),
+        dotClass: "task-board-dot-blocked",
       },
     ],
     [t],

@@ -101,6 +101,7 @@ export type TaskInstance = {
     | "in_progress"
     | "ready_for_qa"
     | "ready_for_deploy"
+    | "blocked"
     | "completed"
     | "cancelled";
   verificationStatus: "unverified" | "approved" | "rejected";
@@ -392,6 +393,7 @@ export type PersonalScorecard = {
 };
 
 export type PersonalBlockerKind =
+  | "task_blocked"
   | "stalled_in_progress"
   | "waiting_qa"
   | "waiting_deploy"
@@ -791,6 +793,8 @@ export type WeeklyPersonLoad = {
   /** Zero in reports saved before the Ready for QA status. */
   readyForQa?: number;
   readyForDeploy: number;
+  /** Absent in reports saved before the Blocked status. */
+  blocked?: number;
   overdue: number;
   taskIds: string[];
 };
@@ -880,6 +884,7 @@ export type WeeklySummary = {
   inProgressCount: number;
   readyForQaCount?: number;
   readyForDeployCount: number;
+  blockedCount?: number;
   overdueCount: number;
   postponedTaskCount: number;
   postponementCount: number;

@@ -326,6 +326,7 @@ export function JiraSettingsTab(props: JiraSettingsTabProps) {
                   <option value="in_progress">{t(($) => $.integrations.jiraTaskStatusInProgress)}</option>
                   <option value="ready_for_qa">{t(($) => $.badges.execution.ready_for_qa)}</option>
                   <option value="ready_for_deploy">{t(($) => $.integrations.jiraTaskStatusDeployment)}</option>
+                  <option value="blocked">{t(($) => $.badges.execution.blocked)}</option>
                   <option value="completed">{t(($) => $.integrations.jiraTaskStatusCompleted)}</option>
                   <option value="cancelled">{t(($) => $.integrations.jiraTaskStatusCancelled)}</option>
                 </select>

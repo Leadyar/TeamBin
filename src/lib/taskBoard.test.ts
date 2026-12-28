@@ -89,14 +89,16 @@ describe("task board stage derivation", () => {
       task("completed", "2026-04-02T17:00:00Z"), // completed today
       task("completed", "2026-04-01T17:00:00Z"), // archived
       task("cancelled", "2026-04-02T17:00:00Z"),
+      task("blocked", "2026-04-02T17:00:00Z"),
     ];
 
     expect(countTaskBoardFilters(tasks, "UTC", today)).toEqual({
-      all: 2,
+      all: 3,
       open: 1,
       in_progress: 1,
       ready_for_qa: 0,
       ready_for_deploy: 0,
+      blocked: 1,
       planned: 1,
       completed: 1,
       archived: 1,
@@ -112,6 +114,14 @@ describe("task board stage derivation", () => {
     expect(getTaskBoardStage(task("ready_for_deploy", "2026-04-10T17:00:00Z"), "UTC", today)).toBe("ready_for_deploy");
   });
 
+  it("keeps a blocked task in Blocked, also when it is planned for later", () => {
+    const later = task("blocked", "2026-04-10T17:00:00Z");
+    expect(getTaskBoardStage(later, "UTC", today)).toBe("blocked");
+    expect(isTaskInBoardFilter(later, "blocked", "UTC", today)).toBe(true);
+    expect(isTaskInBoardFilter(later, "in_progress", "UTC", today)).toBe(false);
+    expect(isTaskInBoardFilter(later, "all", "UTC", today)).toBe(true);
+  });
+
   it("classifies Jira issue statuses into board stages accurately", () => {
     expect(classifyJiraStatus("To Do")).toBe("open");
     expect(classifyJiraStatus("Open")).toBe("open");
@@ -124,6 +134,8 @@ describe("task board stage derivation", () => {
     expect(classifyJiraStatus("Ready To Test (Stage)")).toBe("ready_for_qa");
     expect(classifyJiraStatus("Ready To Release")).toBe("ready_for_deploy");
     expect(classifyJiraStatus("Latest")).toBe("open");
+    expect(classifyJiraStatus("Blocked")).toBe("blocked");
+    expect(classifyJiraStatus("On Hold")).toBe("blocked");
     expect(classifyJiraStatus("Deployment")).toBe("ready_for_deploy");
     expect(classifyJiraStatus("Done")).toBe("completed");
     expect(classifyJiraStatus("Closed")).toBe("completed");

@@ -450,6 +450,10 @@
   color: var(--warning);
 }
 
+.compact-status-icon.step-blocked {
+  color: var(--danger);
+}
+
 .compact-status-icon.step-done {
   color: var(--success);
 }

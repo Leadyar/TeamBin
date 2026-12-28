@@ -12,6 +12,8 @@ pub const PENDING: &str = "pending";
 pub const IN_PROGRESS: &str = "in_progress";
 pub const READY_FOR_QA: &str = "ready_for_qa";
 pub const READY_FOR_DEPLOY: &str = "ready_for_deploy";
+/// Cannot go on, from any stage. Not active work: the time belongs to no stage.
+pub const BLOCKED: &str = "blocked";
 pub const COMPLETED: &str = "completed";
 pub const CANCELLED: &str = "cancelled";
 

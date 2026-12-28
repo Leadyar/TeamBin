@@ -220,5 +220,6 @@
 :root .lb-status.is-ready_for_qa { --st: var(--purple-text); --st-soft: var(--purple-soft); }
 
 :root .lb-status.is-ready_for_deploy { --st: var(--warning-text); --st-soft: var(--warning-soft); }
+:root .lb-status.is-blocked { --st: var(--danger-text); --st-soft: var(--danger-soft); }
 :root .lb-status.is-completed { --st: var(--success-text); --st-soft: var(--success-soft); }
 :root .lb-status.is-cancelled { --st: var(--muted); text-decoration: line-through; }
