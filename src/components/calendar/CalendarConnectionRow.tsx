@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { CalendarConnection } from "../../lib/tauri/calendars";
 import { formatInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
+import { CalendarConnectionDiagnostics } from "./CalendarConnectionDiagnostics";
 import { AlertIcon, EditIcon, RefreshIcon, TrashIcon, UploadIcon } from "../shared/Icons";
 
 export interface CalendarConnectionRowProps {
@@ -139,6 +140,14 @@ export function CalendarConnectionRow({
           <span className="sx-switch-track" aria-hidden="true" />
         </label>
       </div>
+
+      <CalendarConnectionDiagnostics
+        workspaceId={conn.workspaceId}
+        connectionId={conn.id}
+        workspaceTimezone={workspaceTimezone}
+        // A finished sync, here or automatic, and an edited connection.
+        refresh={`${isBusy}|${conn.lastSyncedAt}|${conn.provider}|${conn.calendarUrl}`}
+      />
 
       {isImporting && (
         <div className="cal-conn-import">

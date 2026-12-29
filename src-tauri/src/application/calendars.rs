@@ -15,9 +15,9 @@ use crate::domain::types::{
 };
 use crate::domain::{parse_due_at, required};
 use crate::error::AppError;
-use crate::infrastructure::activesync_calendar::device_type;
+use crate::infrastructure::activesync_calendar::{self, device_type};
 use crate::infrastructure::calendars::{
-    normalize_calendar_source, parse_auth_credentials, parse_ics_events_within_window,
+    normalize_calendar_source, parse_auth_credentials, parse_ics_events_within_window, user_agents,
     CalendarClient, HttpCalendarClient, ParsedCalendarEvent,
 };
 use crate::infrastructure::credentials::CredentialStore;
@@ -618,7 +618,48 @@ async fn upsert_parsed_events(
     })
 }
 
+/// Syncs a connection and remembers why it failed, until a sync succeeds.
 pub async fn calendar_connection_sync_with_client(
+    pool: &SqlitePool,
+    creds: &dyn CredentialStore,
+    client: &dyn CalendarClient,
+    input: CalendarConnectionInput,
+) -> Result<CalendarSyncResult, AppError> {
+    let connection_id = input.connection_id.clone();
+    let workspace_id = input.workspace_id.clone();
+    let result = sync_connection(pool, creds, client, input).await;
+    let recorded = match &result {
+        Ok(_) => {
+            sqlx::query("DELETE FROM calendar_sync_errors WHERE connection_id = ?")
+                .bind(&connection_id)
+                .execute(pool)
+                .await
+        }
+        // A connection that is gone or turned off was not synced at all.
+        Err(error) => {
+            sqlx::query(
+                "INSERT INTO calendar_sync_errors (connection_id, error_json, failed_at)
+                 SELECT id, ?, ? FROM calendar_connections
+                 WHERE id = ? AND workspace_id = ? AND is_active = 1
+                 ON CONFLICT(connection_id) DO UPDATE
+                 SET error_json = excluded.error_json, failed_at = excluded.failed_at",
+            )
+            .bind(serde_json::to_string(error).unwrap_or_default())
+            .bind(Utc::now().to_rfc3339())
+            .bind(&connection_id)
+            .bind(&workspace_id)
+            .execute(pool)
+            .await
+        }
+    };
+    // The outcome of the sync matters more than its record.
+    if let Err(error) = recorded {
+        eprintln!("calendar sync outcome was not recorded: {error}");
+    }
+    result
+}
+
+async fn sync_connection(
     pool: &SqlitePool,
     creds: &dyn CredentialStore,
     client: &dyn CalendarClient,
@@ -791,6 +832,71 @@ pub(crate) async fn local_device_seed(pool: &SqlitePool) -> Option<String> {
         .await
         .ok()
         .flatten()
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarSyncFailure {
+    /// A serialized [`AppError`].
+    pub error: serde_json::Value,
+    pub failed_at: String,
+}
+
+/// What the mail server sees of this app, and why the last sync failed.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CalendarDiagnostics {
+    /// Exchange ActiveSync only.
+    pub device_id: Option<String>,
+    pub device_type: Option<&'static str>,
+    /// In the order they are tried.
+    pub user_agents: Vec<&'static str>,
+    pub last_error: Option<CalendarSyncFailure>,
+}
+
+pub async fn calendar_connection_diagnostics(
+    pool: &SqlitePool,
+    creds: &dyn CredentialStore,
+    input: CalendarConnectionInput,
+) -> Result<CalendarDiagnostics, AppError> {
+    let (provider, calendar_url): (String, String) = sqlx::query_as(
+        "SELECT provider, calendar_url FROM calendar_connections WHERE id = ? AND workspace_id = ?",
+    )
+    .bind(&input.connection_id)
+    .bind(&input.workspace_id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or_else(|| AppError::not_found("calendar connection", &input.connection_id))?;
+    let last_error = sqlx::query_as::<_, (String, String)>(
+        "SELECT error_json, failed_at FROM calendar_sync_errors WHERE connection_id = ?",
+    )
+    .bind(&input.connection_id)
+    .fetch_optional(pool)
+    .await?
+    .map(|(error, failed_at)| CalendarSyncFailure {
+        error: serde_json::from_str(&error).unwrap_or_default(),
+        failed_at,
+    });
+    let (mut device_id, mut device_type) = (None, None);
+    if provider == "activesync" {
+        device_type = Some(stored_device_type(pool, Some(&input.connection_id)).await);
+        if let (Some(seed), Some(username)) = (
+            local_device_seed(pool).await,
+            calendar_connection_username(pool, creds, input).await?,
+        ) {
+            device_id = Some(activesync_calendar::device_id(
+                &seed,
+                &calendar_url,
+                &username,
+            ));
+        }
+    }
+    Ok(CalendarDiagnostics {
+        device_id,
+        device_type,
+        user_agents: user_agents(&provider, &calendar_url),
+        last_error,
+    })
 }
 
 /// The sign-in name of a saved connection, so the edit form can show it. The password is never returned.

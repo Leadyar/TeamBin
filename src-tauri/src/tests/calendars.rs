@@ -428,3 +428,73 @@ async fn meetings_imported_from_a_file_are_not_cancelled_by_a_sync() {
     calendar.sync(true, Vec::new()).await;
     assert_eq!(calendar.status("from-file").await, "skipped");
 }
+
+#[tokio::test]
+async fn diagnostics_keep_the_last_sync_error_until_a_sync_succeeds() {
+    let pool = temp_pool().await;
+    let creds = MemoryCredentialStore::default();
+    let workspace_id = workspace_id(&pool).await;
+    sqlx::query(
+        "INSERT OR REPLACE INTO sync_device_state (id, device_id, device_name, platform, created_at)
+         VALUES (1, 'seed', 'Mac', 'macos', '2026-12-29T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let connection = calendars::calendar_connection_create(
+        &pool,
+        &creds,
+        CreateCalendarConnectionInput {
+            workspace_id: workspace_id.clone(),
+            name: "Work".to_owned(),
+            provider: "activesync".to_owned(),
+            calendar_url: "mail.company.com".to_owned(),
+            token: None,
+            username: Some("CORP\\jane".to_owned()),
+            password: Some("hunter2".to_owned()),
+            color: None,
+            is_active: None,
+        },
+    )
+    .await
+    .unwrap();
+    let input = || CalendarConnectionInput {
+        workspace_id: workspace_id.clone(),
+        connection_id: connection.id.clone(),
+    };
+    let diagnostics = || calendars::calendar_connection_diagnostics(&pool, &creds, input());
+    let sync = |outcome| {
+        let client = FakeClient::new(outcome);
+        let (pool, creds, input) = (&pool, &creds, input());
+        async move { calendars::calendar_connection_sync_with_client(pool, creds, &client, input).await }
+    };
+
+    let before = diagnostics().await.unwrap();
+    assert!(before.last_error.is_none());
+    assert_eq!(before.device_id.map(|id| id.len()), Some(32));
+    assert_eq!(before.device_type, Some("TeamBin"));
+    assert_eq!(
+        before.user_agents,
+        ["TeamBin/0.1", "Apple-iPhone15C2/2105.77"]
+    );
+
+    let blocked = CalendarSyncError::FirewallBlocked("Attack ID: 20000008".to_owned());
+    assert!(sync(Err(blocked)).await.is_err());
+    let failed = diagnostics().await.unwrap();
+    let shown = serde_json::to_value(&failed).unwrap();
+    let message = shown["lastError"]["error"]["message"].as_str().unwrap();
+    assert!(message.contains("Attack ID: 20000008"), "{message}");
+    assert!(!shown.to_string().contains("hunter2"));
+
+    sync(Ok(CalendarFetch::default())).await.unwrap();
+    assert!(diagnostics().await.unwrap().last_error.is_none());
+
+    // The error stays on this computer.
+    let synced: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sync_changelog WHERE table_name = 'calendar_sync_errors'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(synced, 0);
+}

@@ -821,6 +821,13 @@
     "providerActiveSyncShort": "Corporate account (Exchange ActiveSync)",
     "providerActiveSyncDesc": "The same connection phone mail apps (Gmail, iPhone Mail) use for an Exchange account — try this when the Exchange option is blocked",
     "calendarIcsHelp": "Paste the published calendar link (iCal / Webcal / .ics). webcal:// links are fetched over https.",
+    "diagnostics": {
+      "title": "Connection details",
+      "deviceId": "Device ID",
+      "deviceType": "Device type",
+      "userAgent": "User agent",
+      "lastError": "Last sync failed: {{time}}"
+    },
     "syncOverdueLabel": "Out of periodic sync",
     "syncOverdueTooltip": "Elapsed time exceeded auto-sync interval. Click to sync now.",
     "syncOverdueBtnTooltip": "Sync is overdue — click to refresh",

@@ -378,10 +378,6 @@ export function TaskRow({
                   {t(($) => $.badges.execution.cancelled)}
                 </span>
               )}
-
-              {/* Compact mode drops the overflow menu: clicking the whole card does the same thing */}
-              {attention && <span className={`task-attention is-${attention.tone}`}>{attention.label}</span>}
-
               {!compact && (
                 <div className="task-more-menu-wrap" ref={menuRef}>
                   <button

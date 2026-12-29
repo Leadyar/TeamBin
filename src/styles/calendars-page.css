@@ -77,6 +77,53 @@
   color: var(--danger-text);
 }
 
+:root .cal-page .cal-conn-diagnostics {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-inline-start: calc(0.625rem + var(--space-3));
+  font-size: var(--text-xs);
+}
+
+:root .cal-page .cal-conn-error {
+  display: grid;
+  gap: 0.25rem;
+}
+
+:root .cal-page .cal-conn-error strong {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+:root .cal-page .cal-conn-diagnostics :is(p, code) {
+  margin: 0;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+:root .cal-page .cal-conn-diagnostics summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+:root .cal-page .cal-conn-diagnostics dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+
+:root .cal-page .cal-conn-diagnostics dt {
+  color: var(--muted);
+}
+
+:root .cal-page .cal-conn-diagnostics dd {
+  margin: 0.15rem 0 0;
+}
+
 :root .cal-page .cal-conn-import {
   display: grid;
   flex-basis: 100%;

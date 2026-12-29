@@ -382,6 +382,7 @@ pub fn run() {
             commands::calendars::calendar_connection_sync,
             commands::calendars::calendar_connection_test,
             commands::calendars::calendar_connection_username,
+            commands::calendars::calendar_connection_diagnostics,
             commands::calendars::calendar_import_ics,
             commands::mail::mail_accounts,
             commands::mail::mail_inbox,

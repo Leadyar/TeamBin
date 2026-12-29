@@ -429,11 +429,26 @@ pub fn parse_ews_calendar_events(
 
 const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 const CLIENT_USER_AGENT: &str = "TeamBin/0.1 (calendar sync)";
+const ICS_USER_AGENTS: [&str; 2] = [BROWSER_USER_AGENT, CLIENT_USER_AGENT];
+const EWS_USER_AGENTS: [&str; 2] = [CLIENT_USER_AGENT, BROWSER_USER_AGENT];
+
+/// The user agents a sync sends, in the order they are tried. IMAP has none.
+pub fn user_agents(provider: &str, calendar_url: &str) -> Vec<&'static str> {
+    match provider {
+        "ics" | "caldav" if calendar_url != "local://ics" => ICS_USER_AGENTS.to_vec(),
+        "exchange" => EWS_USER_AGENTS.to_vec(),
+        "activesync" => super::activesync_calendar::USER_AGENTS.to_vec(),
+        _ => Vec::new(),
+    }
+}
 
 /// Pulls a human-readable reason out of an HTTP error body: a SOAP/EWS fault when
 /// there is one, otherwise the first part of the page text with markup removed.
 pub fn extract_error_reason(body: &str) -> String {
     if let Some(reason) = ews_error_reason(body) {
+        return reason;
+    }
+    if let Some(reason) = firewall_error_reason(body) {
         return reason;
     }
     let head: String = body.chars().take(20_000).collect();
@@ -534,6 +549,31 @@ pub(crate) fn describe_auth_challenge(headers: &reqwest::header::HeaderMap) -> S
 /// Block pages from web application firewalls (FortiWeb) in front of the mail server.
 pub(crate) fn looks_like_firewall_block(body: &str) -> bool {
     body.contains("Web Page Blocked") || body.contains("Attack ID:") || body.contains("fgd_icon")
+}
+
+/// Pulls the Attack ID and Message ID from a FortiWeb block page even when an inline
+/// base64 image in `<style>` pushes the notice past the generic HTML scan window.
+fn firewall_error_reason(body: &str) -> Option<String> {
+    if !looks_like_firewall_block(body) {
+        return None;
+    }
+    let field = |label: &str| {
+        let start = body.find(label)? + label.len();
+        let value: String = body[start..]
+            .chars()
+            .skip_while(|c| c.is_whitespace())
+            .take_while(|c| !c.is_whitespace() && *c != '<')
+            .collect();
+        (!value.is_empty()).then_some(value)
+    };
+    let mut parts = Vec::new();
+    if let Some(attack_id) = field("Attack ID:") {
+        parts.push(format!("Attack ID: {attack_id}"));
+    }
+    if let Some(message_id) = field("Message ID:") {
+        parts.push(format!("Message ID: {message_id}"));
+    }
+    (!parts.is_empty()).then(|| format!("Web Page Blocked ({})", parts.join(", ")))
 }
 
 async fn send_calendar_with_retry<F>(
@@ -645,8 +685,7 @@ impl CalendarClient for HttpCalendarClient {
                         attempts
                             .push((format!("{base_url}{sep}layout=premium"), BROWSER_USER_AGENT));
                     }
-                    attempts.push((base_url.clone(), BROWSER_USER_AGENT));
-                    attempts.push((base_url.clone(), CLIENT_USER_AGENT));
+                    attempts.extend(ICS_USER_AGENTS.map(|agent| (base_url.clone(), agent)));
 
                     let mut first_error: Option<CalendarSyncError> = None;
                     let mut other_statuses: Vec<String> = Vec::new();
@@ -760,7 +799,7 @@ impl CalendarClient for HttpCalendarClient {
                     // EWS clients normally identify themselves honestly; try that first and fall back
                     // to the browser identity this app used before.
                     let mut result = Err(CalendarSyncError::InvalidSource);
-                    for user_agent in [CLIENT_USER_AGENT, BROWSER_USER_AGENT] {
+                    for user_agent in EWS_USER_AGENTS {
                         result = send_calendar_with_retry(
                             || {
                                 self.http
@@ -2074,6 +2113,18 @@ END:VCALENDAR\r\n";
                 "<html><body><h1>Server   Error</h1><p>Try later</p></body></html>"
             ),
             "Server Error Try later"
+        );
+    }
+
+    #[test]
+    fn fortiweb_block_page_reports_attack_and_message_ids_past_large_style_block() {
+        let padding = "A".repeat(35_000);
+        let body = format!(
+            "<html><head><style>.header {{ background: url(data:image/png;base64,{padding}); }}</style><title>The URL you requested has been blocked</title></head><body><h3>Web Page Blocked!</h3><p>URL: mail.example.com/auth/login<br/>Attack ID: 20000001<br/>Message ID: 000765607223</p></body></html>"
+        );
+        assert_eq!(
+            extract_error_reason(&body),
+            "Web Page Blocked (Attack ID: 20000001, Message ID: 000765607223)"
         );
     }
 

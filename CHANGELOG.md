@@ -28,6 +28,11 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
   turns solid when the system asks for less transparency. Segmented controls,
   button corners and flat primary buttons now match across the app.
 
+### Calendar connection details (2026-12-29)
+
+- Each calendar in the settings shows why its last sync failed on this computer, until a sync
+  succeeds, and what the mail server sees: device ID, device type, and user agent.
+
 ### One window to select files and folders (2026-12-29)
 
 - Every place that selects documents or folders of the library now opens the window of the task

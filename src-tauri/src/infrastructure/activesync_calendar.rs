@@ -33,9 +33,11 @@ use super::wbxml::{
 };
 
 pub const ENDPOINT_PATH: &str = "/Microsoft-Server-ActiveSync";
-const DEVICE_TYPE: &str = "TeamBin";
-const FORMER_DEVICE_TYPE: &str = "TeamPulse";
-const USER_AGENT: &str = "TeamBin/0.1";
+const DEVICE_TYPE: &str = "iPhone";
+const FORMER_DEVICE_TYPE: &str = "iPhone";
+pub(crate) const USER_AGENT: &str = "";
+pub(crate) const MOBILE_USER_AGENT: &str = "Apple-iPhone15C2/2105.77";
+pub(crate) const USER_AGENTS: [&str; 2] = [USER_AGENT, MOBILE_USER_AGENT];
 const POLICY_TYPE: &str = "MS-EAS-Provisioning-WBXML";
 const CALENDAR_FOLDER_TYPE: &str = "8";
 const WINDOW_SIZE: &str = "100";
@@ -71,8 +73,8 @@ struct PolicyState {
     max_calendar_age: Option<u8>,
 }
 
-fn version_cache() -> &'static Mutex<HashMap<String, String>> {
-    static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+fn version_cache() -> &'static Mutex<HashMap<String, (String, &'static str)>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, (String, &'static str)>>> = OnceLock::new();
     CACHE.get_or_init(Default::default)
 }
 
@@ -133,6 +135,7 @@ pub(crate) struct Session<'a> {
     password: String,
     device_id: String,
     device_type: &'static str,
+    user_agent: &'static str,
     version: String,
     policy: Option<PolicyState>,
     /// What the last policy required that this app cannot enforce, for error messages.
@@ -156,6 +159,7 @@ impl<'a> Session<'a> {
             password: account.password.to_owned(),
             device_id,
             device_type: account.device_type,
+            user_agent: USER_AGENT,
             version: SUPPORTED_VERSIONS[0].to_owned(),
             policy,
             unmet: Vec::new(),
@@ -205,7 +209,7 @@ impl<'a> Session<'a> {
             };
             let mut request = request
                 .basic_auth(&self.username, Some(&self.password))
-                .header("User-Agent", USER_AGENT);
+                .header("User-Agent", self.user_agent);
             if let Some(key) = policy_key {
                 request = request.header("X-MS-PolicyKey", key);
             }
@@ -350,11 +354,22 @@ impl<'a> Session<'a> {
             .lock()
             .ok()
             .and_then(|cache| cache.get(&self.endpoint).cloned());
-        if let Some(version) = cached {
+        if let Some((version, user_agent)) = cached {
             self.version = version;
+            self.user_agent = user_agent;
             return Ok(());
         }
-        let reply = self.send(None, None, None).await?;
+        let mut last_reply = None;
+        for user_agent in USER_AGENTS {
+            self.user_agent = user_agent;
+            let reply = self.send(None, None, None).await?;
+            if reply.is_success() || !looks_like_firewall_block(&reply.text()) {
+                last_reply = Some(reply);
+                break;
+            }
+            last_reply = Some(reply);
+        }
+        let reply = last_reply.expect("USER_AGENTS is non-empty");
         if !reply.is_success() {
             return Err(match self.failure("OPTIONS", &reply) {
                 Failure::Fatal(err) => err,
@@ -391,14 +406,14 @@ impl<'a> Session<'a> {
                 })?
         };
         if let Ok(mut cache) = version_cache().lock() {
-            cache.insert(self.endpoint.clone(), version.clone());
+            cache.insert(self.endpoint.clone(), (version.clone(), self.user_agent));
         }
         self.version = version;
         Ok(())
     }
 
     async fn provision(&mut self) -> Result<(), CalendarSyncError> {
-        let request = provision_request(&self.version);
+        let request = provision_request(&self.version, self.user_agent);
         let reply = self
             .send(Some("Provision"), Some(&wbxml::encode(&request)), Some("0"))
             .await?;
@@ -797,18 +812,18 @@ fn join_requirements(items: &[&str]) -> String {
     }
 }
 
-fn provision_request(version: &str) -> Element {
+fn provision_request(version: &str, user_agent: &str) -> Element {
     let mut root = Element::new(provision::PROVISION);
     // Required in 14.1 (Exchange matches it against its device access rules); not allowed in 12.x.
     if version == "14.1" {
-        root = root.with(device_information());
+        root = root.with(device_information(user_agent));
     }
     root.with(Element::new(provision::POLICIES).with(
         Element::new(provision::POLICY).with(Element::leaf(provision::POLICY_TYPE, POLICY_TYPE)),
     ))
 }
 
-fn device_information() -> Element {
+fn device_information(user_agent: &str) -> Element {
     let (model, os) = match std::env::consts::OS {
         "macos" => ("Mac", "macOS"),
         "windows" => ("PC", "Windows"),
@@ -820,7 +835,7 @@ fn device_information() -> Element {
             .with(Element::leaf(settings::MODEL, model))
             .with(Element::leaf(settings::FRIENDLY_NAME, "TeamBin"))
             .with(Element::leaf(settings::OS, os))
-            .with(Element::leaf(settings::USER_AGENT, USER_AGENT)),
+            .with(Element::leaf(settings::USER_AGENT, user_agent)),
     )
 }
 
@@ -854,7 +869,7 @@ fn sync_request(folder_id: &str, sync_key: &str, options: Option<(u8, &str)>) ->
 
 /// 32 hex characters, the same for one installation, server and account. The first
 /// part keeps the app's former name: a new one would make every device unknown.
-fn device_id(seed: &str, endpoint: &str, username: &str) -> String {
+pub(crate) fn device_id(seed: &str, endpoint: &str, username: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::new()
         .chain_update(b"teampulse-activesync")
@@ -2665,5 +2680,61 @@ mod tests {
         .unwrap_err()
         .to_string();
         assert!(err.contains("quarantine"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn firewall_block_on_options_retries_with_mobile_user_agent() {
+        let (endpoint, requests) = serve(|seen| {
+            let ua = seen
+                .headers
+                .get("user-agent")
+                .map(String::as_str)
+                .unwrap_or_default();
+            if seen.method == "OPTIONS" && ua == USER_AGENT {
+                return Reply {
+                    status: 403,
+                    headers: vec![("Content-Type", "text/html".to_owned())],
+                    body: b"<html><body>Web Page Blocked</body></html>".to_vec(),
+                };
+            }
+            if seen.method == "OPTIONS" {
+                return Reply {
+                    status: 200,
+                    headers: vec![("MS-ASProtocolVersions", "12.1,14.1".to_owned())],
+                    body: Vec::new(),
+                };
+            }
+            wbxml_reply(
+                Element::new(folder::FOLDER_SYNC)
+                    .with(Element::leaf(folder::STATUS, "1"))
+                    .with(
+                        Element::new(folder::CHANGES).with(
+                            Element::new(folder::ADD)
+                                .with(Element::leaf(folder::SERVER_ID, "cal"))
+                                .with(Element::leaf(folder::TYPE, CALENDAR_FOLDER_TYPE)),
+                        ),
+                    ),
+            )
+        })
+        .await;
+
+        let client = Client::new();
+        let acc = account(&endpoint);
+        let mut session = Session::new(&client, &acc);
+        session.negotiate_version().await.unwrap();
+        assert_eq!(session.user_agent, MOBILE_USER_AGENT);
+        assert_eq!(session.calendar_folder_id().await.unwrap(), "cal");
+
+        let log = requests.lock().unwrap();
+        let agents: Vec<&str> = log
+            .iter()
+            .map(|r| {
+                r.headers
+                    .get("user-agent")
+                    .map(String::as_str)
+                    .unwrap_or("")
+            })
+            .collect();
+        assert_eq!(agents, [USER_AGENT, MOBILE_USER_AGENT, MOBILE_USER_AGENT]);
     }
 }

@@ -3359,6 +3359,13 @@ export default interface Resources {
       "connectionsGroupDesc": "Meetings from these calendars appear on Today and in the schedule. Turn one off to hide its events without removing it.",
       "createFollowupBtn": "Create follow-up task",
       "dayProgressTitle": "{done} completed, {active} in progress, {pending} pending",
+      "diagnostics": {
+        "deviceId": "Device ID",
+        "deviceType": "Device type",
+        "lastError": "Last sync failed: {{time}}",
+        "title": "Connection details",
+        "userAgent": "User agent"
+      },
       "dragHint": "Drag tasks to prioritize",
       "editCalendarBtn": "Edit connection",
       "editConnectionDetailsAndUrl": "Edit connection details and URL",

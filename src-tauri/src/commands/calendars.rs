@@ -120,6 +120,15 @@ pub async fn calendar_connection_username(
 }
 
 #[tauri::command]
+pub async fn calendar_connection_diagnostics(
+    state: State<'_, AppState>,
+    input: CalendarConnectionInput,
+) -> Result<calendars::CalendarDiagnostics, AppError> {
+    let pool = state.pool().await;
+    calendars::calendar_connection_diagnostics(&pool, state.credential_store.as_ref(), input).await
+}
+
+#[tauri::command]
 pub async fn calendar_import_ics(
     app: AppHandle,
     state: State<'_, AppState>,

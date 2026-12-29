@@ -154,6 +154,21 @@ export function getCalendarConnectionUsername(
   });
 }
 
+/** What the mail server sees of this app, and why the last sync on this computer failed. */
+export type CalendarDiagnostics = {
+  /** Exchange ActiveSync only. */
+  deviceId: string | null;
+  deviceType: string | null;
+  /** In the order they are tried. */
+  userAgents: string[];
+  /** `error` is what the sync command threw; see `formatCommandError`. */
+  lastError: { error: unknown; failedAt: string } | null;
+};
+
+export function getCalendarDiagnostics(workspaceId: string, connectionId: string): Promise<CalendarDiagnostics> {
+  return invoke<CalendarDiagnostics>("calendar_connection_diagnostics", { input: { workspaceId, connectionId } });
+}
+
 export type CalendarTestResult = { eventCount: number; endpoint: string };
 
 /** Fetches the feed once with the form values, without saving anything. */

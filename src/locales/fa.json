@@ -821,6 +821,13 @@
     "providerActiveSyncShort": "اکانت سازمانی (Exchange ActiveSync)",
     "providerActiveSyncDesc": "همان اتصالی که اپ‌های ایمیل گوشی (Gmail، Mail آیفون) برای اکانت اکسچنج استفاده می‌کنند؛ وقتی گزینه Exchange مسدود است این را امتحان کنید",
     "calendarIcsHelp": "لینک منتشرشده‌ی تقویم (iCal / Webcal / .ics) را وارد کنید. لینک‌های webcal:// از طریق https دریافت می‌شوند.",
+    "diagnostics": {
+      "title": "جزئیات اتصال",
+      "deviceId": "شناسهٔ دستگاه",
+      "deviceType": "نوع دستگاه",
+      "userAgent": "عامل کاربر (User agent)",
+      "lastError": "آخرین همگام‌سازی ناموفق بود: {{time}}"
+    },
     "syncOverdueLabel": "خارج از همگام‌سازی دوره‌ای",
     "syncOverdueTooltip": "از زمان آخرین همگام‌سازی + بازه بروزرسانی خودکار گذشته است. برای همگام‌سازی کلیک کنید.",
     "syncOverdueBtnTooltip": "همگام‌سازی معوق است — برای بروزرسانی کلیک کنید",

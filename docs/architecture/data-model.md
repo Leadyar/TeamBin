@@ -26,7 +26,7 @@ The schema is defined only by the ordered SQLx migrations in
 | Operations | `checklist_templates`, `task_templates`, `checklist_instances`, `task_instances`, `task_events`, `postponement_events`, `task_labels` |
 | Quality | `observations`, `reviews`, `evidence`, `follow_up_actions`, `follow_up_updates` |
 | Jira | `jira_connections`, `jira_connection_status_settings`, `jira_status_mappings`, `jira_projects`, `jira_users`, `jira_issues`, `jira_issue_links`, `jira_sync_runs`, `task_jira_links` |
-| Calendars | `calendar_connections`, `calendar_events` |
+| Calendars | `calendar_connections`, `calendar_events`, `calendar_sync_errors` (local-only) |
 | Meetings | `meeting_notes`, `one_on_one_cadences` |
 | Availability | `person_time_off`, `person_hour_leave`, `workspace_holidays`, `person_work_schedules`, `person_location_plans`, `person_work_locations` |
 | Preferences | `workspace_preferences` |
@@ -273,7 +273,7 @@ metadata and tombstones. Secret columns (`p2p_secret_key_hex`, `relay_token`,
 The 31 development migrations were combined into the baseline, which keeps the
 number of the last one
 ([ADR 0002](../decisions/0002-consolidated-baseline-migration.md)). The next
-migration is `0038`. From now on:
+migration is `0040`. From now on:
 
 1. Never edit an applied migration; add the next numbered file.
 2. Wrap data seeding in `suppress_triggers` so it does not pollute
