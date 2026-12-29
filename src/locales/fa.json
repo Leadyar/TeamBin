@@ -749,9 +749,8 @@
     "cancelledMeetings_one": "{{count, number(useGrouping: false)}} جلسه لغو شده",
     "cancelledMeetings_other": "{{count, number(useGrouping: false)}} جلسه لغو شده",
     "syncSources": {
-      "calendar": "تقویم",
-      "jira": "جیرا",
-      "syncAll": "همگام‌سازی تقویم و جیرا"
+      "syncCalendar": "همگام‌سازی تقویم",
+      "syncJira": "همگام‌سازی جیرا"
     }
   },
   "schedule": {

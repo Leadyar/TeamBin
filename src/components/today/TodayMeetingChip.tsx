@@ -73,7 +73,7 @@ export function TodayMeetingChip({
             aria-hidden="true"
           />
           <div className="today-meeting-time-row">
-            <span className="today-meeting-time">
+            <span className="today-meeting-time" dir={event.allDay ? undefined : "ltr"}>
               {Boolean(event.allDay)
                 ? t(($) => $.common.allDay)
                 : `${formatTimeInTimezone(event.startsAt, workspaceTimezone, locale)} - ${formatTimeInTimezone(event.endsAt, workspaceTimezone, locale)}`}

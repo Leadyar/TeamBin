@@ -8,6 +8,15 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Quieter day banner on Today (2026-12-30)
+
+- The banner shows the date and one meeting: the current one, or else the next one. The
+  workspace name, the year and the clock on the timeline are gone.
+- The timeline runs from left to right in every language, with fewer hour labels. A day
+  without meetings has no timeline and no empty meetings card.
+- Calendar and Jira each have their own sync button. The last sync time is in its tooltip; a
+  dot marks a late sync, and a stopped one says Paused.
+
 ### One header design on every page (2026-12-30)
 
 - Follow-ups, Review, Archive, Documents, Jira and Calendar show their actions in a notch at

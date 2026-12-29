@@ -4135,9 +4135,8 @@ export default interface Resources {
         "title": "Suggested next step"
       },
       "syncSources": {
-        "calendar": "Calendar",
-        "jira": "Jira",
-        "syncAll": "Sync calendar and Jira now"
+        "syncCalendar": "Sync calendar",
+        "syncJira": "Sync Jira"
       },
       "weeksOngoingBadge": "1w ongoing" | "{{count}}w ongoing"
     },

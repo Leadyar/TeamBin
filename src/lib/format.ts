@@ -278,6 +278,27 @@ export function formatDayHeading(
   }).format(dt);
 }
 
+/** The day as a title, without the year. `formatTodayHeaderDate` has it in full. */
+export function formatTodayTitle(
+  dateKey: string,
+  locale?: string,
+  calendarSystem: CalendarSystem = "gregorian",
+): string {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y || 1970, (m || 1) - 1, d || 1, 12, 0, 0));
+  if (calendarSystem === "jalali") {
+    const { jm, jd } = gregorianToJalali(y || 1970, m || 1, d || 1);
+    const weekday = cachedDateTimeFormat(intlLocale(locale), { weekday: "long", timeZone: "UTC" }).format(dt);
+    return `${weekday} ${cachedNumberFormat(intlLocale(locale)).format(jd)} ${jalaliMonthName(locale, jm)}`;
+  }
+  return cachedDateTimeFormat(`${intlLocale(locale)}-u-ca-gregory`, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(dt);
+}
+
 export function formatTodayHeaderDate(
   dateKey: string,
   locale?: string,

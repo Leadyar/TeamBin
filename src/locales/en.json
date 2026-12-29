@@ -749,9 +749,8 @@
     "cancelledMeetings_one": "{{count, number(useGrouping: false)}} cancelled meeting",
     "cancelledMeetings_other": "{{count, number(useGrouping: false)}} cancelled meetings",
     "syncSources": {
-      "calendar": "Calendar",
-      "jira": "Jira",
-      "syncAll": "Sync calendar and Jira now"
+      "syncCalendar": "Sync calendar",
+      "syncJira": "Sync Jira"
     }
   },
   "schedule": {

@@ -47,7 +47,7 @@ Global CSS is orchestrated in cascade order by
 | Feature Sheets | `src/styles/{tasks,today,calendar,followups,team,analytics,history,jira,evidence,drawer,notifications,sync}.css` | Feature-specific layouts consuming Layer 2 semantic tokens |
 | Quick Widget | [`src/styles/widget.css`](../../src/styles/widget.css) | Tray popover / mini widget window chrome (header, meeting glance, sticky tabs); rows come from the Minimal Layer |
 | Minimal Layer | [`src/styles/today-minimal.css`](../../src/styles/today-minimal.css) | Minimal UI rules applied to the Today board (scoped to `.task-board-stage`) |
-| Today Hero | [`src/styles/today-hero.css`](../../src/styles/today-hero.css) | The date, the current and next meeting, and the day ribbon at the top of Today |
+| Today Hero | [`src/styles/today-hero.css`](../../src/styles/today-hero.css) | The date, the current or next meeting, the sync buttons and the day ribbon at the top of Today |
 | Mobile | [`src/styles/mobile.css`](../../src/styles/mobile.css) | Narrow-width and Android overrides (`900px`, `768px` breakpoints, safe-area insets) |
 | Task Detail | [`src/styles/task-detail.css`](../../src/styles/task-detail.css) | Loaded last; aligns the task detail modal's surfaces with the page boards (neutral cards, uppercase group labels, quiet segmented controls, tone-strip rows) without changing its layout |
 

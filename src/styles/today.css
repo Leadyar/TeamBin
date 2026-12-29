@@ -1925,10 +1925,3 @@
   border-inline-start: 2px solid color-mix(in srgb, var(--group-label-color, var(--accent)) 40%, var(--border));
   margin-inline-start: 0.85rem;
 }
-
-/* Merged header sync pill: one icon per source it covers */
-.today-sync-source-icons {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}

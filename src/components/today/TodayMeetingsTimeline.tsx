@@ -180,6 +180,9 @@ export function TodayMeetingsTimeline({
   );
 
 
+  // The hero already says that the day is free, and has the sync button.
+  if (todayEvents.length === 0 && externalSync) return null;
+
   // Empty state when calendar connection exists but no meetings today
   if (todayEvents.length === 0) {
     return (

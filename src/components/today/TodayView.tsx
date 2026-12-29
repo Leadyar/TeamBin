@@ -42,7 +42,7 @@ import { CreateTaskModal } from "../tasks/CreateTaskModal";
 import { TodayMeetingsTimeline } from "./TodayMeetingsTimeline";
 import { TodayHero } from "./TodayHero";
 import { TodayLeadBrief } from "./TodayLeadBrief";
-import { TodaySyncPill } from "./TodaySyncPill";
+import { TodaySyncButtons } from "./TodaySyncButtons";
 import type { FollowUpStats } from "../../lib/followups";
 import type { ScreenId } from "../shared";
 import { useCalendarSync } from "./useCalendarSync";
@@ -636,7 +636,6 @@ export function TodayView({
   return (
     <section className="daily-stage task-board-stage" aria-labelledby="today-heading">
       <TodayHero
-        workspaceName={workspaceName}
         workspaceTimezone={workspaceTimezone}
         todayKey={todayKey}
         events={calendarEvents}
@@ -645,8 +644,7 @@ export function TodayView({
         now={now}
         onSelectEvent={(event) => setSelectedMeetingId(event.id)}
         actions={
-          <TodaySyncPill
-            workspaceTimezone={workspaceTimezone}
+          <TodaySyncButtons
             sources={[
               ...(hasActiveCalendarConnections
                 ? [
@@ -656,11 +654,6 @@ export function TodayView({
                       syncing: calendarSync.isSyncing,
                       error: Boolean(calendarSync.syncError),
                       overdue: calendarSync.isOverdue,
-                      manual: calendarSync.autoSyncMinutes <= 0,
-                      percent:
-                        calendarSync.autoSyncMinutes > 0 && calendarSync.isWithinWorkSchedule
-                          ? calendarSync.syncProgressPercent
-                          : null,
                       tooltip: calendarSync.syncError
                         ? `${t(($) => $.schedule.syncErrorTitle)}: ${calendarSync.syncError}`
                         : calendarSync.syncTooltip,
@@ -676,8 +669,6 @@ export function TodayView({
                       syncing: isSyncingLinkedJira,
                       error: Boolean(tasksAutoSyncPausedError),
                       overdue: syncProgress.isOverdue && isWithinWorkSchedule,
-                      manual: tasksAutoSyncMinutes <= 0,
-                      percent: tasksAutoSyncMinutes > 0 && isWithinWorkSchedule ? syncProgress.percent : null,
                       tooltip: tasksAutoSyncProgressTooltip,
                       onSync: () => void handleTriggerTasksSync(),
                     },
