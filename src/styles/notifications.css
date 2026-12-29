@@ -118,13 +118,13 @@
   padding: 0.38rem 0.45rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: var(--glass-side);
   transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
 .notif-popover-item.is-unread {
   border-inline-start: 3px solid var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+  background: var(--accent-soft);
 }
 
 .notif-popover-item.is-scheduled {
@@ -132,7 +132,7 @@
 }
 
 .notif-popover-item:hover {
-  background: var(--surface-2);
+  background: var(--glass-field);
 }
 
 .notif-popover-item-main {

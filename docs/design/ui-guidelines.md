@@ -438,7 +438,7 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
   the title and Save in the head, groups fields as rows in one `.mt-group`, and
   keeps rare actions in the footer. AI analysis there starts only from its button.
 - **Glass:** use `--glass`, `--glass-filter` and `--glass-edge` for floating chrome
-  only: the top bar, the More menu, the library window. Lists, cards and sheets
+  only: the top bar and every menu that opens from it, the library window. Lists, cards and sheets
   stay solid. The tokens turn solid under `prefers-reduced-transparency`. An element
   inside a parent with its own `backdrop-filter` cannot blur the page, so put the
   parent's glass on a pseudo-element, as `.topbar::before` does.

@@ -162,7 +162,7 @@
 .sync-menu-stat-box {
   padding: 0.48rem 0.6rem;
   border-radius: var(--radius-md);
-  background: var(--surface-2);
+  background: var(--glass-side);
   border: 1px solid var(--border);
   display: grid;
   gap: 0.12rem;
@@ -194,7 +194,7 @@
   gap: 0.55rem;
   padding: 0.45rem 0.55rem;
   border-radius: var(--radius-md);
-  background: var(--surface-2);
+  background: var(--glass-side);
   border: 1px solid var(--border);
 }
 

@@ -1219,6 +1219,12 @@
   margin-inline-end: var(--space-3);
 }
 
+/* The people are at the start of the row, so their tooltip grows towards the
+   end. Growing the other way, a long name leaves the window. */
+:root :is(.daily-stage.task-board-stage, .widget-shell) .task-card-assignees [data-tooltip]::after {
+  inset-inline: 0 auto;
+}
+
 :root :is(.daily-stage.task-board-stage, .widget-shell) .task-more-menu-wrap {
   grid-row: 1 / 3;
   grid-column: 9;
@@ -1597,6 +1603,10 @@
   :root :is(.daily-stage.task-board-stage, .widget-shell) .task-card-assignees {
     order: 2;
     margin: 0;
+  }
+
+  :root :is(.daily-stage.task-board-stage, .widget-shell) .task-card-assignees [data-tooltip]::after {
+    inset-inline: auto 0;
   }
 
   :root :is(.daily-stage.task-board-stage, .widget-shell) .task-more-menu-wrap {
