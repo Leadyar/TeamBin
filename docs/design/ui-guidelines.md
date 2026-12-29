@@ -437,6 +437,13 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
 - **Sheets:** `.mt-editor.is-sheet` (the 1:1 and meeting note window) puts Close,
   the title and Save in the head, groups fields as rows in one `.mt-group`, and
   keeps rare actions in the footer. AI analysis there starts only from its button.
+- **Main action:** `.btn-cta` is a pill with its icon in a disc, for the one main
+  action of a page. Today's New Task uses it. Other actions stay `.btn-primary`
+  or `.sx-btn`.
+- **Card notch:** `.today-board-card.has-notch` puts the actions of the Today card
+  in a notch at its top end corner. `--bar-gap` is the only gap in that header.
+  Nested curves follow one rule: outer radius = inner radius + gap (18px + 8px =
+  26px). All cards on Today use that radius.
 - **Glass:** use `--glass`, `--glass-filter` and `--glass-edge` for floating chrome
   only: the top bar and every menu that opens from it, the library window. Lists, cards and sheets
   stay solid. The tokens turn solid under `prefers-reduced-transparency`. An element

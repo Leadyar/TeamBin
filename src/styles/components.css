@@ -301,6 +301,105 @@ form button[type="submit"]:hover:not(:disabled),
   border-color: transparent;
 }
 
+/* The one main action of a page: a pill with its icon in a disc. On hover it
+   lifts, the icon turns and light passes over it once. base.css stops the
+   motion when the system asks for less. */
+.btn-cta {
+  --cta: var(--workspace-color, var(--accent));
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: none;
+  gap: var(--space-2);
+  height: var(--control-h-lg);
+  padding: 0;
+  padding-inline: 0.375rem var(--space-5);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--cta);
+  color: var(--accent-contrast);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 2px color-mix(in srgb, var(--cta) 30%, transparent),
+    0 4px 12px -4px color-mix(in srgb, var(--cta) 45%, transparent);
+  transition:
+    transform 320ms var(--ease-spring),
+    box-shadow var(--transition-slow),
+    background-color var(--transition-base);
+}
+
+.btn-cta-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  transition: transform 420ms var(--ease-spring), background-color var(--transition-base);
+}
+
+.btn-cta::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  z-index: -1;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.24), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.btn-cta:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .btn-cta:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 2px 4px color-mix(in srgb, var(--cta) 28%, transparent),
+      0 10px 20px -6px color-mix(in srgb, var(--cta) 55%, transparent);
+  }
+
+  .btn-cta:hover:not(:disabled) .btn-cta-icon {
+    background: color-mix(in srgb, currentColor 24%, transparent);
+  }
+
+  /* Only on the way in, so the light does not run back */
+  .btn-cta:hover:not(:disabled)::after {
+    transform: translateX(260%) skewX(-18deg);
+    transition: transform 700ms var(--ease-standard);
+  }
+}
+
+.btn-cta:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 90ms;
+}
+
+@media (max-width: 560px) {
+  /* Icon only; the name comes from aria-label */
+  .btn-cta {
+    justify-content: center;
+    width: var(--control-h-lg);
+    padding: 0;
+  }
+
+  .btn-cta-icon {
+    background: transparent;
+  }
+
+  .btn-cta-label {
+    display: none;
+  }
+}
+
 .btn-ghost {
   border: 1px solid transparent;
   background: transparent;

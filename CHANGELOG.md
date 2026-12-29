@@ -15,6 +15,9 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
   rule over your 1:1 schedule and uses no AI.
 - Task rows on Today no longer show a priority colour bar or a red dot.
 - The tooltip of a person on a task row stays inside the window, and long tooltips wrap.
+- New Task and the filter sit in a notch at the top corner of the task card on Today, as a
+  main button with a short hover animation and a round icon button. The tabs, the buttons
+  and the notch share one spacing, and the corners of all cards on Today match them.
 - Board stages use the segmented control. "Needs you today" and today's meetings
   are plain rows, and the current meeting is no longer announced twice.
 

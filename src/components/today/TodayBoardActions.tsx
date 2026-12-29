@@ -8,7 +8,7 @@ export interface TodayBoardActionsProps {
   onOpenCreateModal: () => void;
 }
 
-/** Filter toggle and the single primary action of the Today board. */
+/** The primary action of the Today board, then the filter toggle. */
 export function TodayBoardActions({
   hasActiveFilters,
   filtersOpen = false,
@@ -20,10 +20,23 @@ export function TodayBoardActions({
 
   return (
     <div className="task-board-list-actions">
+      <button
+        type="button"
+        className="btn-cta"
+        aria-label={createLabel}
+        title={createLabel}
+        onClick={onOpenCreateModal}
+      >
+        <span className="btn-cta-icon" aria-hidden="true">
+          <PlusIcon size={16} />
+        </span>
+        <span className="btn-cta-label">{createLabel}</span>
+      </button>
+
       {onToggleFilters && (
         <button
           type="button"
-          className={["task-board-icon-btn task-board-filter-btn", filtersOpen || hasActiveFilters ? "active" : ""]
+          className={["task-board-icon-btn", filtersOpen || hasActiveFilters ? "active" : ""]
             .filter(Boolean)
             .join(" ")}
           aria-expanded={filtersOpen}
@@ -32,21 +45,9 @@ export function TodayBoardActions({
           onClick={onToggleFilters}
         >
           <FilterIcon size={16} />
-          <span className="task-board-filter-label">{t(($) => $.today.filterBtn)}</span>
           {hasActiveFilters && <span className="filter-dot" aria-hidden="true" />}
         </button>
       )}
-
-      <button
-        type="button"
-        className="btn-primary task-board-create-btn"
-        aria-label={createLabel}
-        title={createLabel}
-        onClick={onOpenCreateModal}
-      >
-        <PlusIcon size={15} />
-        <span className="task-board-create-label">{createLabel}</span>
-      </button>
     </div>
   );
 }

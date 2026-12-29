@@ -1500,15 +1500,128 @@
   font-size: var(--text-xs);
 }
 
-:root .daily-stage.task-board-stage .task-board-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: auto;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-control);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
+/* The board's actions sit on the canvas, in a notch cut from the top end corner
+   of the card. The notch is painted over the card, not masked out of it, so the
+   row menus and tooltips can still leave the card. */
+/* Nested curves run parallel when the outer radius is the inner one plus the
+   gap: tab bar 18px + 8px = 26px. Two of these also fill the 52px side of the
+   notch, so its edge is one smooth S. The cards beside it use the same radius. */
+:root .daily-stage.task-board-stage:has(> .today-layout > .has-notch) {
+  /* The one gap of the header: around the tabs, the buttons and the notch */
+  --bar-gap: var(--space-2);
+  --panel-radius: round(1.125rem + var(--bar-gap), 1px);
+}
+
+:root .daily-stage.task-board-stage .today-board-card.has-notch {
+  --notch-r: var(--panel-radius);
+  /* Opaque, so the line stays even where the curves overlap the borders */
+  --notch-edge: color-mix(in srgb, var(--text-strong) 8%, var(--bg));
+  /* A shadow would follow the full rectangle and show the missing corner */
+  box-shadow: none;
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-toolbar {
+  gap: var(--bar-gap);
+  padding: 0;
+  border-bottom: 0;
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-rail {
+  align-self: flex-start;
+  margin: var(--bar-gap);
+  margin-inline-end: 0;
+  border-radius: var(--radius-full);
+}
+
+/* With the track this is 36px: the height of the buttons less one gap. The
+   label starts on the same line as the deadline strip and the rows below. */
+:root .daily-stage.task-board-stage .has-notch .task-board-stage-tab {
+  min-height: 1.875rem;
+  padding-inline: 0.8125rem;
+  border-radius: var(--radius-full);
+}
+
+/* The hover colour of the last row follows the corners of the card */
+:root .daily-stage.task-board-stage .has-notch .lead-task-list > :is(.task-sketch-card, .is-collapsed):last-child,
+:root .daily-stage.task-board-stage .has-notch .lead-task-list > .is-collapsed:last-child .task-label-group-header,
+:root .daily-stage.task-board-stage .has-notch .lead-task-list > .task-label-group-item:last-child .task-sketch-card:last-child {
+  border-end-start-radius: calc(var(--panel-radius) - var(--bar-gap));
+  border-end-end-radius: calc(var(--panel-radius) - var(--bar-gap));
+}
+
+:root .daily-stage.task-board-stage .has-notch :is(.deadline-attention-bar, .task-board-filter-drawer) {
+  padding-inline: var(--space-6) var(--space-3);
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-toolbar .task-board-list-actions {
+  position: relative;
+  z-index: 1;
+  align-self: stretch;
+  align-items: flex-start;
+  /* Covers the border of the card */
+  margin-block-start: -1px;
+  margin-inline-end: -1px;
+  gap: var(--bar-gap);
+  padding-block-end: var(--bar-gap);
+  padding-inline-start: var(--bar-gap);
+  border: 0 solid var(--notch-edge);
+  border-block-end-width: 1px;
+  border-inline-start-width: 1px;
+  border-end-start-radius: var(--notch-r);
+  background: var(--bg);
+}
+
+/* The two outer corners the notch leaves on the card */
+:root .has-notch .task-board-list-actions::before,
+:root .has-notch .task-board-list-actions::after {
+  --at: left;
+  content: "";
+  position: absolute;
+  width: var(--notch-r);
+  height: var(--notch-r);
+  background: radial-gradient(
+    circle at bottom var(--at),
+    transparent calc(var(--notch-r) - 1.25px),
+    var(--notch-edge) calc(var(--notch-r) - 0.75px) calc(var(--notch-r) - 0.25px),
+    var(--bg) calc(var(--notch-r) + 0.25px)
+  );
+  pointer-events: none;
+}
+
+[dir="rtl"] .has-notch .task-board-list-actions::before,
+[dir="rtl"] .has-notch .task-board-list-actions::after {
+  --at: right;
+}
+
+:root .has-notch .task-board-list-actions::before {
+  inset-block-start: 0;
+  inset-inline-end: 100%;
+}
+
+:root .has-notch .task-board-list-actions::after {
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > .task-board-icon-btn {
+  width: var(--control-h-lg);
+  min-width: var(--control-h-lg);
+  height: var(--control-h-lg);
+  min-height: var(--control-h-lg);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-full);
+  background: var(--panel-bg);
+  color: var(--text-strong);
+  box-shadow: var(--panel-shadow);
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > .task-board-icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > .task-board-icon-btn.active {
+  background: var(--workspace-color-soft, var(--accent-soft));
+  color: var(--workspace-color-deep, var(--accent));
 }
 
 :root .daily-stage.task-board-stage .task-board-create-btn {
@@ -1677,7 +1790,7 @@
     padding: 0;
   }
 
-  :root :is(.daily-stage.task-board-stage, .widget-shell) :is(.task-board-create-label, .task-board-filter-label) {
+  :root :is(.daily-stage.task-board-stage, .widget-shell) .task-board-create-label {
     display: none;
   }
 
@@ -1701,10 +1814,5 @@
   [dir="rtl"] .daily-stage.task-board-stage .task-board-rail {
     -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 1.5rem), transparent);
     mask-image: linear-gradient(to left, #000 calc(100% - 1.5rem), transparent);
-  }
-
-  :root .daily-stage.task-board-stage .task-board-toolbar .task-board-filter-btn {
-    justify-content: center;
-    padding: 0;
   }
 }

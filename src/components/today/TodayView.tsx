@@ -691,7 +691,7 @@ export function TodayView({
       {/* Two-column home: the task board is the main card, today's
           agenda sits beside it (stacks above it on narrow screens). */}
       <div className="today-layout">
-        <div className="today-board-card">
+        <div className="today-board-card has-notch">
           <TodayStageRail
             activeStage={activeStage}
             onSelectStage={setActiveStage}
