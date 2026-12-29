@@ -305,8 +305,7 @@ everything around it is quiet.
 8. **Shared control heights.** Controls in one row share `--control-h-sm`
    (28px ghost), `--control-h` (36px default), or `--control-h-lg` (44px tabs
    and touch targets).
-9. **List rows are two lines, person first.** On Today the row ends with one
-   word for what is pressing (overdue, due today, Urgent, High) and has no colour
+9. **List rows are two lines, person first.** On Today a row has no priority
    marker. In the widget and other lists, a row is the priority marker
    in the start gutter, the avatar, then the title on line 1 (truncated, full
    text in `title`) and the meta on line 2 (Jira key, Jira status, label,

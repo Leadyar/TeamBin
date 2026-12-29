@@ -15,7 +15,7 @@ use crate::domain::types::{
 };
 use crate::domain::{parse_due_at, required};
 use crate::error::AppError;
-use crate::infrastructure::activesync_calendar::{self, device_type};
+use crate::infrastructure::activesync_calendar;
 use crate::infrastructure::calendars::{
     normalize_calendar_source, parse_auth_credentials, parse_ics_events_within_window, user_agents,
     CalendarClient, HttpCalendarClient, ParsedCalendarEvent,
@@ -734,9 +734,8 @@ pub async fn calendar_connection_sync(
     creds: &dyn CredentialStore,
     input: CalendarConnectionInput,
 ) -> Result<CalendarSyncResult, AppError> {
-    let client = HttpCalendarClient::new(http.clone())
-        .with_device_seed(local_device_seed(pool).await)
-        .with_device_type(stored_device_type(pool, Some(&input.connection_id)).await);
+    let client =
+        HttpCalendarClient::new(http.clone()).with_device_seed(local_device_seed(pool).await);
     calendar_connection_sync_with_client(pool, creds, &client, input).await
 }
 
@@ -806,23 +805,9 @@ pub async fn calendar_connection_test(
     creds: &dyn CredentialStore,
     input: TestCalendarConnectionInput,
 ) -> Result<CalendarTestResult, AppError> {
-    let client = HttpCalendarClient::new(http.clone())
-        .with_device_seed(local_device_seed(pool).await)
-        .with_device_type(stored_device_type(pool, input.connection_id.as_deref()).await);
+    let client =
+        HttpCalendarClient::new(http.clone()).with_device_seed(local_device_seed(pool).await);
     calendar_connection_test_with_client(pool, creds, &client, input).await
-}
-
-/// The device type the mail server already knows this connection by.
-async fn stored_device_type(pool: &SqlitePool, connection_id: Option<&str>) -> &'static str {
-    let credential_ref: Option<String> =
-        sqlx::query_scalar("SELECT credential_ref FROM calendar_connections WHERE id = ?")
-            .bind(connection_id)
-            .fetch_optional(pool)
-            .await
-            .ok()
-            .flatten()
-            .flatten();
-    device_type(credential_ref.as_deref())
 }
 
 /// This installation's sync device id, so Exchange ActiveSync sees the same device every time.
@@ -879,7 +864,7 @@ pub async fn calendar_connection_diagnostics(
     });
     let (mut device_id, mut device_type) = (None, None);
     if provider == "activesync" {
-        device_type = Some(stored_device_type(pool, Some(&input.connection_id)).await);
+        device_type = Some(activesync_calendar::DEVICE_TYPE);
         if let (Some(seed), Some(username)) = (
             local_device_seed(pool).await,
             calendar_connection_username(pool, creds, input).await?,

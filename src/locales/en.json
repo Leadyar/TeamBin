@@ -797,7 +797,7 @@
     "passwordNeededForNewUsername": "Enter the password again to save a changed username.",
     "calendarServerUrlPlaceholder": "mail.company.com",
     "calendarExchangeHelp": "Direct sync via Exchange Web Services (EWS) with Basic sign-in. Use the exact username your mail server expects: email, user@domain or DOMAIN\\username. Credentials are encrypted and stored locally.",
-    "calendarActiveSyncHelp": "Connects like a phone mail app, with the same server, port 443 and sign-in name as the Exchange account on your phone (in Gmail: account settings → server settings). Your company may require each new device to be approved: TeamBin appears as device type \"TeamBin\" under Mobile devices in Outlook on the web. If the company requires a device passcode or encryption, TeamBin tells the server it cannot apply that, and the server decides whether to allow it. Credentials are encrypted and stored locally.",
+    "calendarActiveSyncHelp": "Connects like a phone mail app, with the same server, port 443 and sign-in name as the Exchange account on your phone (in Gmail: account settings → server settings). Your company may require each new device to be approved: TeamBin appears as device type \"iPhone\" under Mobile devices in Outlook on the web. If the company requires a device passcode or encryption, TeamBin tells the server it cannot apply that, and the server decides whether to allow it. Credentials are encrypted and stored locally.",
     "calendarUrlLabel": "Feed URL / Calendar ID",
     "calendarGoogleIdPlaceholder": "primary or team@group.calendar.google.com",
     "calendarTokenLabel": "Access token (optional for ICS URL)",

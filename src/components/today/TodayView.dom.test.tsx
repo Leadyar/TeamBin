@@ -119,9 +119,10 @@ describe("TodayView", () => {
     vi.useRealTimers();
   });
 
-  it("says in words what is pressing about a task", () => {
-    const words = [...document.querySelectorAll(".task-attention")].map((node) => node.textContent);
-    expect(words.sort()).toEqual(["1d overdue", "Urgent"]);
+  it("keeps priority and deadline words off the task rows", () => {
+    const rows = [...document.querySelectorAll(".task-sketch-card")].map((node) => node.textContent);
+    expect(rows).toHaveLength(3);
+    expect(rows.join(" ")).not.toMatch(/Urgent|overdue/);
   });
 
   it("suggests the overdue 1:1 and opens it", async () => {

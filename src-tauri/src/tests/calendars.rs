@@ -472,11 +472,8 @@ async fn diagnostics_keep_the_last_sync_error_until_a_sync_succeeds() {
     let before = diagnostics().await.unwrap();
     assert!(before.last_error.is_none());
     assert_eq!(before.device_id.map(|id| id.len()), Some(32));
-    assert_eq!(before.device_type, Some("TeamBin"));
-    assert_eq!(
-        before.user_agents,
-        ["TeamBin/0.1", "Apple-iPhone15C2/2105.77"]
-    );
+    assert_eq!(before.device_type, Some("iPhone"));
+    assert_eq!(before.user_agents, ["", "Apple-iPhone15C2/2105.77"]);
 
     let blocked = CalendarSyncError::FirewallBlocked("Attack ID: 20000008".to_owned());
     assert!(sync(Err(blocked)).await.is_err());

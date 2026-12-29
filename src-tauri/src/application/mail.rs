@@ -6,7 +6,7 @@ use sqlx::SqlitePool;
 use crate::application::calendars::local_device_seed;
 use crate::application::workspace::ensure_workspace;
 use crate::error::AppError;
-use crate::infrastructure::activesync_calendar::{device_type, ActiveSyncAccount};
+use crate::infrastructure::activesync_calendar::ActiveSyncAccount;
 use crate::infrastructure::activesync_mail::{self, MailAttachmentData, MailBody, MailInbox};
 use crate::infrastructure::calendars::parse_auth_credentials;
 use crate::infrastructure::credentials::CredentialStore;
@@ -81,7 +81,6 @@ struct StoredAccount {
     username: String,
     password: String,
     device_seed: String,
-    device_type: &'static str,
 }
 
 async fn load_account(
@@ -103,7 +102,6 @@ async fn load_account(
             "this mail account is not an Exchange ActiveSync connection".to_owned(),
         ));
     };
-    let device_type = device_type(credential_ref.as_deref());
     let secret = credential_ref
         .map(|key| creds.get_secret(&key))
         .transpose()?;
@@ -116,7 +114,6 @@ async fn load_account(
         device_seed: local_device_seed(pool)
             .await
             .unwrap_or_else(|| "teambin".to_owned()),
-        device_type,
     })
 }
 
@@ -127,7 +124,6 @@ impl StoredAccount {
             username: &self.username,
             password: &self.password,
             device_seed: &self.device_seed,
-            device_type: self.device_type,
         }
     }
 }

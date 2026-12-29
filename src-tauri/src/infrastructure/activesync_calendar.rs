@@ -33,8 +33,7 @@ use super::wbxml::{
 };
 
 pub const ENDPOINT_PATH: &str = "/Microsoft-Server-ActiveSync";
-const DEVICE_TYPE: &str = "iPhone";
-const FORMER_DEVICE_TYPE: &str = "iPhone";
+pub(crate) const DEVICE_TYPE: &str = "iPhone";
 pub(crate) const USER_AGENT: &str = "";
 pub(crate) const MOBILE_USER_AGENT: &str = "Apple-iPhone15C2/2105.77";
 pub(crate) const USER_AGENTS: [&str; 2] = [USER_AGENT, MOBILE_USER_AGENT];
@@ -53,18 +52,6 @@ pub struct ActiveSyncAccount<'a> {
     pub password: &'a str,
     /// Stable per installation, so this computer stays one device on the server.
     pub device_seed: &'a str,
-    /// From [`device_type`].
-    pub device_type: &'static str,
-}
-
-/// The device type a connection reports to the mail server. A server that approves
-/// each device knows a connection made under the app's former name by its old type;
-/// a new type would put it back in quarantine.
-pub fn device_type(credential_ref: Option<&str>) -> &'static str {
-    match credential_ref {
-        Some(key) if key.starts_with("teampulse:") => FORMER_DEVICE_TYPE,
-        _ => DEVICE_TYPE,
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -134,7 +121,6 @@ pub(crate) struct Session<'a> {
     username: String,
     password: String,
     device_id: String,
-    device_type: &'static str,
     user_agent: &'static str,
     version: String,
     policy: Option<PolicyState>,
@@ -158,7 +144,6 @@ impl<'a> Session<'a> {
             username: account.username.trim().to_owned(),
             password: account.password.to_owned(),
             device_id,
-            device_type: account.device_type,
             user_agent: USER_AGENT,
             version: SUPPORTED_VERSIONS[0].to_owned(),
             policy,
@@ -200,7 +185,7 @@ impl<'a> Session<'a> {
                         self.endpoint,
                         url_encode_component(&self.username),
                         self.device_id,
-                        self.device_type
+                        DEVICE_TYPE
                     ))
                     .header("Content-Type", "application/vnd.ms-sync.wbxml")
                     .header("MS-ASProtocolVersion", self.version.as_str())
@@ -512,7 +497,7 @@ impl<'a> Session<'a> {
         if self.unmet.is_empty() {
             return CalendarSyncError::ActiveSync(format!(
                 "Provision: {reason}. Ask your mail admin to check this device (type \"{}\") in the Exchange admin center",
-                self.device_type
+                DEVICE_TYPE
             ));
         }
         CalendarSyncError::ActiveSync(format!(
@@ -564,7 +549,7 @@ impl<'a> Session<'a> {
                 CalendarSyncError::ActiveSync(format!(
                     "FolderSync: the server listed {} folders but no {label}. Companies that approve new devices first keep them in quarantine: check your inbox for a message about a blocked or quarantined device, or ask your mail admin to allow device type \"{}\"",
                     folders.len(),
-                    self.device_type
+                    DEVICE_TYPE
                 ))
             })
     }
@@ -1639,13 +1624,6 @@ mod tests {
     use std::sync::Arc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    #[test]
-    fn a_connection_from_the_former_app_keeps_its_device_type() {
-        assert_eq!(device_type(Some("teampulse:cal:1")), "TeamPulse");
-        assert_eq!(device_type(Some("teambin:cal:1")), "TeamBin");
-        assert_eq!(device_type(None), "TeamBin");
-    }
-
     /// A TIME_ZONE_INFORMATION blob: bias, then optional (standard date, daylight date,
     /// daylight bias) where a date is [year, month, day_of_week, week, hour, minute].
     fn tzi(bias: i32, dst: Option<([u16; 6], [u16; 6], i32)>) -> String {
@@ -2283,7 +2261,6 @@ mod tests {
             username: "CORP\\jane",
             password: "pw",
             device_seed: "test-seed",
-            device_type: device_type(None),
         }
     }
 
@@ -2434,10 +2411,7 @@ mod tests {
             Some("222")
         );
         assert_eq!(query(&sync.target, "User").as_deref(), Some("CORP%5Cjane"));
-        assert_eq!(
-            query(&sync.target, "DeviceType").as_deref(),
-            Some("TeamBin")
-        );
+        assert_eq!(query(&sync.target, "DeviceType").as_deref(), Some("iPhone"));
         assert_eq!(query(&sync.target, "DeviceId").map(|id| id.len()), Some(32));
         use base64::Engine as _;
         let expected_auth = format!(

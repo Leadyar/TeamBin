@@ -3318,7 +3318,7 @@ export default interface Resources {
       "autoSyncPausedOutsideHours": "Automatic calendar sync paused outside working hours",
       "autoSyncProgressTooltip": "{{timeText}} until next auto-sync (every {{intervalMin}}m)",
       "autoSyncSyncingTooltip": "Syncing calendars…",
-      "calendarActiveSyncHelp": "Connects like a phone mail app, with the same server, port 443 and sign-in name as the Exchange account on your phone (in Gmail: account settings → server settings). Your company may require each new device to be approved: TeamBin appears as device type \"TeamBin\" under Mobile devices in Outlook on the web. If the company requires a device passcode or encryption, TeamBin tells the server it cannot apply that, and the server decides whether to allow it. Credentials are encrypted and stored locally.",
+      "calendarActiveSyncHelp": "Connects like a phone mail app, with the same server, port 443 and sign-in name as the Exchange account on your phone (in Gmail: account settings → server settings). Your company may require each new device to be approved: TeamBin appears as device type \"iPhone\" under Mobile devices in Outlook on the web. If the company requires a device passcode or encryption, TeamBin tells the server it cannot apply that, and the server decides whether to allow it. Credentials are encrypted and stored locally.",
       "calendarColorLabel": "Color",
       "calendarConnectedSuccessfully": "Calendar connected successfully.",
       "calendarDeletedSuccess": "Calendar connection removed successfully.",

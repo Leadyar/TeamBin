@@ -13,8 +13,7 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 - Today suggests one next step: the longest overdue 1:1 with someone who is here
   today, with a button that opens it. "Not now" hides it until tomorrow. It is a
   rule over your 1:1 schedule and uses no AI.
-- Task rows say what is pressing in words (overdue, due today, Urgent, High)
-  instead of a colour bar and a red dot.
+- Task rows on Today no longer show a priority colour bar or a red dot.
 - Board stages use the segmented control. "Needs you today" and today's meetings
   are plain rows, and the current meeting is no longer announced twice.
 
@@ -32,6 +31,8 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 - Each calendar in the settings shows why its last sync failed on this computer, until a sync
   succeeds, and what the mail server sees: device ID, device type, and user agent.
+- Exchange ActiveSync connections report the device type `iPhone`, also those made in
+  TeamPulse. Your company may ask to approve the device again.
 
 ### One window to select files and folders (2026-12-29)
 

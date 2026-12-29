@@ -91,7 +91,6 @@ pub struct HttpCalendarClient {
     http: Client,
     /// Identifies this installation to Exchange ActiveSync, so it stays one device.
     device_seed: Option<String>,
-    device_type: &'static str,
 }
 
 impl HttpCalendarClient {
@@ -99,17 +98,11 @@ impl HttpCalendarClient {
         Self {
             http,
             device_seed: None,
-            device_type: super::activesync_calendar::device_type(None),
         }
     }
 
     pub fn with_device_seed(mut self, seed: Option<String>) -> Self {
         self.device_seed = seed.filter(|seed| !seed.trim().is_empty());
-        self
-    }
-
-    pub fn with_device_type(mut self, device_type: &'static str) -> Self {
-        self.device_type = device_type;
         self
     }
 }
@@ -830,7 +823,6 @@ impl CalendarClient for HttpCalendarClient {
                         username: &username,
                         password: &password,
                         device_seed: self.device_seed.as_deref().unwrap_or("teambin"),
-                        device_type: self.device_type,
                     };
                     super::activesync_calendar::fetch_activesync_events(
                         &self.http,
