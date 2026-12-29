@@ -314,7 +314,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
       <PageHeader
         titleId="meetings-page-title"
         title={t(($) => $.meetingsPage.title)}
-        subtitle={overdueCount > 0 ? t(($) => $.meetingsPage.overdueSummary, { count: overdueCount }) : t(($) => $.meetingsPage.subtitle)}
+        subtitle={overdueCount > 0 ? t(($) => $.meetingsPage.overdueSummary, { count: overdueCount }) : undefined}
         actions={
           <>
             <button
@@ -480,12 +480,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
                   <div className="lb-section-head">
                     <div>
                       <h4>{t(($) => $.meetingsPage.historyTitle)}</h4>
-                      <p>{t(($) => $.meetingsPage.historyDesc)}</p>
                     </div>
-                    <button type="button" className="sx-btn" onClick={() => startOneOnOne(selected)}>
-                      <PlusIcon size={14} />
-                      <span>{t(($) => $.meetingsPage.startOneOnOne)}</span>
-                    </button>
                   </div>
                   {personNotes.length === 0 ? (
                     <div className="sx-empty lb-empty">

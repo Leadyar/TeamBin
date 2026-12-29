@@ -370,7 +370,7 @@ export default interface Resources {
       "teamSummary": "Team effectiveness summary",
       "timeColumn": "Known time",
       "titleAnalytics": "KPI definitions & snapshots",
-      "titleReports": "Weekly Summary Reports & Snapshots",
+      "titleReports": "Weekly summaries",
       "transparencyNote": "Every metric records its numerator, denominator, period, and source watermark. TeamBin never calculates an opaque employee score.",
       "unlabeledTask": "No label",
       "unlinkedJira": "Unlinked Jira Tasks",
@@ -3107,7 +3107,7 @@ export default interface Resources {
       "testNotificationSent": "Test notification sent to your OS notification center.",
       "testNotificationSubtitle": "Settings Test",
       "testNotificationTitle": "TeamBin Test Notification",
-      "title": "Notification Center"
+      "title": "Notifications"
     },
     "onboarding": {
       "blankTitle": "Start a clean workspace",
@@ -3683,7 +3683,7 @@ export default interface Resources {
       "themeGroupTitle": "Appearance",
       "themeLabel": "Interface theme",
       "themeLight": "Light",
-      "title": "Settings, Appearance, Widgets & Backups",
+      "title": "Settings",
       "toggleMiniBtn": "Toggle Desktop Mini-Widget",
       "togglePopoverBtn": "Toggle Tray Popover",
       "toggleWidgetBtn": "Toggle",
@@ -3943,7 +3943,7 @@ export default interface Resources {
       "noPhone": "No phone",
       "openProblems": "Open blockers",
       "pageSubtitle": "Manage colored teams and collaborators for task assignments and Jira coordination",
-      "pageTitle": "Team & Collaborators Management",
+      "pageTitle": "Team",
       "peopleCount": "{{count}} person" | "{{count}} people",
       "personModalDesc": "Only the name is needed now; you can fill in the rest later.",
       "phonePlaceholder": "+98 912 345 6789",
@@ -4200,7 +4200,7 @@ export default interface Resources {
       "timezoneCustom": "Other timezone (manual entry)…",
       "timezoneCustomPlaceholder": "IANA timezone or offset (e.g. Asia/Tehran or +03:30)",
       "timezoneLabel": "Workspace timezone",
-      "title": "Manage workspaces",
+      "title": "Workspaces",
       "unsavedChanges": "You have unsaved changes.",
       "updatedNotice": "Workspace \"{{name}}\" updated."
     }

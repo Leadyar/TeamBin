@@ -1620,7 +1620,7 @@
 }
 
 /* Controls that belong together share one pill */
-:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > :is(.fu-view-switch, .archive-month) {
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > .fu-view-switch {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -1633,7 +1633,7 @@
   box-shadow: var(--panel-shadow);
 }
 
-:root .daily-stage.task-board-stage .has-notch :is(.fu-view-switch, .archive-month) > .task-board-icon-btn {
+:root .daily-stage.task-board-stage .has-notch .fu-view-switch > .task-board-icon-btn {
   width: var(--control-h);
   min-width: var(--control-h);
   height: var(--control-h);

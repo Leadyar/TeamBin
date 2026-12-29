@@ -206,8 +206,8 @@ export function PersonProfileView({ workspaceId, timezone, person, teams, onBack
                 </option>
               ))}
             </select>
-            <button type="button" className="sx-btn is-primary" onClick={() => onStartOneOnOne(person.id)}>
-              <UsersIcon size={15} />
+            <button type="button" className="btn-cta" onClick={() => onStartOneOnOne(person.id)}>
+              <span className="btn-cta-icon" aria-hidden="true"><UsersIcon size={16} /></span>
               <span>{t(($) => $.meetingsPage.startOneOnOne)}</span>
             </button>
           </>

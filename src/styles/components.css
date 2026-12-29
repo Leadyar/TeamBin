@@ -507,7 +507,17 @@ form button[type="submit"]:hover:not(:disabled),
   transition: color var(--transition-fast);
 }
 
-.month-pager-btn:hover {
+.month-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* In the notch it is as high as the round buttons beside it */
+.task-board-list-actions > .month-pager {
+  height: var(--control-h-lg);
+}
+
+.month-pager-btn:hover:not(:disabled) {
   color: var(--text-strong);
 }
 

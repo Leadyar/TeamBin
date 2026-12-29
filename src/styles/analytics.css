@@ -1191,11 +1191,6 @@
   margin-bottom: 1rem;
 }
 
-.work-report-actions {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-}
 
 .stage-time-pill {
   display: inline-flex;

@@ -157,7 +157,6 @@ export function WorkspaceManagementView({
       <PageHeader
         titleId="workspaces-title"
         title={t(($) => $.workspaces.title)}
-        subtitle={t(($) => $.workspaces.subtitle)}
         actions={
           <>
             <button type="button" className="btn-cta" onClick={() => selectItem("new")}>
@@ -187,7 +186,6 @@ export function WorkspaceManagementView({
             <h3 id="workspace-list-title">{t(($) => $.workspaces.listTitle)}</h3>
             <span className="sx-count">{workspaces.length}</span>
           </div>
-          <p>{t(($) => $.workspaces.listDesc)}</p>
           <div className="tm-filter ws-list" role="group" aria-labelledby="workspace-list-title">
             {workspaces.map((workspace) => {
               const current = !isCreating && selected?.id === workspace.id;

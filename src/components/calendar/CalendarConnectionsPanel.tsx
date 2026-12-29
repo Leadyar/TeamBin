@@ -359,7 +359,6 @@ export function CalendarConnectionsPanel({
       <PageHeader
         titleId="calendars-view-title"
         title={t(($) => $.nav.calendars)}
-        subtitle={t(($) => $.schedule.calendarsModalSubtitle)}
         actions={
           <>
             {hasRemoteConnections && (

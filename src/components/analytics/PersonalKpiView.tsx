@@ -67,6 +67,7 @@ import {
   SparklesIcon,
   DownloadIcon,
   FolderIcon,
+  PrinterIcon,
   TrashIcon,
   XIcon,
   LinkIcon,
@@ -1068,13 +1069,12 @@ export function PersonalKpiView({
       <PageHeader
         className="personal-kpi-header hide-on-print"
         titleId="personal-kpi-title"
-        title={activeReportName ? `${activeReportName} (${t(($) => $.analytics.savedReports)})` : t(($) => $.analytics.workReportTitle)}
-        subtitle={t(($) => $.analytics.workReportDesc)}
+        title={activeReportName ? `${activeReportName} (${t(($) => $.analytics.savedReports)})` : t(($) => $.nav.analytics)}
         actions={
-          <div className="work-report-actions hide-on-print">
+          <>
             <button
               type="button"
-              className="secondary"
+              className="sx-btn"
               onClick={() => setSaveModalOpen(true)}
               disabled={!analysis || loading}
               title={t(($) => $.analytics.saveReport)}
@@ -1084,7 +1084,7 @@ export function PersonalKpiView({
             </button>
             <button
               type="button"
-              className="secondary"
+              className="sx-btn"
               onClick={handleOpenSavedReports}
               title={t(($) => $.analytics.savedReports)}
             >
@@ -1093,14 +1093,17 @@ export function PersonalKpiView({
             </button>
             <button
               type="button"
-              className="primary"
+              className="btn-cta"
               onClick={() => void printWebview()}
               disabled={!analysis}
               title={t(($) => $.analytics.printReport)}
             >
+              <span className="btn-cta-icon" aria-hidden="true">
+                <PrinterIcon size={16} />
+              </span>
               <span>{t(($) => $.analytics.printReport)}</span>
             </button>
-          </div>
+          </>
         }
       />
 

@@ -8,6 +8,14 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Quieter pages in the More menu (2026-12-30)
+
+- All pages start with a short title and their actions. The workspace name, the texts that
+  explain the page and the counts that the tabs already show are gone.
+- Jira shows the last sync only when it failed; otherwise it is in the tooltip of Sync Issues.
+- Archive uses the month button of Calendar. The Team list shows only the contact details that
+  are filled in.
+
 ### Quieter Follow-ups, Review and Inbox (2026-12-30)
 
 - These pages no longer repeat the workspace name or show empty counts under the title.

@@ -25,12 +25,12 @@ import { formatDayHeading } from "../../lib/format";
 import { dateKeyToJalali, gregorianMonthName, jalaliMonthName } from "../../lib/jalali";
 import { intlLocale, useI18n } from "../../lib/i18n";
 import { AssigneePicker } from "../shared/AssigneePicker";
-import { ChevronLeftIcon, ChevronRightIcon, FilterIcon, SearchIcon, XIcon } from "../shared/Icons";
+import { MonthPager } from "../shared/MonthPager";
+import { FilterIcon, SearchIcon, XIcon } from "../shared/Icons";
 import { ImportanceSelect } from "../shared/ImportanceSelect";
 import { TaskRow } from "../tasks/TaskRow";
 
 export interface ArchiveViewProps {
-  workspaceName: string;
   workspaceTimezone: string;
   todayKey: string;
   tasks: TaskInstance[];
@@ -61,7 +61,6 @@ const STAGES: ArchiveStage[] = ["completed", "cancelled", "all"];
  * browsed one month at a time. Same header, card, rail and rows as Home.
  */
 export function ArchiveView({
-  workspaceName,
   workspaceTimezone,
   todayKey,
   tasks,
@@ -121,8 +120,6 @@ export function ArchiveView({
 
   const olderMonth = activeMonth ? adjacentMonth(index.months, activeMonth, true) : null;
   const newerMonth = activeMonth ? adjacentMonth(index.months, activeMonth, false) : null;
-  const OlderIcon = dir === "rtl" ? ChevronRightIcon : ChevronLeftIcon;
-  const NewerIcon = dir === "rtl" ? ChevronLeftIcon : ChevronRightIcon;
 
   const stageLabel = (id: ArchiveStage) =>
     id === "completed"
@@ -140,27 +137,11 @@ export function ArchiveView({
     tabRefs.current[next]?.focus();
   }
 
-  const summary = t(($) => $.archive.summary, {
-    done: numFmt.format(index.totals.completed),
-    cancelled: numFmt.format(index.totals.cancelled),
-  });
-
   return (
     <section className="daily-stage task-board-stage archive-stage" aria-labelledby="archive-heading">
       <header className="task-board-header">
         <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            <span className="task-board-eyebrow-separator" aria-hidden="true">
-              ·
-            </span>
-            <span className="task-board-workspace-name">{workspaceName}</span>
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="archive-heading">{t(($) => $.archive.title)}</h1>
-          </div>
-          <p className="task-board-subtitle">{summary}</p>
+          <h1 id="archive-heading">{t(($) => $.archive.title)}</h1>
         </div>
       </header>
 
@@ -194,31 +175,15 @@ export function ArchiveView({
 
           <div className="task-board-list-actions">
             {activeMonth && (
-              <div className={`archive-month ${searching ? "is-disabled" : ""}`}>
-                <button
-                  type="button"
-                  className="task-board-icon-btn"
-                  disabled={searching || !olderMonth}
-                  aria-label={t(($) => $.archive.olderMonth)}
-                  title={t(($) => $.archive.olderMonth)}
-                  onClick={() => olderMonth && setMonthKey(olderMonth)}
-                >
-                  <OlderIcon size={16} />
-                </button>
-                <span className="archive-month-label" aria-live="polite">
-                  {searching ? t(($) => $.archive.allMonths) : monthLabel(activeMonth)}
-                </span>
-                <button
-                  type="button"
-                  className="task-board-icon-btn"
-                  disabled={searching || !newerMonth}
-                  aria-label={t(($) => $.archive.newerMonth)}
-                  title={t(($) => $.archive.newerMonth)}
-                  onClick={() => newerMonth && setMonthKey(newerMonth)}
-                >
-                  <NewerIcon size={16} />
-                </button>
-              </div>
+              <MonthPager
+                label={searching ? t(($) => $.archive.allMonths) : monthLabel(activeMonth)}
+                previousDisabled={searching || !olderMonth}
+                nextDisabled={searching || !newerMonth}
+                onStep={(step) => {
+                  const month = step < 0 ? olderMonth : newerMonth;
+                  if (month) setMonthKey(month);
+                }}
+              />
             )}
             <button
               type="button"

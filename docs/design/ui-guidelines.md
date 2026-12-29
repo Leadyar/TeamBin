@@ -448,6 +448,8 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
   the tooltip; only a sync that needs attention has a mark.
 - **Month pager:** `MonthPager` is one pill with the month between its previous and
   next buttons.
+- **Page title:** a short name, without the workspace or a text that explains the
+  page. A line under it is only for what needs attention and is not on the page.
 - **Nested corners:** outer radius = inner radius + gap (18px + 8px).
   `--panel-radius` holds the result; use it for the cards of a page.
 - **Glass:** use `--glass`, `--glass-filter` and `--glass-edge` for floating chrome

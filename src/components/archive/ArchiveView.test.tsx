@@ -29,7 +29,6 @@ const task = (id: string, executionStatus: TaskInstance["executionStatus"]) =>
 const open = (tasks: TaskInstance[]) =>
   mount(
     createElement(ArchiveView, {
-      workspaceName: "Platform",
       workspaceTimezone: "UTC",
       todayKey: "2026-12-10",
       tasks,

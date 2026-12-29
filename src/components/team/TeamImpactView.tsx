@@ -391,7 +391,6 @@ export function TeamImpactView({
       <PageHeader
         titleId="team-page-title"
         title={t(($) => $.team.pageTitle)}
-        subtitle={t(($) => $.team.pageSubtitle)}
         actions={
           <>
             <button type="button" className="sx-btn" onClick={openAddTeamModal}>
@@ -458,7 +457,6 @@ export function TeamImpactView({
               <div className="sx-group-title">
                 <h3 id="team-filter-title">{t(($) => $.team.filterTitle)}</h3>
               </div>
-              <p>{t(($) => $.team.filterDesc)}</p>
               <div className="tm-filter" role="group" aria-labelledby="team-filter-title">
                 {filterOptions.map((option) => {
                   const selected = teamFilter === option.id;
@@ -562,31 +560,35 @@ export function TeamImpactView({
                           </span>
                         </div>
                         <dl className="tm-contact">
-                          <div className={person.email ? "" : "is-empty"} title={person.email || t(($) => $.team.noEmail)}>
-                            <dt>
-                              <MailIcon size={13} />
-                            </dt>
-                            <dd>{person.email || t(($) => $.team.noEmail)}</dd>
-                          </div>
-                          <div className={person.phone ? "" : "is-empty"}>
-                            <dt>
-                              <PhoneIcon size={13} />
-                            </dt>
-                            <dd>
-                              <bdi dir="ltr">{person.phone || t(($) => $.team.noPhone)}</bdi>
-                            </dd>
-                          </div>
-                          <div className={person.dateOfBirth ? "" : "is-empty"}>
-                            <dt>
-                              <CakeIcon size={13} />
-                            </dt>
-                            <dd>
-                              {person.dateOfBirth
-                                ? formatDateKeyShort(person.dateOfBirth, locale, calendarSystem)
-                                : t(($) => $.team.noDateOfBirth)}
-                              {age !== null && <span className="tm-age">{t(($) => $.team.ageLabel, { age })}</span>}
-                            </dd>
-                          </div>
+                          {person.email && (
+                            <div title={person.email}>
+                              <dt>
+                                <MailIcon size={13} />
+                              </dt>
+                              <dd>{person.email}</dd>
+                            </div>
+                          )}
+                          {person.phone && (
+                            <div>
+                              <dt>
+                                <PhoneIcon size={13} />
+                              </dt>
+                              <dd>
+                                <bdi dir="ltr">{person.phone}</bdi>
+                              </dd>
+                            </div>
+                          )}
+                          {person.dateOfBirth && (
+                            <div>
+                              <dt>
+                                <CakeIcon size={13} />
+                              </dt>
+                              <dd>
+                                {formatDateKeyShort(person.dateOfBirth, locale, calendarSystem)}
+                                {age !== null && <span className="tm-age">{t(($) => $.team.ageLabel, { age })}</span>}
+                              </dd>
+                            </div>
+                          )}
                         </dl>
                         <div className="tm-actions">
                           <button

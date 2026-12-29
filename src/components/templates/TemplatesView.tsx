@@ -256,7 +256,6 @@ export function TemplatesView({ workspace, timezone, people, teams, taskTemplate
       <PageHeader
         titleId="templates-page-title"
         title={t(($) => $.templatesPage.title)}
-        subtitle={t(($) => $.templatesPage.subtitle)}
         actions={
           <>
             <button

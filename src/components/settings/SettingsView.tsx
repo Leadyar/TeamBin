@@ -280,7 +280,7 @@ export function SettingsView({
 
   return (
     <section className="panel-card app-page sx-page" aria-labelledby="settings-title">
-      <PageHeader titleId="settings-title" title={t(($) => $.settings.title)} subtitle={t(($) => $.settings.subtitle)} />
+      <PageHeader titleId="settings-title" title={t(($) => $.settings.title)} />
 
       <div className="sx-tabs" role="tablist" aria-label={t(($) => $.settings.navLabel)}>
         {tabs.map((tab, index) => {

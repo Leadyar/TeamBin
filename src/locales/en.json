@@ -992,7 +992,7 @@
     ]
   },
   "team": {
-    "pageTitle": "Team & Collaborators Management",
+    "pageTitle": "Team",
     "pageSubtitle": "Manage colored teams and collaborators for task assignments and Jira coordination",
     "newTeamBtn": "New Team",
     "addPersonModalBtn": "Add Person",
@@ -1376,7 +1376,7 @@
     "eyebrowAnalytics": "EXPLAINABLE ANALYTICS",
     "eyebrowReports": "FINALIZED REPORTS",
     "titleAnalytics": "KPI definitions & snapshots",
-    "titleReports": "Weekly Summary Reports & Snapshots",
+    "titleReports": "Weekly summaries",
     "transparencyNote": "Every metric records its numerator, denominator, period, and source watermark. TeamBin never calculates an opaque employee score.",
     "periodPresetLabel": "Analysis period presets",
     "customPreset": "Custom range",
@@ -1989,7 +1989,7 @@
   },
   "notifications": {
     "eyebrow": "NOTIFICATIONS",
-    "title": "Notification Center",
+    "title": "Notifications",
     "subtitle": "Schedule alerts, cancel before delivery, read items individually, and control groups per platform.",
     "bellAria": "Notifications ({{unread}} unread, {{scheduled}} upcoming)",
     "popoverTitle": "Notifications",
@@ -2127,7 +2127,7 @@
     "closeReader": "Close"
   },
   "workspaces": {
-    "title": "Manage workspaces",
+    "title": "Workspaces",
     "subtitle": "Keep every team context visible, color-coded, and one click away.",
     "createTitle": "Create a workspace",
     "createSubtitle": "Give a workspace its own color so it is easy to recognize.",
@@ -2189,7 +2189,7 @@
     "searchTasksPlaceholder": "Search tasks",
     "noAssignedTasks": "No assigned tasks.",
     "selectTaskLabelHint": "Create or select a label to manage its tasks.",
-    "title": "Settings, Appearance, Widgets & Backups",
+    "title": "Settings",
     "backupsTitle": "Backups & restore",
     "plainMode": "Plain directory (manifest + SHA-256 verified)",
     "passphraseMode": "Passphrase-encrypted (AES-256-GCM + PBKDF2)",

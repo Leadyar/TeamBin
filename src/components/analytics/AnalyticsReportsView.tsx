@@ -1,3 +1,4 @@
+import { PlusIcon } from "../shared/Icons";
 import { useState, type FormEvent } from "react";
 import {
   generateReportSnapshot,
@@ -214,12 +215,19 @@ export function AnalyticsReportsView({
             {reports.length > 0 && (
               <button
                 type="button"
-                className={formOpen ? "btn-ghost" : undefined}
+                className={formOpen ? "sx-btn" : "btn-cta"}
                 aria-expanded={formOpen}
                 aria-controls="weekly-report-form"
                 onClick={() => setFormOpen((open) => !open)}
               >
-                {formOpen ? t(($) => $.analytics.weeklyReport.page.closeForm) : t(($) => $.analytics.weeklyReport.page.newReport)}
+                {!formOpen && (
+                  <span className="btn-cta-icon" aria-hidden="true">
+                    <PlusIcon size={16} />
+                  </span>
+                )}
+                <span>
+                  {formOpen ? t(($) => $.analytics.weeklyReport.page.closeForm) : t(($) => $.analytics.weeklyReport.page.newReport)}
+                </span>
               </button>
             )}
           </div>

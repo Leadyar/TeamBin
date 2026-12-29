@@ -20,25 +20,7 @@
 }
 
 /* ---------- Month switcher in the card toolbar ---------- */
-:root .archive-stage .archive-month .task-board-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
 
-:root .archive-stage .archive-month-label {
-  min-width: 7.5rem;
-  color: var(--text-strong);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  text-align: center;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-:root .archive-stage .archive-month.is-disabled .archive-month-label {
-  color: var(--muted);
-  font-weight: var(--weight-medium);
-}
 
 /* ---------- Filter drawer: search field ---------- */
 :root .archive-stage .archive-filters {
@@ -116,7 +98,4 @@
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 640px) {
-  :root .archive-stage .archive-month-label {
-    min-width: 0;
-  }
 }

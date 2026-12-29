@@ -112,7 +112,6 @@ function getPaginationItems(current: number, total: number): (number | "ellipsis
 
 type IntegrationsViewProps = {
   workspaceId: string;
-  workspaceName?: string;
   workspaceTimezone: string;
   connections: JiraConnection[];
   people: Person[];
@@ -138,7 +137,6 @@ type ActiveTab = "issues" | "users" | "runs" | "settings";
 
 export function IntegrationsView({
   workspaceId,
-  workspaceName,
   workspaceTimezone,
   connections,
   people,
@@ -1081,19 +1079,10 @@ export function IntegrationsView({
   }
 
   const lastRun = syncRuns[0] ?? null;
-  const linkedIssueKeys = new Set(taskJiraLinks.map((link) => link.issueKey));
-  const summaryParts: string[] = [
-    t(($) => $.integrations.summaryIssues, { count: importedIssues.length }),
-    t(($) => $.integrations.summaryLinked, { count: linkedIssueKeys.size }),
-  ];
-  if (lastRun) {
-    const when = formatInWorkspaceTimezone(lastRun.startedAt, workspaceTimezone, locale, calendarSystem);
-    summaryParts.push(
-      lastRun.status === "failed"
-        ? t(($) => $.integrations.summaryLastSyncFailed, { when })
-        : t(($) => $.integrations.summaryLastSync, { when }),
-    );
-  }
+  const lastRunFailed = lastRun?.status === "failed";
+  const lastRunWhen = lastRun
+    ? formatInWorkspaceTimezone(lastRun.startedAt, workspaceTimezone, locale, calendarSystem)
+    : "";
   const isSyncing = activeConnection ? syncingId === activeConnection.id : false;
   const tabs = [
     { id: "issues", label: t(($) => $.integrations.tabIssuesShort), count: importedIssues.length },
@@ -1122,24 +1111,12 @@ export function IntegrationsView({
     <section className="daily-stage task-board-stage jira-stage" aria-labelledby="jira-heading">
       <header className="task-board-header">
         <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            {workspaceName && (
-              <>
-                <span className="task-board-eyebrow-separator" aria-hidden="true">
-                  ·
-                </span>
-                <span className="task-board-workspace-name">{workspaceName}</span>
-              </>
-            )}
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="jira-heading">{t(($) => $.integrations.pageTitle)}</h1>
-          </div>
-          <p className="task-board-subtitle">
-            {activeConnection ? summaryParts.join(" · ") : t(($) => $.integrations.subtitle)}
-          </p>
+          <h1 id="jira-heading">{t(($) => $.integrations.pageTitle)}</h1>
+          {activeConnection && lastRunFailed && (
+            <p className="task-board-subtitle is-late">
+              {t(($) => $.integrations.summaryLastSyncFailed, { when: lastRunWhen })}
+            </p>
+          )}
         </div>
       </header>
 
@@ -1184,6 +1161,7 @@ export function IntegrationsView({
                   type="button"
                   className="btn-cta"
                   aria-label={syncAllLabel}
+                  title={lastRunWhen && !lastRunFailed ? t(($) => $.integrations.summaryLastSync, { when: lastRunWhen }) : undefined}
                   onClick={() => void handleSync("")}
                   disabled={isSyncing}
                 >

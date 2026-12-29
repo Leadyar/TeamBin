@@ -36,7 +36,6 @@ const SETTLE_RETRY_MS = 4000;
 
 export type DocumentsViewProps = {
   workspaceId: string;
-  workspaceName: string;
   workspaceTimezone: string;
   /** Document to open on arrival (from global search). */
   openDocumentId?: string | null;
@@ -55,7 +54,6 @@ export type DocumentsViewProps = {
 /** Document collector: a searchable library of team files, links, notes, and decisions. */
 export function DocumentsView({
   workspaceId,
-  workspaceName,
   workspaceTimezone,
   openDocumentId,
   onOpenDocumentHandled,
@@ -311,16 +309,6 @@ export function DocumentsView({
     document.getElementById(`docs-tab-${tabs[next].id}`)?.focus();
   }
 
-  const summary = settings
-    ? [
-        t(($) => $.documents.itemCount, { count: settings.itemCount }),
-        t(($) => $.documents.sourceCount, { count: settings.sources.length }),
-        ...(settings.reviewCount > 0
-          ? [t(($) => $.documents.reviewSummary, { count: settings.reviewCount })]
-          : []),
-      ].join(" · ")
-    : t(($) => $.documents.subtitle);
-
   const scanLabel = scanning
     ? progress && progress.total > 0
       ? t(($) => $.documents.scanProgress, {
@@ -334,18 +322,7 @@ export function DocumentsView({
     <section className="daily-stage task-board-stage docs-stage" aria-labelledby="docs-heading">
       <header className="task-board-header">
         <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            <span className="task-board-eyebrow-separator" aria-hidden="true">
-              ·
-            </span>
-            <span className="task-board-workspace-name">{workspaceName}</span>
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="docs-heading">{t(($) => $.documents.pageTitle)}</h1>
-          </div>
-          <p className="task-board-subtitle">{summary}</p>
+          <h1 id="docs-heading">{t(($) => $.documents.pageTitle)}</h1>
         </div>
       </header>
 

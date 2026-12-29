@@ -79,7 +79,6 @@ export function TaskLabelsView({ workspace, labels, tasks, templates, onLabelsCh
     <PageHeader
       titleId="labels-page-title"
       title={t(($) => $.settings.taskLabelsTitle)}
-      subtitle={t(($) => $.labelsPage.subtitle)}
       actions={
         <>
           <button type="button" className="btn-cta" onClick={openCreate}><span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span><span>{t(($) => $.labelsPage.newLabel)}</span></button>
@@ -97,7 +96,6 @@ export function TaskLabelsView({ workspace, labels, tasks, templates, onLabelsCh
     </div> : <section className="sx-group tm-people lb-body">
       <div className="sx-group-info">
         <div className="sx-group-title"><h3 id="labels-list-title">{t(($) => $.labelsPage.listTitle)}</h3></div>
-        <p>{t(($) => $.labelsPage.listDesc)}</p>
         <div className="tm-filter" role="group" aria-labelledby="labels-list-title">
           {labels.map((label) => <button type="button" key={label.id} aria-pressed={selected?.id === label.id} className={`tm-filter-item ${selected?.id === label.id ? "is-active" : ""}`} onClick={() => { setSelectedId(label.id); setConfirmDelete(false); }}>
             <span className="tm-dot" style={dotStyle(label.color)} aria-hidden="true" />

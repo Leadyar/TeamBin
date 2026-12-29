@@ -34,21 +34,37 @@
   flex-wrap: wrap;
 }
 
-/* Phones: header buttons take a full row and share it */
 /* The buttons beside the main action take its shape */
-:root .app-page .page-header-actions > .sx-btn {
+:root .app-page .page-header-actions :is(.sx-btn, .weekly-page-picker select) {
   height: var(--control-h-lg);
   padding-inline: var(--space-5);
   border-color: var(--panel-border);
   border-radius: var(--radius-full);
 }
 
+/* Phones: header buttons take a full row and share it */
 @media (max-width: 640px) {
   :root .app-page .page-header-actions {
     width: 100%;
   }
 
   :root .app-page .page-header-actions > :is(.sx-btn, .btn-cta) {
-    flex: 1;
+    flex: 1 0 auto;
   }
+}
+
+/* The forms of the report pages are cards like any other */
+:root .app-page > .subcard,
+:root .app-page > * > .subcard {
+  border-radius: var(--panel-radius);
+}
+
+:root .app-page .personal-kpi-presets button {
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-full);
+}
+
+/* An empty page has one button, in the shape of the main one */
+:root .app-page .sx-empty .sx-btn {
+  border-radius: var(--radius-full);
 }

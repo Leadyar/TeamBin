@@ -254,7 +254,6 @@ export function NotificationsView({
       <PageHeader
         titleId="notifications-title"
         title={t(($) => $.notifications.title)}
-        subtitle={t(($) => $.notifications.subtitle)}
         actions={
             <div className="nc-tabs" role="tablist">
               <button

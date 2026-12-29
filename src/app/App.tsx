@@ -49,7 +49,6 @@ import { FloatingRecorder } from "../components/meetings/FloatingRecorder";
 import type { MeetingRecording } from "../components/meetings/meetingRecorder";
 import type { MeetingsRequest } from "../components/meetings/MeetingsView";
 import type { CalendarEvent } from "../lib/tauri/calendars";
-import { PageWorkspaceContext } from "../components/shared/PageHeader";
 import { DocumentNavigationContext, type DocumentNavigation } from "../components/documents/DocumentNavigation";
 import { getPersonDisplayName } from "../lib/people";
 import { DEFAULT_WORKSPACE_COLOR, hasOwnColor } from "../lib/workspaceColor";
@@ -789,7 +788,6 @@ export default function App() {
         onRefreshNotifications={refreshNotifications}
       />
 
-      <PageWorkspaceContext.Provider value={activeWorkspace?.name ?? null}>
       <main className="main-canvas">
         {error && <p className="error banner-error" role="alert">{error}</p>}
         {operationError && <p className="error banner-error" role="alert">{operationError}</p>}
@@ -1002,7 +1000,6 @@ export default function App() {
 
             {activeScreen === "history" && (
               <ArchiveView
-                workspaceName={activeWorkspace!.name}
                 workspaceTimezone={workspaceTimezone}
                 todayKey={todayKey}
                 tasks={tasks}
@@ -1101,7 +1098,6 @@ export default function App() {
             {activeScreen === "integrations" && (
               <IntegrationsView
                 workspaceId={activeWorkspace!.id}
-                workspaceName={activeWorkspace!.name}
                 workspaceTimezone={workspaceTimezone}
                 connections={jiraConnections}
                 people={people}
@@ -1285,7 +1281,6 @@ export default function App() {
               <DocumentsView
                 key={activeWorkspace.id}
                 workspaceId={activeWorkspace.id}
-                workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
                 openDocumentId={pendingDocumentId}
                 onOpenDocumentHandled={clearPendingDocument}
@@ -1337,7 +1332,6 @@ export default function App() {
         )}
         </Suspense>
       </main>
-      </PageWorkspaceContext.Provider>
 
       {activeWorkspace && (
         <TaskDetailDrawer
@@ -1479,7 +1473,6 @@ export default function App() {
           <DocumentsOverlay
             key={activeWorkspace.id}
             workspaceId={activeWorkspace.id}
-            workspaceName={activeWorkspace.name}
             workspaceTimezone={workspaceTimezone}
             openDocumentId={pendingDocumentId}
             onOpenDocumentHandled={clearPendingDocument}
