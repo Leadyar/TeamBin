@@ -20,6 +20,21 @@ export function addLevels(levels: VoiceLevels, samples: Int16Array) {
 }
 
 /**
+ * Moves the computer's wave on by one microphone chunk, so both waves share one
+ * clock. `waiting` holds the levels that came in since; silence sends none.
+ */
+export function addWaitingLevels(levels: VoiceLevels, waiting: number[]) {
+  // Not further behind than one chunk.
+  const next = waiting.splice(0).slice(-2 * BARS_PER_CHUNK);
+  waiting.push(...next.splice(BARS_PER_CHUNK));
+  const last = next.at(-1) ?? 0;
+  while (next.length < BARS_PER_CHUNK) next.push(last);
+  levels.bars.push(...next);
+  levels.bars.splice(0, levels.bars.length - MAX_BARS);
+  levels.chunkAt = performance.now();
+}
+
+/**
  * The voice of the last seconds, newest at the end. It reads a ref on every
  * frame, so the audio does not render the whole transcript again.
  */

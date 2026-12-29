@@ -1,20 +1,38 @@
+/** Who spoke: into the microphone, or through the computer in an online meeting. */
+export type Speaker = "me" | "others";
+
 export type TranscriptLine = {
   /** Seconds from the start of its recording; null when the line has no time. */
   seconds: number | null;
+  /** Null when the voices were not separated. */
+  speaker: Speaker | null;
   text: string;
 };
 
-/** Splits a stored transcript into its recordings: the time starts again in each one. */
+/**
+ * Splits a stored transcript into its recordings; an empty line comes before
+ * each. Separated voices are recognized on their own, so their lines can be
+ * stored slightly out of order and are sorted here.
+ */
 export function transcriptRecordings(transcript: string): TranscriptLine[][] {
   const recordings: TranscriptLine[][] = [];
-  let previous = Infinity;
+  let startNew = true;
+  let previous = 0;
   for (const line of transcript.split("\n")) {
-    if (!line.trim()) continue;
-    const match = /^\[(\d+):(\d\d):(\d\d)\] (.*)$/.exec(line);
+    if (!line.trim()) {
+      startNew = true;
+      continue;
+    }
+    const match = /^\[(\d+):(\d\d):(\d\d)(?: (me|others))?\] (.*)$/.exec(line);
     const seconds = match ? Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) : null;
-    if (recordings.length === 0 || (seconds !== null && seconds < previous)) recordings.push([]);
-    if (seconds !== null) previous = seconds;
-    recordings[recordings.length - 1].push({ seconds, text: match ? match[4] : line });
+    const speaker = (match?.[4] as Speaker | undefined) ?? null;
+    if (startNew || (seconds !== null && !speaker && seconds < previous)) recordings.push([]);
+    startNew = false;
+    previous = seconds ?? previous;
+    recordings[recordings.length - 1].push({ seconds, speaker, text: match ? match[5] : line });
+  }
+  for (const lines of recordings) {
+    if (lines.some((line) => line.speaker)) lines.sort((a, b) => (a.seconds ?? 0) - (b.seconds ?? 0));
   }
   return recordings;
 }

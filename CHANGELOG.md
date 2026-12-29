@@ -8,6 +8,22 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Microphone and meeting sound apart (2026-12-29)
+
+- The meeting recorder listens to two sources: "Microphone", and "Meeting", the sound the computer
+  plays. Each has its own live bar, and the transcript marks each line with its source. A switch
+  turns the meeting sound off. Needs macOS 14.4 or later; macOS asks for permission the first time.
+- Use headphones: with loudspeakers the microphone hears the meeting too.
+- The recorder takes much less space. Its explanation moved to the information icon.
+
+### Recording a meeting no longer blocks the app (2026-12-29)
+
+- A meeting recording goes on when its note is closed. Choose "Keep working" (or click outside the
+  note), and a floating recorder stays above every page and workspace. It shows the meeting, the
+  time, the voice, and the last words, and can be dragged.
+- From the floating recorder you can stop the recording or go back to the meeting.
+- One meeting is recorded at a time: another note says which one is running.
+
 ### Markdown editor in the Document center (2026-12-28)
 
 - Markdown files can be edited in the app: choose "Edit" in the preview pane, the right-click

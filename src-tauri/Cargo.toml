@@ -59,7 +59,7 @@ tauri = { version = "2", features = ["tray-icon"] }
 [target.'cfg(target_os = "macos")'.dependencies]
 keyring = { version = "3", features = ["apple-native"] }
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSProcessInfo", "NSString", "NSUserDefaults"] }
+objc2-foundation = { version = "0.3", features = ["NSArray", "NSDictionary", "NSProcessInfo", "NSString", "NSUUID", "NSUserDefaults", "NSValue"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }

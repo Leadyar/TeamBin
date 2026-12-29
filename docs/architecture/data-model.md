@@ -83,7 +83,11 @@ The schema is defined only by the ordered SQLx migrations in
   refreshes, and the event's title and start are copied into the note so it
   survives the event leaving the calendar.
 - `transcript` is written only by `application/transcription.rs`, which appends
-  finished text every ten seconds while recording. Saving the note never changes
+  finished text every ten seconds while recording. The recording belongs to the
+  app window (`components/meetings/meetingRecorder.ts`), not to the open note.
+  A line is `[hh:mm:ss] text`, or `[hh:mm:ss me]` / `[hh:mm:ss others]` when the
+  voices are separated ([ADR 0020](../decisions/0020-separate-voices-by-source.md));
+  an empty line comes before each recording. Saving the note never changes
   it, and it is not part of what the AI analysis sends. It syncs with the note;
   the audio is never stored.
 - Action items are `follow_up_actions` with `meeting_note_id` set. They are

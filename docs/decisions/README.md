@@ -23,6 +23,9 @@ that supersedes the old one and update the old one's status line only.
 | [0015](0015-one-search-over-the-folder-tree.md) | The folder tree is the only navigation; categories, tags, type, and review state are filters in one search field that narrows the tree | Accepted |
 | [0016](0016-library-folder-sync.md) | Changes made in the library folder outside the app are picked up on opening Documents, on returning to the app, and by a button; nothing is deleted | Accepted |
 | [0017](0017-ready-for-qa-status-and-stage-times.md) | Ready for QA is a stored status, and stage times are never guessed | Accepted |
+| [0018](0018-blocked-is-a-stored-status.md) | Blocked is a stored status outside the order of the stages | Accepted |
+| [0019](0019-edit-markdown-in-the-library.md) | Markdown files are edited in the library copy | Accepted |
+| [0020](0020-separate-voices-by-source.md) | Voices in an online meeting are separated by their source | Accepted |
 
 ## Template
 

@@ -45,6 +45,8 @@ import { OPEN_TASK_EVENT, TaskSignalsProvider, type OpenTaskRequest } from "../l
 import { TLS_CERTIFICATE_REJECTED_EVENT } from "../lib/tauri/certificates";
 import type { SettingsTabId } from "../components/settings/SettingsView";
 import type { OpenableTarget } from "../components/documents/DocumentUsage";
+import { FloatingRecorder } from "../components/meetings/FloatingRecorder";
+import type { MeetingRecording } from "../components/meetings/meetingRecorder";
 import type { MeetingsRequest } from "../components/meetings/MeetingsView";
 import type { CalendarEvent } from "../lib/tauri/calendars";
 import { PageWorkspaceContext } from "../components/shared/PageHeader";
@@ -98,6 +100,9 @@ const SettingsView = lazy(() =>
 );
 
 const THEME_KEY = "teambin.theme";
+
+/** Leaving the screen would throw away what was typed in a dialog. The task drawer is no such dialog. */
+const isModalOpen = () => document.querySelector('[role="dialog"][aria-modal="true"]:not(.drawer-backdrop)') !== null;
 
 export default function App() {
   const { locale, dir, t } = useI18n();
@@ -365,11 +370,23 @@ export default function App() {
     }
   }
 
+  /** Opens the note that is being recorded, from any screen or workspace. */
+  function openRecordedMeeting({ docked, workspaceId, noteId }: MeetingRecording): boolean {
+    if (docked) {
+      // The note is open below a layer.
+      setDocumentsOverlay(false);
+      setSelectedTaskId(null);
+      return true;
+    }
+    if (!noteId || isModalOpen()) return false;
+    setActiveWorkspaceId(workspaceId);
+    openLinkedRecord("meeting", noteId);
+    setMeetingsRequest({ kind: "note", noteId, transcript: true });
+    return true;
+  }
+
   // Global keyboard shortcuts
   useEffect(() => {
-    // Leaving the screen would throw away what was typed in a dialog. The task drawer is no such dialog.
-    const isModalOpen = () =>
-      document.querySelector('[role="dialog"][aria-modal="true"]:not(.drawer-backdrop)') !== null;
     function onKeyDown(event: KeyboardEvent) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         if (!activeWorkspaceId) return;
@@ -1465,6 +1482,8 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      <FloatingRecorder covered={showDocumentsOverlay || selectedTaskId !== null} onOpen={openRecordedMeeting} />
 
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       </DocumentNavigationContext.Provider>

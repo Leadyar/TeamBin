@@ -1,31 +1,34 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatCommandError } from "../../lib/format";
 import { intlLocale, useI18n } from "../../lib/i18n";
-import { microphoneFailure, openMicrophone } from "../../lib/microphone";
+import { microphoneFailure } from "../../lib/microphone";
 import {
+  canSeparateVoices,
   clearMeetingTranscript,
   getMeetingTranscript,
   listTranscriptionLanguages,
-  sendTranscriptionAudio,
-  startTranscription,
-  stopTranscription,
   type TranscriptionLanguage,
 } from "../../lib/tauri/transcription";
 import { clockText, transcriptRecordings } from "../../lib/transcript";
 import { languageOptions } from "../../lib/transcriptionLanguages";
-import { AlertCircleIcon, ChevronDownIcon, MicIcon, SquareIcon, TrashIcon } from "../shared/Icons";
-import { VoiceWave, addLevels, noLevels } from "./VoiceWave";
+import { AlertCircleIcon, ChevronDownIcon, HeadphonesIcon, InfoIcon, MicIcon, Minimize2Icon, SquareIcon, TrashIcon } from "../shared/Icons";
+import { VoiceWave } from "./VoiceWave";
+import { computerLevels, dockRecording, startRecording, stopRecording, useMeetingRecording, useRecordingSeconds, voiceLevels } from "./meetingRecorder";
 
 const LANGUAGE_KEY = "teambin.transcription.language";
-
-type Phase = "idle" | "preparing" | "recording" | "stopping";
+const SEPARATE_KEY = "teambin.transcription.separateVoices";
+/** Long enough for somebody in the meeting to have said something. */
+const SILENT_AFTER_SECONDS = 15;
 
 type Props = {
   workspaceId: string;
   noteId: string | null;
   /** Saves the note when it is new; the transcript is stored with it. */
-  ensureSaved: () => Promise<string>;
-  onActiveChange: (active: boolean) => void;
+  ensureSaved: () => Promise<{ id: string; title: string }>;
+  /** Closes the note while the recording goes on in the floating recorder. */
+  onMinimize: () => void;
+  /** Whether this section is on screen, and not behind another tab. */
+  visible?: boolean;
   /** The note cannot be saved yet, so there is nothing to record into. */
   disabled?: boolean;
   /** Moves to this section when the editor opens. */
@@ -33,66 +36,80 @@ type Props = {
 };
 
 /** Records the meeting and shows its transcript, recognized on this device. */
-export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onActiveChange, disabled = false, focusOnOpen = false }: Props) {
+export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onMinimize, visible = true, disabled = false, focusOnOpen = false }: Props) {
   const { t, locale } = useI18n();
   const headingId = useId();
+  const infoId = useId();
+  const laneId = useId();
+  const recording = useMeetingRecording();
+  const seconds = useRecordingSeconds(recording);
   const [languages, setLanguages] = useState<TranscriptionLanguage[]>([]);
   const [language, setLanguage] = useState(() => localStorage.getItem(LANGUAGE_KEY) ?? locale);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [percent, setPercent] = useState<number | null>(null);
-  const [transcript, setTranscript] = useState("");
-  const [partial, setPartial] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [canSeparate, setCanSeparate] = useState(false);
+  const [separate, setSeparate] = useState(() => localStorage.getItem(SEPARATE_KEY) !== "false");
+  const [savedTranscript, setSavedTranscript] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [ownError, setOwnError] = useState<unknown>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [seconds, setSeconds] = useState(0);
-  const levels = useRef(noLevels());
-  const mounted = useRef(true);
-  const stopActive = useRef<(() => Promise<void>) | null>(null);
   const textRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+
+  const isThisNote = noteId !== null && recording.noteId === noteId;
+  const active = isThisNote && recording.phase !== "idle";
+  const otherActive = !isThisNote && recording.phase !== "idle";
+  const phase = active ? recording.phase : saving ? "preparing" : "idle";
+  // While it is prepared, the recorder is still reading the saved text.
+  const live = phase === "recording" || phase === "stopping";
+  const transcript = live ? recording.transcript : savedTranscript;
+  const partials = active ? recording.partials : [];
+  const computerSilent = phase === "recording" && recording.separateVoices && !recording.computerHeard && seconds >= SILENT_AFTER_SECONDS;
+  const percent = active ? recording.percent : null;
+  const error = ownError ?? (isThisNote ? recording.error : null);
 
   const options = useMemo(() => languageOptions(languages, locale), [languages, locale]);
   const selected = languages.find((item) => item.id === language);
 
   useEffect(() => {
-    mounted.current = true;
-    listTranscriptionLanguages()
-      .then(setLanguages)
-      .catch((reason) => setError(formatCommandError(reason)));
-    return () => {
-      mounted.current = false;
-      // Leaving the note ends the recording; its last words are still saved.
-      void stopActive.current?.().catch(() => {});
-    };
+    canSeparateVoices().then(setCanSeparate).catch(setOwnError);
   }, []);
 
+  // Again once a recording runs: its model is downloaded now.
   useEffect(() => {
-    if (!noteId) return;
+    listTranscriptionLanguages().then(setLanguages).catch(setOwnError);
+  }, [live]);
+
+  useEffect(() => {
+    if (!noteId || live) return;
+    let cancelled = false;
     getMeetingTranscript(workspaceId, noteId)
-      .then(setTranscript)
-      .catch((reason) => setError(formatCommandError(reason)));
-  }, [workspaceId, noteId]);
+      .then((text) => !cancelled && setSavedTranscript(text))
+      .catch((reason) => !cancelled && setOwnError(reason));
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, noteId, live]);
+
+  // Shown after the recording until the saved text is read again.
+  useEffect(() => {
+    if (live) setSavedTranscript(recording.transcript);
+  }, [live, recording.transcript]);
+
+  useEffect(() => {
+    if (!isThisNote || !visible) return;
+    dockRecording(true);
+    return () => dockRecording(false);
+  }, [isThisNote, visible]);
 
   useEffect(() => {
     if (focusOnOpen) sectionRef.current?.focus();
   }, [focusOnOpen]);
 
-  useEffect(() => onActiveChange(phase !== "idle"), [phase, onActiveChange]);
-
-  useEffect(() => {
-    if (phase !== "recording") return;
-    const startedAt = Date.now();
-    setSeconds(0);
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 500);
-    return () => clearInterval(timer);
-  }, [phase]);
-
   // Follows the newest words, unless the user scrolled up to read.
   const following = useRef(true);
   useEffect(() => {
     const text = textRef.current;
-    if (text && phase === "recording" && following.current) text.scrollTop = text.scrollHeight;
-  }, [transcript, partial, phase]);
+    if (text && live && following.current) text.scrollTop = text.scrollHeight;
+  }, [transcript, partials, live]);
 
   const describe = (reason: unknown) => {
     const failure = microphoneFailure(reason);
@@ -100,64 +117,16 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onActiveCh
   };
 
   async function start() {
-    setPhase("preparing");
-    setError(null);
-    setPercent(null);
-    levels.current = noLevels();
+    setSaving(true);
+    setOwnError(null);
     following.current = true;
-    let closeMicrophone: (() => void) | null = null;
-    let recordingId: string | null = null;
-    // Chunks are sent one after another, so they arrive in order.
-    let sending = Promise.resolve();
     try {
-      const id = await ensureSaved();
-      closeMicrophone = await openMicrophone(
-        (samples) => {
-          const current = recordingId;
-          if (!current) return;
-          addLevels(levels.current, samples);
-          sending = sending.then(() => sendTranscriptionAudio(current, samples)).catch(() => void stop());
-        },
-        () => void stop(),
-      );
-      recordingId = await startTranscription({ workspaceId, meetingNoteId: id, language }, (event) => {
-        if (event.type === "download") setPercent(event.percent);
-        if (event.type === "final") setTranscript((text) => text + event.text);
-        if (event.type === "partial") setPartial(event.text);
-        if (event.type === "failed") void stop();
-      });
-      const startedId = recordingId;
-      const close = closeMicrophone;
-      stopActive.current = async () => {
-        stopActive.current = null;
-        close();
-        await sending;
-        await stopTranscription(startedId);
-      };
-      if (!mounted.current) {
-        await stopActive.current();
-        return;
-      }
-      setLanguages((items) => items.map((item) => (item.id === language ? { ...item, downloaded: true } : item)));
-      setPhase("recording");
+      const note = await ensureSaved();
+      void startRecording({ workspaceId, noteId: note.id, title: note.title, language, separateVoices: canSeparate && separate });
     } catch (reason) {
-      closeMicrophone?.();
-      setError(describe(reason));
-      setPhase("idle");
-    }
-  }
-
-  async function stop() {
-    const stopRecording = stopActive.current;
-    if (!stopRecording) return;
-    setPhase("stopping");
-    try {
-      await stopRecording();
-    } catch (reason) {
-      setError(formatCommandError(reason));
+      setOwnError(reason);
     } finally {
-      setPartial("");
-      setPhase("idle");
+      setSaving(false);
     }
   }
 
@@ -165,17 +134,19 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onActiveCh
     if (!noteId) return;
     try {
       await clearMeetingTranscript(workspaceId, noteId);
-      setTranscript("");
+      setSavedTranscript("");
     } catch (reason) {
-      setError(formatCommandError(reason));
+      setOwnError(reason);
     } finally {
       setConfirmClear(false);
     }
   }
 
-  const live = phase === "recording" || phase === "stopping";
+  const withComputer = active ? recording.separateVoices : separate;
   const downloading = phase === "preparing" && percent !== null && percent < 100;
-  const status = downloading
+  const status = otherActive
+    ? t(($) => $.meetingsPage.transcript.otherActive, { title: recording.title })
+    : downloading
     ? t(($) => $.meetingsPage.transcript.downloading, { percent })
     : phase === "preparing"
       ? t(($) => $.meetingsPage.transcript.preparing)
@@ -191,73 +162,121 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onActiveCh
     <section ref={sectionRef} tabIndex={-1} className="mt-transcript" aria-labelledby={headingId}>
       <div className={`mt-recorder is-${phase}`}>
         <div className="mt-recorder-head">
-          <h4 id={headingId}>{t(($) => $.meetingsPage.transcript.title)}</h4>
-          {live && (
-            <span className="mt-recorder-clock">
-              <span className="mt-recording-dot" role="img" aria-label={t(($) => $.meetingsPage.transcript.recording)} />
-              <span role="timer">{clock(seconds)}</span>
+          <span className="mt-recorder-orb" aria-hidden="true" />
+          <div className="mt-recorder-title">
+            <h4 id={headingId}>{t(($) => $.meetingsPage.transcript.title)}</h4>
+            <span className="mt-recorder-info">
+              <button type="button" aria-label={t(($) => $.meetingsPage.transcript.about)} aria-describedby={infoId}>
+                <InfoIcon size={15} />
+              </button>
+              <span role="tooltip" id={infoId}>
+                <span>{t(($) => $.meetingsPage.transcript.desc)}</span>
+                {canSeparate && <span>{t(($) => $.meetingsPage.transcript.separateHint)}</span>}
+              </span>
+            </span>
+            {live && (
+              <span className="mt-recorder-clock">
+                <span className="mt-recording-dot" role="img" aria-label={t(($) => $.meetingsPage.transcript.recording)} />
+                <span role="timer">{clock(seconds)}</span>
+              </span>
+            )}
+          </div>
+          {/* The language is fixed while recording. */}
+          {!active && (
+            <span className="mt-recorder-select">
+              <select
+                className="mt-recorder-language"
+                aria-label={t(($) => $.meetingsPage.transcript.language)}
+                value={language}
+                disabled={phase !== "idle"}
+                onChange={(event) => {
+                  setLanguage(event.target.value);
+                  localStorage.setItem(LANGUAGE_KEY, event.target.value);
+                }}
+              >
+                <optgroup label={t(($) => $.meetingsPage.transcript.mixed)}>
+                  {options.mixed.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={t(($) => $.meetingsPage.transcript.single)}>
+                  {options.single.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+              <ChevronDownIcon size={13} />
             </span>
           )}
-        </div>
-        {!live && <p className="mt-recorder-desc">{t(($) => $.meetingsPage.transcript.desc)}</p>}
-        <div className="mt-recorder-line">
-          {live ? (
-            <VoiceWave levels={levels} moving={phase === "recording"} />
-          ) : (
-            <span className="mt-recorder-rest" aria-hidden="true">
-              <span style={{ inlineSize: `${downloading ? percent : 0}%` }} />
-            </span>
+          {active && (
+            <button type="button" className="mt-recorder-btn is-quiet" onClick={onMinimize}>
+              <Minimize2Icon size={14} />
+              <span>{t(($) => $.meetingsPage.transcript.minimize)}</span>
+            </button>
           )}
-        </div>
-        <div className="mt-recorder-controls">
           {live ? (
-            <button type="button" className="mt-recorder-btn is-stop" disabled={phase === "stopping"} onClick={() => void stop()}>
-              <SquareIcon size={16} />
+            <button type="button" className="mt-recorder-btn is-stop" disabled={phase === "stopping"} onClick={() => void stopRecording()}>
+              <SquareIcon size={13} />
               <span>{t(($) => $.meetingsPage.transcript.stop)}</span>
             </button>
           ) : (
-            <button type="button" className="mt-recorder-btn" disabled={disabled || phase === "preparing" || !selected} onClick={() => void start()}>
-              <MicIcon size={16} />
+            <button type="button" className="mt-recorder-btn" disabled={disabled || otherActive || phase === "preparing" || !selected} onClick={() => void start()}>
+              <MicIcon size={14} />
               <span>{t(($) => $.meetingsPage.transcript.start)}</span>
             </button>
           )}
-          <span className="mt-recorder-select">
-            <select
-              className="mt-recorder-language"
-              aria-label={t(($) => $.meetingsPage.transcript.language)}
-              value={language}
-              disabled={phase !== "idle"}
-              onChange={(event) => {
-                setLanguage(event.target.value);
-                localStorage.setItem(LANGUAGE_KEY, event.target.value);
-              }}
-            >
-              <optgroup label={t(($) => $.meetingsPage.transcript.mixed)}>
-                {options.mixed.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={t(($) => $.meetingsPage.transcript.single)}>
-                {options.single.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-            <ChevronDownIcon size={14} />
-          </span>
-          <span className="mt-recorder-status" role="status">
-            {status}
-          </span>
         </div>
+        <div className="mt-lanes">
+          <div className="mt-lane is-me">
+            <MicIcon size={14} />
+            <span className="mt-lane-name">{t(($) => $.meetingsPage.transcript.speaker.me)}</span>
+            <span className="mt-lane-wave">{live && <VoiceWave levels={voiceLevels} moving={phase === "recording"} />}</span>
+          </div>
+          {canSeparate && (
+            <div className={`mt-lane is-others ${withComputer ? "" : "is-off"}`}>
+              <HeadphonesIcon size={14} />
+              <span className="mt-lane-name" id={laneId}>
+                {t(($) => $.meetingsPage.transcript.speaker.others)}
+              </span>
+              <span className="mt-lane-wave">{live && withComputer && <VoiceWave levels={computerLevels} moving={phase === "recording"} />}</span>
+              {!active && (
+                <label className="sx-switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-labelledby={laneId}
+                    checked={separate}
+                    disabled={phase !== "idle"}
+                    onChange={(event) => {
+                      setSeparate(event.target.checked);
+                      localStorage.setItem(SEPARATE_KEY, String(event.target.checked));
+                    }}
+                  />
+                  <span className="sx-switch-track" aria-hidden="true" />
+                </label>
+              )}
+            </div>
+          )}
+        </div>
+        <span className="mt-recorder-status" role="status">
+          {status}
+        </span>
+        {downloading && <span className="mt-recorder-progress" style={{ inlineSize: `${percent}%` }} aria-hidden="true" />}
       </div>
-      {error && (
+      {computerSilent && (
+        <p className="sx-msg" role="status">
+          <AlertCircleIcon size={15} />
+          <span>{t(($) => $.meetingsPage.transcript.othersSilent)}</span>
+        </p>
+      )}
+      {Boolean(error) && (
         <p className="sx-msg is-error" role="alert">
           <AlertCircleIcon size={15} />
-          <span>{error}</span>
+          <span>{describe(error)}</span>
         </p>
       )}
       {(transcript || live) && (
@@ -277,14 +296,23 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onActiveCh
               {lines.map((line, row) => (
                 <li key={row}>
                   <span className="mt-transcript-time">{line.seconds !== null && clock(line.seconds)}</span>
-                  <p dir="auto">{line.text}</p>
+                  <p dir="auto">
+                    {line.speaker && <b dir="auto" className={`mt-speaker is-${line.speaker}`}>{t(($) => $.meetingsPage.transcript.speaker[line.speaker!])}</b>}
+                    {line.text}
+                  </p>
                 </li>
               ))}
             </ol>
           ))}
           {live && (
             <div className="mt-transcript-live">
-              <p dir="auto">{partial || t(($) => $.meetingsPage.transcript.listening)}</p>
+              {partials.length === 0 && <p>{t(($) => $.meetingsPage.transcript.listening)}</p>}
+              {partials.map(({ speaker, text }) => (
+                <p key={speaker ?? ""} dir="auto">
+                  {speaker && <b dir="auto" className={`mt-speaker is-${speaker}`}>{t(($) => $.meetingsPage.transcript.speaker[speaker])}</b>}
+                  {text}
+                </p>
+              ))}
             </div>
           )}
         </div>

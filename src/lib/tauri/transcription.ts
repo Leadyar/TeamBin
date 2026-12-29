@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { Speaker } from "../transcript";
 
 export type TranscriptionLanguage = {
   id: string;
@@ -11,7 +12,9 @@ export type TranscriptionLanguage = {
 export type TranscriptionEvent =
   | { type: "download"; percent: number }
   | { type: "final"; text: string }
-  | { type: "partial"; text: string }
+  | { type: "partial"; speaker: Speaker | null; text: string }
+  /** Loudness (0 to 1) of the computer's sound, for one bar of the wave. Silence is not reported. */
+  | { type: "computerLevel"; level: number }
   /** Its text could not be saved; `stopTranscription` returns the error. */
   | { type: "failed" };
 
@@ -19,9 +22,14 @@ export function listTranscriptionLanguages() {
   return invoke<TranscriptionLanguage[]>("transcription_languages");
 }
 
+/** Whether this system lets the app hear the other people of an online meeting. */
+export function canSeparateVoices() {
+  return invoke<boolean>("transcription_can_separate_voices");
+}
+
 /** Downloads the language's model when needed, then starts; returns the recording's id. */
 export function startTranscription(
-  input: { workspaceId: string; meetingNoteId: string; language: string },
+  input: { workspaceId: string; meetingNoteId: string; language: string; separateVoices: boolean },
   onEvent: (event: TranscriptionEvent) => void,
 ) {
   return invoke<string>("transcription_start", { input, onEvent: new Channel<TranscriptionEvent>(onEvent) });

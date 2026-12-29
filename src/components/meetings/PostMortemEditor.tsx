@@ -22,6 +22,7 @@ import { DatePicker } from "../shared/DatePicker";
 import { AlertCircleIcon, FileTextIcon, LinkIcon, PlusIcon, SearchIcon, TrashIcon, XIcon } from "../shared/Icons";
 import { MeetingActionItems } from "./MeetingActionItems";
 import { MeetingTranscript } from "./MeetingTranscript";
+import { stopRecording, useMeetingRecording } from "./meetingRecorder";
 import { PostMortemScreenshots } from "./PostMortemScreenshots";
 import { PdfPreview } from "./PdfPreview";
 import { getPersonDisplayName } from "../../lib/people";
@@ -38,6 +39,8 @@ type Props = {
   teams: Team[];
   /** The post-mortem to edit, or null to start one. */
   record: PostMortem | null;
+  /** Opens at the transcript. */
+  focusTranscript?: boolean;
   onClose: () => void;
   onSaved: () => void;
   onDeleted: () => void;
@@ -63,15 +66,16 @@ export function sectionLabel(t: Translate, key: TextSectionKey) {
  * The post-mortem template: topic and people, the incident window, what
  * happened, the analysis, the review, documentation and action items.
  */
-export function PostMortemEditor({ workspaceId, timezone, people, teams, record, onClose, onSaved, onDeleted, onSavePdf, onPreviewPdf, tasks, onTaskCreated, onOpenTask }: Props) {
+export function PostMortemEditor({ workspaceId, timezone, people, teams, record, focusTranscript, onClose, onSaved, onDeleted, onSavePdf, onPreviewPdf, tasks, onTaskCreated, onOpenTask }: Props) {
   const { t, locale } = useI18n();
   const p = ($: Parameters<Parameters<Translate>[0]>[0]) => $.meetingsPage.postMortem;
   const [saved, setSaved] = useState<PostMortem | null>(record);
   const [draft, setDraft] = useState<PostMortemDraft>(() => (record ? draftFrom(record) : newDraft(new Date().toISOString())));
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(focusTranscript ? "transcript" : "overview");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
+  const recording = useMeetingRecording();
+  const transcribing = recording.phase !== "idle" && recording.noteId === saved?.note.id;
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [items, setItems] = useState<MeetingActionItem[]>([]);
@@ -216,6 +220,7 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
   const remove = () =>
     run(async () => {
       if (!saved) return;
+      if (transcribing) await stopRecording();
       await deleteMeetingNote(workspaceId, saved.note.id);
       onDeleted();
       onClose();
@@ -599,7 +604,7 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
   };
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={transcribing ? undefined : requestClose}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={requestClose}>
       <form
         className="modal-card mt-editor pm-editor"
         role="dialog"
@@ -664,8 +669,9 @@ export function PostMortemEditor({ workspaceId, timezone, people, teams, record,
             <MeetingTranscript
               workspaceId={workspaceId}
               noteId={saved?.note.id ?? null}
-              ensureSaved={ensureSaved}
-              onActiveChange={setTranscribing}
+              ensureSaved={async () => (saved && !dirty ? saved : await persist()).note}
+              onMinimize={requestClose}
+              visible={tab === "transcript"}
               disabled={!canSave}
             />
             {!canSave && <p className="sx-hint">{t(($) => $.meetingsPage.transcript.topicFirst)}</p>}

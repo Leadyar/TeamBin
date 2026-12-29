@@ -10,6 +10,7 @@
 //! its SHA-256 matches [`catalog`].
 
 mod catalog;
+mod resample;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -27,7 +28,9 @@ use uuid::Uuid;
 
 use crate::application::meetings::ensure_meeting_note;
 use crate::error::AppError;
+use crate::infrastructure::system_audio::{self, SystemAudio};
 use catalog::{ModelFile, VAD};
+use resample::Resampler;
 
 const MODEL_BASE_URL: &str = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models";
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
@@ -52,6 +55,10 @@ pub struct TranscriptionStartInput {
     pub meeting_note_id: String,
     /// An `id` of [`TranscriptionLanguage`].
     pub language: String,
+    /// Also listens to the sound of the computer, and marks each line with who
+    /// spoke: the user into the microphone, or the others in an online meeting.
+    #[serde(default)]
+    pub separate_voices: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -64,18 +71,43 @@ pub enum TranscriptionEvent {
     Final {
         text: String,
     },
-    /// The words still being recognized; replaces the previous one.
+    /// The words still being recognized; replaces the speaker's previous one.
     Partial {
+        speaker: Option<Speaker>,
         text: String,
+    },
+    /// How loud the computer's sound is, from 0 to 1, for each
+    /// [`LEVEL_SAMPLES`]. Silence is not reported.
+    ComputerLevel {
+        level: f32,
     },
     /// The recording stopped because its text could not be saved; [`stop`]
     /// returns the error.
     Failed,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Speaker {
+    /// The microphone.
+    Me,
+    /// The sound of the computer.
+    Others,
+}
+
+enum Audio {
+    /// 16 kHz.
+    Microphone(Vec<i16>),
+    Computer {
+        samples: Vec<f32>,
+        sample_rate: f64,
+    },
+}
+
 struct Recording {
     id: String,
-    audio: Sender<Vec<i16>>,
+    audio: Sender<Audio>,
+    computer: Option<SystemAudio>,
     worker: JoinHandle<Result<(), AppError>>,
 }
 
@@ -128,11 +160,35 @@ pub async fn start(
     };
     let models = blocking(move || load_models(&asr, &vad)).await?;
 
+    if input.separate_voices && !system_audio::available() {
+        return Err(AppError::invalid("errors.invalid.computerAudio"));
+    }
+
     let previous = recording().take();
     finish(previous).await?;
 
     let id = Uuid::new_v4().to_string();
     let (audio, samples) = channel();
+    let separate = input.separate_voices;
+    let computer = if separate {
+        let audio = audio.clone();
+        let started = blocking(move || {
+            SystemAudio::start(Box::new(move |samples, sample_rate| {
+                // Fails only while the recording ends.
+                let _ = audio.send(Audio::Computer {
+                    samples,
+                    sample_rate,
+                });
+            }))
+            .map_err(|error| {
+                eprintln!("[transcription] system audio: {error}");
+                AppError::invalid("errors.invalid.computerAudio")
+            })
+        });
+        Some(started.await?)
+    } else {
+        None
+    };
     let runtime = tokio::runtime::Handle::current();
     let worker = std::thread::Builder::new()
         .name("transcription".to_owned())
@@ -145,7 +201,7 @@ pub async fn start(
                     text,
                 ))
             };
-            let result = recognize(&models, &choice.codes, samples, &on_event, save);
+            let result = recognize(&models, &choice.codes, separate, samples, &on_event, save);
             if result.is_err() {
                 on_event(TranscriptionEvent::Failed);
             }
@@ -155,6 +211,7 @@ pub async fn start(
     let replaced = recording().replace(Recording {
         id: id.clone(),
         audio,
+        computer,
         worker,
     });
     finish(replaced).await?;
@@ -164,9 +221,14 @@ pub async fn start(
 /// Adds recorded samples (16 kHz, mono) to a running recording.
 pub fn push_audio(id: &str, samples: Vec<i16>) -> Result<(), AppError> {
     recording()
-        .as_ref()
+        .as_mut()
         .filter(|recording| recording.id == id)
-        .and_then(|recording| recording.audio.send(samples).ok())
+        .and_then(|recording| {
+            if let Some(computer) = &mut recording.computer {
+                computer.follow_output();
+            }
+            recording.audio.send(Audio::Microphone(samples)).ok()
+        })
         .ok_or_else(|| AppError::invalid("errors.invalid.transcriptionStopped"))
 }
 
@@ -178,11 +240,19 @@ pub async fn stop(id: &str) -> Result<(), AppError> {
 }
 
 async fn finish(recording: Option<Recording>) -> Result<(), AppError> {
-    let Some(Recording { audio, worker, .. }) = recording else {
+    let Some(Recording {
+        audio,
+        computer,
+        worker,
+        ..
+    }) = recording
+    else {
         return Ok(());
     };
-    drop(audio);
     blocking(move || {
+        // The worker ends when nobody can send audio any more.
+        drop(computer);
+        drop(audio);
         worker
             .join()
             .unwrap_or_else(|_| Err(AppError::Unavailable("speech recognition failed".into())))
@@ -238,33 +308,90 @@ pub(crate) async fn append(
     Ok(())
 }
 
-/// Runs until the sender of `samples` is dropped.
+/// One voice source with a recognizer of its own.
+struct Track<'m> {
+    speaker: Option<Speaker>,
+    session: Session<'m>,
+    /// Samples heard so far, which is the time in the recording.
+    heard: usize,
+}
+
+impl<'m> Track<'m> {
+    fn new(models: &'m Models, codes: &[&str], speaker: Option<Speaker>) -> Self {
+        let clock = Instant::now();
+        let options = Options {
+            clock: Some(Box::new(move || clock.elapsed().as_secs_f64())),
+            ..Options::default()
+        };
+        Self {
+            speaker,
+            session: Session::new(models, codes, options),
+            heard: 0,
+        }
+    }
+
+    fn push(&mut self, samples: &[f32]) -> Vec<Event> {
+        self.heard += samples.len();
+        self.session.push(samples)
+    }
+}
+
+/// The computer's sound pauses while nothing plays. Beyond this many samples it
+/// is filled with silence, so that both sources stay on one clock.
+const MAX_LAG: usize = 16_000;
+/// What is left of a lag, for sound that is still on its way.
+const KEPT_LAG: usize = 4_000;
+
+fn missing_silence(microphone: usize, computer: usize) -> usize {
+    match microphone.saturating_sub(computer) {
+        lag if lag > MAX_LAG => lag - KEPT_LAG,
+        _ => 0,
+    }
+}
+
+/// The bars of the microphone's wave are as long: three for a chunk of 2048.
+const LEVEL_SAMPLES: usize = 683;
+
+/// From 0 (silence) to 1 (loud); the same scale as `loudness` in
+/// `src/lib/transcript.ts`.
+fn loudness(samples: &[f32]) -> f32 {
+    let power = samples.iter().map(|s| s * s).sum::<f32>() / samples.len().max(1) as f32;
+    ((10.0 * (power + 1e-9).log10() + 55.0) / 45.0).clamp(0.0, 1.0)
+}
+
+/// Runs until every sender of `samples` is dropped.
 fn recognize(
     models: &Models,
     codes: &[&str],
-    samples: Receiver<Vec<i16>>,
+    separate: bool,
+    samples: Receiver<Audio>,
     on_event: &impl Fn(TranscriptionEvent),
     mut save: impl FnMut(&str) -> Result<(), AppError>,
 ) -> Result<(), AppError> {
-    let clock = Instant::now();
-    let options = Options {
-        clock: Some(Box::new(move || clock.elapsed().as_secs_f64())),
-        ..Options::default()
-    };
-    let mut session = Session::new(models, codes, options);
+    let mut microphone = Track::new(models, codes, separate.then_some(Speaker::Me));
+    let mut computer = separate.then(|| Track::new(models, codes, Some(Speaker::Others)));
+    let mut resampler = Resampler::default();
+    let mut unmeasured: Vec<f32> = Vec::new();
+    // An empty line comes before each recording in the transcript.
+    let mut separator = "\n";
     let mut unsaved = String::new();
     let mut saved_at = Instant::now();
-    let report = |events: Vec<Event>, unsaved: &mut String| {
+    let mut report = |speaker: Option<Speaker>, events: Vec<Event>, unsaved: &mut String| {
         for event in events {
             match event {
                 Event::Commit(words) if !words.is_empty() => {
-                    let text = transcript_line(&words);
+                    let text = format!(
+                        "{}{}",
+                        std::mem::take(&mut separator),
+                        transcript_line(&words, speaker)
+                    );
                     unsaved.push_str(&text);
                     on_event(TranscriptionEvent::Final { text });
                 }
                 Event::Partial { open, tail } => {
                     let words: Vec<Word> = open.into_iter().chain(tail).collect();
                     on_event(TranscriptionEvent::Partial {
+                        speaker,
                         text: join_words(&words),
                     });
                 }
@@ -274,12 +401,39 @@ fn recognize(
     };
     loop {
         match samples.recv_timeout(SAVE_INTERVAL) {
-            Ok(chunk) => {
+            Ok(Audio::Microphone(chunk)) => {
                 let audio: Vec<f32> = chunk.iter().map(|&s| f32::from(s) / 32768.0).collect();
-                report(session.push(&audio), &mut unsaved);
+                report(microphone.speaker, microphone.push(&audio), &mut unsaved);
+            }
+            Ok(Audio::Computer {
+                samples,
+                sample_rate,
+            }) => {
+                if let Some(track) = &mut computer {
+                    let audio = resampler.push(&samples, sample_rate);
+                    unmeasured.extend_from_slice(&audio);
+                    let measured = unmeasured.len() / LEVEL_SAMPLES * LEVEL_SAMPLES;
+                    for part in unmeasured
+                        .drain(..measured)
+                        .as_slice()
+                        .chunks(LEVEL_SAMPLES)
+                    {
+                        let level = loudness(part);
+                        if level > 0.0 {
+                            on_event(TranscriptionEvent::ComputerLevel { level });
+                        }
+                    }
+                    report(track.speaker, track.push(&audio), &mut unsaved);
+                }
             }
             Err(RecvTimeoutError::Timeout) => {}
             Err(RecvTimeoutError::Disconnected) => break,
+        }
+        if let Some(track) = &mut computer {
+            let silence = missing_silence(microphone.heard, track.heard);
+            if silence > 0 {
+                report(track.speaker, track.push(&vec![0.0; silence]), &mut unsaved);
+            }
         }
         if !unsaved.is_empty() && saved_at.elapsed() >= SAVE_INTERVAL {
             save(&unsaved)?;
@@ -287,18 +441,31 @@ fn recognize(
             saved_at = Instant::now();
         }
     }
-    report(session.finish(), &mut unsaved);
+    report(
+        microphone.speaker,
+        microphone.session.finish(),
+        &mut unsaved,
+    );
+    if let Some(track) = &mut computer {
+        report(track.speaker, track.session.finish(), &mut unsaved);
+    }
     if !unsaved.is_empty() {
         save(&unsaved)?;
     }
     Ok(())
 }
 
-fn transcript_line(words: &[Word]) -> String {
+/// `[00:00:05] text`, or `[00:00:05 me] text` when the voices are separated.
+fn transcript_line(words: &[Word], speaker: Option<Speaker>) -> String {
     let seconds = words.first().map_or(0.0, |word| word.start).max(0.0) as u64;
     let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    let speaker = match speaker {
+        Some(Speaker::Me) => " me",
+        Some(Speaker::Others) => " others",
+        None => "",
+    };
     format!(
-        "[{hours:02}:{minutes:02}:{seconds:02}] {}\n",
+        "[{hours:02}:{minutes:02}:{seconds:02}{speaker}] {}\n",
         join_words(words)
     )
 }

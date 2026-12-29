@@ -32,7 +32,11 @@ fn a_line_has_the_time_and_joins_syllables() {
         word("好", 3725.9, true),
         word("Sara", 3726.0, false),
     ];
-    assert_eq!(transcript_line(&words), "[01:02:05] 你好 Sara\n");
+    assert_eq!(transcript_line(&words, None), "[01:02:05] 你好 Sara\n");
+    assert_eq!(
+        transcript_line(&words, Some(Speaker::Others)),
+        "[01:02:05 others] 你好 Sara\n"
+    );
 }
 
 #[test]
@@ -56,6 +60,22 @@ fn only_a_model_with_the_expected_hash_is_stored() {
     unpack(&packed, &model(hash), &path).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), b"weights");
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn loudness_goes_from_silence_to_full_scale() {
+    assert_eq!(loudness(&[0.0; 100]), 0.0);
+    assert_eq!(loudness(&[1.0; 100]), 1.0);
+    // The same value as in transcript.test.ts.
+    assert!((0.3..0.8).contains(&loudness(&[1000.0 / 32768.0; 100])));
+}
+
+#[test]
+fn a_quiet_computer_stays_on_the_clock_of_the_microphone() {
+    // A small lag is sound on its way.
+    assert_eq!(missing_silence(20_000, 5_000), 0);
+    assert_eq!(missing_silence(5_000, 20_000), 0);
+    assert_eq!(missing_silence(100_000, 0), 100_000 - KEPT_LAG);
 }
 
 /// Downloads the models of a language and recognizes a real recording. Uses the
@@ -88,17 +108,43 @@ async fn real_speech_is_recognized() {
         .iter()
         .map(|b| i16::from_le_bytes(*b))
         .collect();
+    // The others' voices, 16-bit samples at 48 kHz.
+    let others: Vec<f32> = std::env::var("TINYASR_OTHERS_PCM")
+        .map(|path| std::fs::read(path).unwrap())
+        .unwrap_or_default()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
+        .collect();
     let (audio, samples) = channel();
-    for chunk in pcm.chunks(4096) {
-        audio.send(chunk.to_vec()).unwrap();
+    for (index, chunk) in pcm.chunks(4096).enumerate() {
+        audio.send(Audio::Microphone(chunk.to_vec())).unwrap();
+        if let Some(samples) = others.chunks(4096 * 3).nth(index) {
+            let samples = samples.to_vec();
+            let sample_rate = 48_000.0;
+            audio
+                .send(Audio::Computer {
+                    samples,
+                    sample_rate,
+                })
+                .unwrap();
+        }
     }
     drop(audio);
     let started = Instant::now();
     let mut saved = String::new();
-    recognize(&models, &choice.codes, samples, &|_| {}, |text| {
-        saved.push_str(text);
-        Ok(())
-    })
+    recognize(
+        &models,
+        &choice.codes,
+        !others.is_empty(),
+        samples,
+        &|_| {},
+        |text| {
+            saved.push_str(text);
+            Ok(())
+        },
+    )
     .unwrap();
     println!(
         "{:.1} s of audio in {:.1} s\n{saved}",

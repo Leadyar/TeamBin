@@ -28,7 +28,7 @@ import { getPersonDisplayName, nameOf } from "../../lib/people";
 
 /** Opens the screen on a note, a person's next 1:1, or a calendar event's notes. */
 export type MeetingsRequest =
-  | { kind: "note"; noteId: string }
+  | { kind: "note"; noteId: string; transcript?: boolean }
   | { kind: "person"; personId: string }
   | { kind: "event"; event: CalendarEvent; transcript?: boolean };
 
@@ -70,7 +70,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
   const [editing, setEditing] = useState<Editing | null>(null);
   const [postMortems, setPostMortems] = useState<PostMortemSummary[]>([]);
   // The post-mortem open in its editor; `null` record starts a new one.
-  const [editingPostMortem, setEditingPostMortem] = useState<{ record: PostMortem | null } | null>(null);
+  const [editingPostMortem, setEditingPostMortem] = useState<{ record: PostMortem | null; focusTranscript?: boolean } | null>(null);
   const [pmFilter, setPmFilter] = useState<"all" | PostMortemStatus>("all");
   const [error, setError] = useState<string | null>(null);
   // Time off covering today, by person: shown next to the 1:1 due date, which it does not change.
@@ -141,9 +141,9 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
   );
 
   const openPostMortem = useCallback(
-    async (id: string) => {
+    async (id: string, focusTranscript = false) => {
       try {
-        setEditingPostMortem({ record: await getPostMortem(workspace.id, id) });
+        setEditingPostMortem({ record: await getPostMortem(workspace.id, id), focusTranscript });
       } catch (reason) {
         setError(formatCommandError(reason));
       }
@@ -152,11 +152,12 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
   );
 
   const openNote = useCallback(
-    (note: MeetingNote) =>
+    (note: MeetingNote, focusTranscript = false) =>
       note.isPostMortem
-        ? void openPostMortem(note.id)
+        ? void openPostMortem(note.id, focusTranscript)
         : setEditing({
         note,
+        focusTranscript,
         draft: { kind: note.kind, personId: note.personId, calendarEventId: note.calendarEventId, title: note.title, heldAt: note.heldAt },
       }),
     [openPostMortem],
@@ -191,7 +192,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
         if (request.kind === "note") {
           const note = await getMeetingNote(workspace.id, request.noteId);
           setTab(note.isPostMortem ? "post_mortems" : "notes");
-          openNote(note);
+          openNote(note, request.transcript);
         } else if (request.kind === "person") {
           setTab("one_on_ones");
           setSelectedPersonId(request.personId);
@@ -668,6 +669,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
           people={people}
           teams={teams}
           record={editingPostMortem.record}
+          focusTranscript={editingPostMortem.focusTranscript}
           onClose={() => setEditingPostMortem(null)}
           onSaved={() => void refresh()}
           onDeleted={() => void refresh()}

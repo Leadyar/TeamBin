@@ -274,6 +274,12 @@ pub async fn transcription_start(
     .await
 }
 
+/// Whether this system lets the app hear the other people of an online meeting.
+#[tauri::command]
+pub async fn transcription_can_separate_voices() -> bool {
+    crate::infrastructure::system_audio::available()
+}
+
 #[tauri::command]
 pub async fn transcription_audio(recording_id: String, samples: Vec<i16>) -> Result<(), AppError> {
     transcription::push_audio(&recording_id, samples)

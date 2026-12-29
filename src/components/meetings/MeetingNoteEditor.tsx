@@ -21,6 +21,7 @@ import { appendAgenda } from "./meetingRules";
 import { MeetingActionItems } from "./MeetingActionItems";
 import { LinkedDocuments } from "../documents/LinkedDocuments";
 import { MeetingTranscript } from "./MeetingTranscript";
+import { stopRecording, useMeetingRecording } from "./meetingRecorder";
 import { OneOnOneBrief } from "./OneOnOneBrief";
 import { OneOnOneAiPanel } from "./OneOnOneAiPanel";
 import { OneOnOneScoresPanel } from "./OneOnOneScoresPanel";
@@ -85,7 +86,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   const [sideTab, setSideTab] = useState<SideTab>("brief");
   const [timing, setTiming] = useState<OneOnOneTiming | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
-  const [transcribing, setTranscribing] = useState(false);
+  const { noteId: recordedNoteId } = useMeetingRecording();
 
   const kind = note?.kind ?? draft.kind;
   const isOneOnOne = kind === "one_on_one";
@@ -208,6 +209,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   const remove = () =>
     run(async () => {
       if (!saved) return;
+      if (recordedNoteId === saved.id) await stopRecording();
       await deleteMeetingNote(workspaceId, saved.id);
       onDeleted(saved.id);
       onClose();
@@ -216,7 +218,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   const personName = (id: string | null) => nameOf(people.find((person) => person.id === id)) ?? t(($) => $.meetingsPage.me);
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={transcribing ? undefined : requestClose}>
+    <div className="modal-backdrop" role="presentation" onMouseDown={requestClose}>
       <form
         className={`modal-card mt-editor ${isOneOnOne ? "has-brief" : ""}`}
         role="dialog"
@@ -303,8 +305,8 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
             <MeetingTranscript
               workspaceId={workspaceId}
               noteId={saved?.id ?? null}
-              ensureSaved={async () => (saved ?? (await persist())).id}
-              onActiveChange={setTranscribing}
+              ensureSaved={async () => saved ?? (await persist())}
+              onMinimize={requestClose}
               focusOnOpen={focusTranscript}
             />
 

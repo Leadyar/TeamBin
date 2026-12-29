@@ -1781,62 +1781,281 @@
   outline: none;
 }
 
+:root .mt-transcript {
+  container-type: inline-size;
+}
+
 :root .mt-recorder {
+  --lane-me: var(--marigold);
+  --lane-others: #5fe0cf;
   display: grid;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--mist) 14%, var(--pine));
-  border-radius: var(--radius-lg);
-  background: var(--pine);
+  position: relative;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border: 1.5px solid transparent;
+  border-radius: 1.1rem;
+  background:
+    radial-gradient(circle at 0 0, rgb(63 182 168 / 0.3), transparent 42%) padding-box,
+    linear-gradient(color-mix(in srgb, var(--pine) 92%, #000), color-mix(in srgb, var(--pine) 92%, #000)) padding-box,
+    conic-gradient(from var(--rec-angle), rgb(255 159 28 / 0.75), rgb(63 182 168 / 0.5), var(--pine), rgb(63 182 168 / 0.8), rgb(255 159 28 / 0.75)) border-box;
   color: var(--mist);
+}
+
+:root .mt-recorder.is-recording {
+  animation: rec-float-turn 6s linear infinite;
 }
 
 :root .mt-recorder-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-block-size: 1.5rem;
+  gap: 0.5rem;
 }
 
-:root .mt-recorder-head h4 {
+:root .mt-recorder-orb {
+  flex: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.9), transparent 34%),
+    radial-gradient(circle at 70% 76%, var(--marigold), transparent 58%),
+    radial-gradient(circle at 24% 74%, #3fb6a8, transparent 62%),
+    var(--mist);
+  box-shadow: 0 0 12px rgb(63 182 168 / 0.6);
+}
+
+:root .mt-recorder:is(.is-preparing, .is-recording) .mt-recorder-orb {
+  animation: rec-float-breathe 2.4s ease-in-out infinite;
+}
+
+:root .mt-recorder-title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+:root .mt-recorder-title h4 {
   margin: 0;
   color: #fff;
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: var(--weight-semibold);
+}
+
+:root .mt-recorder-info > button {
+  display: grid;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--mist);
+  cursor: help;
+}
+
+/* Placed against the recorder, so that it is as wide as the text needs. */
+:root .mt-recorder-info > [role="tooltip"] {
+  display: grid;
+  visibility: hidden;
+  position: absolute;
+  z-index: 5;
+  inset-block-start: 2.9rem;
+  inset-inline-start: 0.8rem;
+  gap: 0.5rem;
+  max-inline-size: min(26rem, calc(100% - 1.6rem));
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: 0 14px 34px -10px rgb(0 0 0 / 0.45);
+  color: var(--text);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+:root .mt-recorder-info:is(:hover, :focus-within) > [role="tooltip"] {
+  visibility: visible;
+  opacity: 1;
 }
 
 :root .mt-recorder-clock {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 0.4rem;
+  margin-inline-start: 0.35rem;
   color: #fff;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-:root .mt-recorder-desc {
-  max-inline-size: 76ch;
-  margin: 0;
   font-size: var(--text-sm);
-  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
 }
 
-/* One line for every state: silent, filling while the model downloads, speaking. */
-:root .mt-recorder-line {
-  display: grid;
+:root .mt-recorder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  block-size: 2rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--marigold);
+  color: var(--pine);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:root .mt-recorder-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--marigold) 86%, #fff);
+}
+
+:root .mt-recorder-btn.is-stop {
+  background: #fff;
+}
+
+:root .mt-recorder-btn.is-stop:hover:not(:disabled) {
+  background: var(--mist);
+}
+
+:root .mt-recorder-btn.is-quiet {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+:root .mt-recorder-btn.is-quiet:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.2);
+}
+
+:root .mt-recorder-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+:root .mt-recorder-btn.is-stop svg {
+  fill: currentColor;
+}
+
+:root .mt-recorder-select {
+  display: inline-flex;
   position: relative;
   align-items: center;
-  block-size: 1.25rem;
-  color: var(--marigold);
-  transition: block-size 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  max-inline-size: 11rem;
+  color: #fff;
 }
 
-:root .mt-recorder.is-recording .mt-recorder-line,
-:root .mt-recorder.is-stopping .mt-recorder-line {
-  block-size: 4.5rem;
+:root .mt-recorder-select svg {
+  position: absolute;
+  inset-inline-end: 0.6rem;
+  pointer-events: none;
+}
+
+:root .mt-recorder-language {
+  appearance: none;
+  max-inline-size: 100%;
+  block-size: 2rem;
+  padding: 0 1.7rem 0 0.75rem;
+  padding-inline: 0.75rem 1.7rem;
+  border: 0;
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 0.12);
+  color: #fff;
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1.8;
+  text-overflow: ellipsis;
+}
+
+:root .mt-recorder-language:disabled {
+  opacity: 0.7;
+}
+
+/* The list opens on the surface of the theme, not on the recorder. */
+:root .mt-recorder-language :is(option, optgroup) {
+  background: var(--surface);
+  color: var(--text);
+}
+
+:root .mt-recorder :is(button, select):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* One lane for each source: the microphone, and the sound of the meeting. */
+:root .mt-lanes {
+  display: grid;
+  gap: 0.4rem;
+}
+
+@container (min-width: 34rem) {
+  :root .mt-lanes {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+}
+
+:root .mt-lane {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  block-size: 2.1rem;
+  padding-inline: 0.7rem 0.55rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.07);
+  color: var(--lane-me);
+}
+
+:root .mt-lane.is-others {
+  color: var(--lane-others);
+}
+
+:root .mt-lane.is-off {
+  color: color-mix(in srgb, var(--mist) 55%, var(--pine));
+}
+
+:root .mt-lane > svg {
+  flex: none;
+}
+
+:root .mt-lane-name {
+  flex: none;
+  color: #fff;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+/* The recorder is dark in both themes, so the switch has its own colours. */
+:root .mt-lane .sx-switch-track {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.22);
+}
+
+:root .mt-lane .sx-switch-track::after {
+  background: #fff;
+}
+
+:root .mt-lane .sx-switch input:checked + .sx-switch-track {
+  background: #3fb6a8;
+}
+
+:root .mt-lane.is-off .mt-lane-name {
+  color: inherit;
+}
+
+/* Dots while nothing is recorded; the wave draws the same ones for silence. */
+:root .mt-lane-wave {
+  flex: 1;
+  position: relative;
+  min-inline-size: 0;
+  block-size: 1.5rem;
+}
+
+:root .mt-lane-wave:empty {
+  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 50% / 6px 3px repeat-x;
+  opacity: 0.45;
 }
 
 /* Out of the flow: the size of its bitmap must not change the layout. */
@@ -1855,116 +2074,20 @@
   opacity: 0.45;
 }
 
-:root .mt-recorder-rest,
-:root .mt-recorder-rest > span {
-  display: block;
-  block-size: 3px;
-  background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 50% / 6px 3px repeat-x;
-}
-
-:root .mt-recorder-rest {
-  color: color-mix(in srgb, var(--mist) 38%, var(--pine));
-}
-
-:root .mt-recorder-rest > span {
-  color: var(--marigold);
-  transition: inline-size 200ms linear;
-}
-
-:root .mt-recorder-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-:root .mt-recorder-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  block-size: 2.5rem;
-  padding: 0 var(--space-5);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--marigold);
-  color: var(--pine);
-  font: inherit;
-  font-size: var(--text-base);
-  font-weight: var(--weight-semibold);
-  cursor: pointer;
-}
-
-:root .mt-recorder-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--marigold) 86%, #fff);
-}
-
-:root .mt-recorder-btn.is-stop {
-  background: #fff;
-}
-
-:root .mt-recorder-btn.is-stop:hover:not(:disabled) {
-  background: var(--mist);
-}
-
-:root .mt-recorder-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-:root .mt-recorder-btn.is-stop svg {
-  fill: currentColor;
-}
-
-:root .mt-recorder-select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  max-inline-size: 15rem;
-  color: #fff;
-}
-
-:root .mt-recorder-select svg {
-  position: absolute;
-  inset-inline-end: var(--space-3);
-  pointer-events: none;
-}
-
-:root .mt-recorder-language {
-  appearance: none;
-  max-inline-size: 100%;
-  block-size: 2.5rem;
-  padding-inline: var(--space-4) var(--space-8);
-  text-overflow: ellipsis;
-  border: 1px solid color-mix(in srgb, var(--mist) 45%, var(--pine));
-  border-radius: 999px;
-  background-color: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: var(--text-sm);
-}
-
-:root .mt-recorder-language:disabled {
-  opacity: 0.7;
-}
-
-/* The list opens on the surface of the theme, not on the recorder. */
-:root .mt-recorder-language :is(option, optgroup) {
-  background: var(--surface);
-  color: var(--text);
-}
-
-:root .mt-recorder :is(button, select):focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-
 :root .mt-recorder-status {
-  flex: 1 1 12rem;
   font-size: var(--text-xs);
 }
 
 :root .mt-recorder-status:empty {
   display: none;
+}
+
+:root .mt-recorder-progress {
+  display: block;
+  block-size: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #3fb6a8, var(--marigold));
+  transition: inline-size 200ms linear;
 }
 
 :root .mt-recording-dot {
@@ -2020,6 +2143,25 @@
   padding-block: 0.3rem;
 }
 
+:root .mt-speaker {
+  display: inline-block;
+  margin-inline-end: 0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+:root .mt-speaker.is-me {
+  background: color-mix(in srgb, var(--marigold) 24%, var(--surface));
+}
+
+:root .mt-speaker.is-others {
+  background: color-mix(in srgb, #3fb6a8 24%, var(--surface));
+}
+
 :root .mt-transcript-time {
   color: var(--muted);
   font-size: var(--text-xs);
@@ -2050,11 +2192,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root .mt-recorder-line,
-  :root .mt-recorder-rest > span {
-    transition: none;
-  }
-
+  :root .mt-recorder.is-recording,
+  :root .mt-recorder .mt-recorder-orb,
   :root .mt-recorder.is-recording .mt-recording-dot {
     animation: none;
   }

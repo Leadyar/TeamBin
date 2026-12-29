@@ -2938,6 +2938,7 @@
       "documentSheetUnreadable": "This spreadsheet could not be read for a preview. Open it in its own app instead.",
       "transcriptionLanguage": "This language is not available for transcription.",
       "transcriptionStopped": "The recording has already stopped.",
+      "computerAudio": "The sound of the meeting cannot be recorded. Turn off “Meeting” and try again.",
       "speechModelDownload": "The speech model could not be downloaded. Check the internet connection and try again."
     },
     "codes": {
@@ -4107,6 +4108,19 @@
         "unavailable": "The microphone cannot be used here. Another app may be using it, or this system does not allow it."
       },
       "has": "Has a transcript",
+      "minimize": "Keep working",
+      "floating": "Meeting recording",
+      "openMeeting": "Open the meeting",
+      "stopRecording": "Stop recording",
+      "closeWindowFirst": "Close the open window first, then open the meeting.",
+      "otherActive": "“{{title}}” is being recorded. Stop it before you record this meeting.",
+      "about": "About the transcript",
+      "separateHint": "“Microphone” is your side. “Meeting” is the sound this computer plays, so any other sound is included too. Use headphones, or the microphone hears the meeting as well.",
+      "othersSilent": "No meeting sound yet. If somebody has spoken, allow TeamBin in System Settings › Privacy & Security › Screen & System Audio Recording, then record again.",
+      "speaker": {
+        "me": "Microphone",
+        "others": "Meeting"
+      },
       "topicFirst": "Enter the topic first, then you can record.",
       "listening": "Listening…"
     }

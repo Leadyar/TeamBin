@@ -14,5 +14,6 @@ pub mod pdf_report;
 pub mod sync;
 pub mod sync_p2p;
 pub mod sync_transport;
+pub mod system_audio;
 pub mod tls;
 pub mod wbxml;

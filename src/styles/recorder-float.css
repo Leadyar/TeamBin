@@ -1,0 +1,212 @@
+/* The floating meeting recorder: above every page, dialog, and layer. */
+@property --rec-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.rec-float {
+  --rec-surface: color-mix(in srgb, var(--pine) 92%, #000);
+  --rec-glow: conic-gradient(from var(--rec-angle), var(--marigold), var(--mist), #3fb6a8, var(--pine), var(--marigold));
+  display: flex;
+  position: fixed;
+  z-index: 9990;
+  right: 1.25rem;
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  align-items: center;
+  gap: 0.8rem;
+  box-sizing: border-box;
+  width: min(27rem, calc(100vw - 1rem));
+  padding: 0.7rem 0.75rem;
+  border: 1.5px solid transparent;
+  border-radius: 1.35rem;
+  background:
+    radial-gradient(circle at 0 50%, rgb(63 182 168 / 0.28), transparent 45%) padding-box,
+    linear-gradient(var(--rec-surface), var(--rec-surface)) padding-box,
+    var(--rec-glow) border-box;
+  box-shadow:
+    0 18px 44px -12px rgb(0 0 0 / 0.5),
+    0 0 26px -6px rgb(63 182 168 / 0.55);
+  color: #fff;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  animation:
+    rec-float-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    rec-float-turn 6s linear infinite;
+}
+
+[dir="rtl"] .rec-float {
+  right: auto;
+  left: 1.25rem;
+}
+
+.rec-float:active {
+  cursor: grabbing;
+}
+
+.rec-float.is-error {
+  --rec-glow: linear-gradient(var(--red-500), var(--red-500));
+}
+
+.rec-float-orb {
+  position: relative;
+  flex: none;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.9), transparent 34%),
+    radial-gradient(circle at 70% 76%, var(--marigold), transparent 58%),
+    radial-gradient(circle at 24% 74%, #3fb6a8, transparent 62%),
+    var(--mist);
+  box-shadow: 0 0 18px rgb(63 182 168 / 0.65);
+}
+
+.is-recording > .rec-float-orb {
+  animation: rec-float-breathe 2.4s ease-in-out infinite;
+}
+
+.is-stopping > .rec-float-orb,
+.is-error > .rec-float-orb {
+  filter: saturate(0.3);
+  opacity: 0.7;
+}
+
+.rec-float-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.rec-float-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  font-size: var(--text-sm);
+}
+
+.rec-float-head > strong {
+  overflow: hidden;
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rec-float-head > span {
+  flex: none;
+  color: var(--marigold);
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-float-text > p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0.15rem 0 0;
+  color: var(--mist);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.rec-float-text > p.is-status {
+  -webkit-line-clamp: 4;
+}
+
+.rec-float-wave {
+  display: grid;
+  flex: none;
+  gap: 0.15rem;
+  width: 4rem;
+  height: 2.2rem;
+}
+
+.rec-float-wave > span {
+  position: relative;
+  color: var(--marigold);
+}
+
+.rec-float-wave > .is-others {
+  color: #5fe0cf;
+}
+
+.rec-float-actions {
+  display: flex;
+  flex: none;
+  gap: 0.35rem;
+}
+
+.rec-float-actions > button {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+
+.rec-float-actions > button:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+
+.rec-float-actions > button:focus-visible {
+  outline: 2px solid var(--marigold);
+  outline-offset: 2px;
+}
+
+.rec-float-actions > button.is-stop {
+  background: #fff;
+  color: var(--pine);
+}
+
+.rec-float-actions > button.is-stop svg {
+  fill: currentColor;
+}
+
+.rec-float-actions > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@keyframes rec-float-in {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.96);
+  }
+}
+
+@keyframes rec-float-turn {
+  to {
+    --rec-angle: 360deg;
+  }
+}
+
+@keyframes rec-float-breathe {
+  50% {
+    box-shadow: 0 0 30px rgb(255 159 28 / 0.6);
+    transform: scale(1.08);
+  }
+}
+
+@media (max-width: 30rem) {
+  .rec-float,
+  [dir="rtl"] .rec-float {
+    right: 0.5rem;
+    left: 0.5rem;
+  }
+
+  .rec-float-wave {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-float,
+  .is-recording > .rec-float-orb {
+    animation: none;
+  }
+}

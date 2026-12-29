@@ -209,6 +209,7 @@ pub fn run() {
             commands::meetings::meeting_transcript_clear,
             commands::meetings::transcription_languages,
             commands::meetings::transcription_start,
+            commands::meetings::transcription_can_separate_voices,
             commands::meetings::transcription_audio,
             commands::meetings::transcription_stop,
             commands::meetings::one_on_one_open_items,
