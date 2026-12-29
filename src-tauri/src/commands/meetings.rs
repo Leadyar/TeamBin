@@ -9,7 +9,7 @@ use crate::application::meetings::{
 };
 use crate::application::post_mortems::{self, PostMortem, PostMortemSaveInput, PostMortemSummary};
 use crate::application::transcription::{
-    self, TranscriptionEvent, TranscriptionLanguage, TranscriptionStartInput,
+    self, TranscriptionEvent, TranscriptionLanguage, TranscriptionStartInput, TranscriptionStarted,
 };
 use crate::domain::types::{FollowUpAction, WorkspaceIdInput, WorkspaceResourceInput};
 use crate::error::AppError;
@@ -260,7 +260,7 @@ pub async fn transcription_start(
     state: State<'_, AppState>,
     input: TranscriptionStartInput,
     on_event: Channel<TranscriptionEvent>,
-) -> Result<String, AppError> {
+) -> Result<TranscriptionStarted, AppError> {
     let pool = state.pool().await;
     transcription::start(
         pool,

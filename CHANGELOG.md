@@ -8,6 +8,13 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Record a conversation without a meeting (2026-12-29)
+
+- A microphone in the top bar records a talk that is not in the calendar. Its text is saved as a
+  document in a folder of the file manager, which is chosen once and can be changed.
+- Without a library folder, a reachable one, or a folder for recordings, the button leads to the
+  step that is missing. A recording without any speech leaves no document.
+
 ### Work location and hourly leave (2026-12-29)
 
 - A person's Availability tab records where they work: on site or remote for each weekday, and

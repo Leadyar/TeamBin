@@ -16,6 +16,7 @@ pub mod import;
 pub mod library_sync;
 pub mod markdown;
 pub mod proposals;
+pub mod recordings;
 pub mod scan;
 
 use std::collections::HashMap;
@@ -26,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{SqliteConnection, SqlitePool};
 use uuid::Uuid;
 
+use crate::application::transcription;
 use crate::application::workspace::ensure_workspace;
 use crate::domain::documents::{
     folders_overlap, library_relative_path, markdown_file_name, normalize_tags, resolve_in_library,
@@ -125,6 +127,8 @@ pub struct DocumentSource {
 pub struct DocumentSettings {
     pub library_path: Option<String>,
     pub library_available: bool,
+    /// Where recordings without a meeting are stored.
+    pub recordings_folder_id: Option<String>,
     pub categories: Vec<DocumentCategory>,
     pub sources: Vec<DocumentSource>,
     pub item_count: i64,
@@ -520,6 +524,13 @@ pub async fn settings_get(
     ensure_workspace(pool, workspace_id).await?;
     let categories = ensure_categories(pool, workspace_id).await?;
     let library_path = library_root(pool, workspace_id).await?;
+    let recordings_folder_id = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT recordings_folder_id FROM document_settings WHERE workspace_id = ?",
+    )
+    .bind(workspace_id)
+    .fetch_optional(pool)
+    .await?
+    .flatten();
     #[derive(sqlx::FromRow)]
     struct SourceRow {
         id: String,
@@ -564,6 +575,7 @@ pub async fn settings_get(
     Ok(DocumentSettings {
         library_available: library_path.as_ref().is_some_and(|p| p.is_dir()),
         library_path: library_path.map(|p| p.to_string_lossy().into_owned()),
+        recordings_folder_id,
         categories,
         sources,
         item_count,
@@ -1465,6 +1477,9 @@ pub async fn item_update(
         || input.needs_review.is_some()
     {
         agent::ensure_idle(&input.workspace_id)?;
+    }
+    if input.body.is_some() {
+        transcription::ensure_not_recorded(&input.id)?;
     }
     let current = load_item(pool, &input.workspace_id, &input.id).await?;
     let layout = load_layout(pool, &input.workspace_id).await?;

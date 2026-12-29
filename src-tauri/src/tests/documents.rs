@@ -3114,3 +3114,86 @@ async fn markdown_that_is_not_utf8_is_not_edited() {
         AppError::invalid("errors.invalid.documentNotUtf8").to_string()
     );
 }
+
+#[tokio::test]
+async fn a_recording_becomes_a_note_in_the_chosen_folder() {
+    use documents::folders::{self, FolderSaveInput};
+    use documents::recordings::{self, RecordingsFolderInput};
+    let (pool, _source, library, _guard) = setup().await;
+    let choose = |folder_id: &str| RecordingsFolderInput {
+        workspace_id: WS.into(),
+        folder_id: folder_id.into(),
+    };
+    let missing = recordings::create(&pool, WS, "Talk".into()).await;
+    assert!(
+        matches!(missing, Err(error) if format!("{error:?}").contains("recordingsFolderMissing"))
+    );
+    assert!(recordings::folder_set(&pool, choose("nope")).await.is_err());
+
+    let folder = folders::folder_save(
+        &pool,
+        FolderSaveInput {
+            workspace_id: WS.into(),
+            id: None,
+            title: "Talks".into(),
+            description: None,
+            parent_id: None,
+            section: Some("subject".into()),
+            sort_order: None,
+        },
+    )
+    .await
+    .unwrap()
+    .folder;
+    let settings = recordings::folder_set(&pool, choose(&folder.id))
+        .await
+        .unwrap();
+    assert_eq!(settings.recordings_folder_id, Some(folder.id.clone()));
+
+    let id = recordings::create(&pool, WS, "Recording 29 Dec, 13:05".into())
+        .await
+        .unwrap();
+    for paragraphs in [
+        vec!["**00:00:07 Meeting:** Pineapple.".to_owned()],
+        vec!["**00:00:05 Mic:** Status?".to_owned()],
+    ] {
+        recordings::append(&pool, WS, &id, paragraphs)
+            .await
+            .unwrap();
+    }
+    recordings::finish(&pool, WS, &id).await.unwrap();
+    let saved = documents::item_get(&pool, WS, &id).await.unwrap();
+    assert_eq!(saved.item.folder_id, Some(folder.id.clone()));
+    let path = library
+        .0
+        .join("Library")
+        .join(saved.item.library_path.as_deref().unwrap());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        text.ends_with("**00:00:05 Mic:** Status?\n\n**00:00:07 Meeting:** Pineapple.\n"),
+        "{text}"
+    );
+    let found = documents::search(&pool, search_input(Some("pineapple")))
+        .await
+        .unwrap();
+    assert_eq!(found.items.len(), 1);
+
+    // Nothing was said: neither the document nor its file stays.
+    let silent = recordings::create(&pool, WS, "Silence".into())
+        .await
+        .unwrap();
+    let file = documents::item_get(&pool, WS, &silent)
+        .await
+        .unwrap()
+        .item
+        .library_path
+        .unwrap();
+    recordings::finish(&pool, WS, &silent).await.unwrap();
+    assert!(documents::item_get(&pool, WS, &silent).await.is_err());
+    assert!(!library.0.join("Library").join(file).exists());
+
+    // Without its folder, the next recording asks for one again.
+    folders::folder_delete(&pool, WS, &folder.id).await.unwrap();
+    let settings = documents::settings_get(&pool, WS).await.unwrap();
+    assert_eq!(settings.recordings_folder_id, None);
+}

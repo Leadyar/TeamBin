@@ -6,12 +6,12 @@ import { microphoneFailure } from "../../lib/microphone";
 import { clockText, transcriptRecordings } from "../../lib/transcript";
 import { Maximize2Icon, SquareIcon, XIcon } from "../shared/Icons";
 import { VoiceWave } from "./VoiceWave";
-import { computerLevels, dismissRecordingError, stopRecording, useMeetingRecording, useRecordingSeconds, voiceLevels, type MeetingRecording } from "./meetingRecorder";
+import { computerLevels, dismissRecording, stopRecording, useMeetingRecording, useRecordingSeconds, voiceLevels, type MeetingRecording } from "./meetingRecorder";
 
 type Props = {
   /** Something lies over the note, so its own recorder cannot be reached. */
   covered: boolean;
-  /** Goes to the recorded note; false when another window has to be closed first. */
+  /** Goes to the recorded note or document; false when another window has to be closed first. */
   onOpen: (recording: MeetingRecording) => boolean;
 };
 
@@ -40,8 +40,8 @@ export function FloatingRecorder({ covered, onOpen }: Props) {
     return () => window.removeEventListener("resize", reset);
   }, []);
 
-  const { phase, error, title, percent, partials, transcript } = recording;
-  if ((phase === "idle" && !error) || (recording.docked && !covered)) return null;
+  const { phase, error, outcome, title, percent, partials, transcript } = recording;
+  if ((phase === "idle" && !error && !outcome) || (recording.docked && !covered)) return null;
 
   function grab(event: PointerEvent<HTMLElement>) {
     if (event.button !== 0 || (event.target as Element).closest("button")) return;
@@ -69,6 +69,10 @@ export function FloatingRecorder({ covered, onOpen }: Props) {
     ? failure
       ? t(($) => $.meetingsPage.transcript.microphone[failure])
       : formatCommandError(error)
+    : outcome && !blocked
+      ? outcome === "saved"
+        ? t(($) => $.meetingsPage.transcript.savedIn, { folder: recording.folderTitle ?? "" })
+        : t(($) => $.meetingsPage.transcript.nothingSaid)
     : blocked
       ? t(($) => $.meetingsPage.transcript.closeWindowFirst)
       : phase === "preparing"
@@ -79,6 +83,7 @@ export function FloatingRecorder({ covered, onOpen }: Props) {
           ? t(($) => $.meetingsPage.transcript.stopping)
           : null;
 
+  const openLabel = recording.noteId ? t(($) => $.meetingsPage.transcript.openMeeting) : t(($) => $.meetingsPage.transcript.openDocument);
   const latest = partials.at(-1) ?? transcriptRecordings(transcript).at(-1)?.at(-1);
 
   return createPortal(
@@ -122,16 +127,23 @@ export function FloatingRecorder({ covered, onOpen }: Props) {
         </div>
       )}
       <div className="rec-float-actions">
-        <button
-          type="button"
-          aria-label={t(($) => $.meetingsPage.transcript.openMeeting)}
-          title={t(($) => $.meetingsPage.transcript.openMeeting)}
-          onClick={() => setBlocked(!onOpen(recording))}
-        >
-          <Maximize2Icon size={15} />
-        </button>
+        {/* A document can be opened when it is complete. */}
+        {(recording.noteId || (phase === "idle" && recording.documentId)) && (
+          <button
+            type="button"
+            aria-label={openLabel}
+            title={openLabel}
+            onClick={() => {
+              const opened = onOpen(recording);
+              setBlocked(!opened);
+              if (opened && outcome) dismissRecording();
+            }}
+          >
+            <Maximize2Icon size={15} />
+          </button>
+        )}
         {phase === "idle" ? (
-          <button type="button" aria-label={t(($) => $.common.close)} title={t(($) => $.common.close)} onClick={dismissRecordingError}>
+          <button type="button" aria-label={t(($) => $.common.close)} title={t(($) => $.common.close)} onClick={dismissRecording}>
             <XIcon size={15} />
           </button>
         ) : (

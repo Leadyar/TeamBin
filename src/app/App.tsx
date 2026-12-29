@@ -223,6 +223,8 @@ export default function App() {
   const clearPendingDocument = useCallback(() => setPendingDocumentId(null), []);
   const [pendingFolderId, setPendingFolderId] = useState<string | null>(null);
   const clearPendingFolder = useCallback(() => setPendingFolderId(null), []);
+  const [pendingDocumentSettings, setPendingDocumentSettings] = useState(false);
+  const clearPendingDocumentSettings = useCallback(() => setPendingDocumentSettings(false), []);
   const documentNavigation = useMemo<DocumentNavigation>(
     () => ({
       openDocument: (documentId) => {
@@ -231,6 +233,11 @@ export default function App() {
       },
       openFolder: (folderId) => {
         setPendingFolderId(folderId);
+        setDocumentsOverlay(true);
+      },
+      openLibrary: () => setDocumentsOverlay(true),
+      openSettings: () => {
+        setPendingDocumentSettings(true);
         setDocumentsOverlay(true);
       },
     }),
@@ -370,12 +377,18 @@ export default function App() {
     }
   }
 
-  /** Opens the note that is being recorded, from any screen or workspace. */
-  function openRecordedMeeting({ docked, workspaceId, noteId }: MeetingRecording): boolean {
+  /** Opens the recorded note or document, from any screen or workspace. */
+  function openRecording({ docked, workspaceId, noteId, documentId }: MeetingRecording): boolean {
     if (docked) {
       // The note is open below a layer.
       setDocumentsOverlay(false);
       setSelectedTaskId(null);
+      return true;
+    }
+    if (documentId) {
+      if (!showDocumentsOverlay && isModalOpen()) return false;
+      setActiveWorkspaceId(workspaceId);
+      documentNavigation.openDocument(documentId);
       return true;
     }
     if (!noteId || isModalOpen()) return false;
@@ -727,6 +740,7 @@ export default function App() {
   return (
     <TaskSignalsProvider reviews={reviews} observations={observations} evidence={evidence}>
     <div className={ownColor ? "app-frame has-own-color" : "app-frame"} dir={dir} lang={locale} style={workspaceThemeStyle}>
+      <DocumentNavigationContext.Provider value={documentNavigation}>
       <AppHeader
         myTeam={myTeam}
         myTeamMembers={myTeamMembers}
@@ -772,7 +786,6 @@ export default function App() {
         onRefreshNotifications={refreshNotifications}
       />
 
-      <DocumentNavigationContext.Provider value={documentNavigation}>
       <PageWorkspaceContext.Provider value={activeWorkspace?.name ?? null}>
       <main className="main-canvas">
         {error && <p className="error banner-error" role="alert">{error}</p>}
@@ -1281,6 +1294,8 @@ export default function App() {
                 onOpenDocumentHandled={clearPendingDocument}
                 openFolderId={pendingFolderId}
                 onOpenFolderHandled={clearPendingFolder}
+                openSettings={pendingDocumentSettings}
+                onOpenSettingsHandled={clearPendingDocumentSettings}
                 onOpenAiSettings={openAiSettings}
                 onOpenTarget={openLinkedRecord}
               />
@@ -1473,6 +1488,8 @@ export default function App() {
             onOpenDocumentHandled={clearPendingDocument}
             openFolderId={pendingFolderId}
             onOpenFolderHandled={clearPendingFolder}
+            openSettings={pendingDocumentSettings}
+            onOpenSettingsHandled={clearPendingDocumentSettings}
             onOpenAiSettings={() => {
               setDocumentsOverlay(false);
               openAiSettings();
@@ -1483,7 +1500,7 @@ export default function App() {
         </Suspense>
       )}
 
-      <FloatingRecorder covered={showDocumentsOverlay || selectedTaskId !== null} onOpen={openRecordedMeeting} />
+      <FloatingRecorder covered={showDocumentsOverlay || selectedTaskId !== null} onOpen={openRecording} />
 
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       </DocumentNavigationContext.Provider>

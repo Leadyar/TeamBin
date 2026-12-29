@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.mocked(api.stopTranscription).mockResolvedValue();
   vi.mocked(api.startTranscription).mockImplementation(async (_input, onEvent) => {
     emit = onEvent;
-    return "r1";
+    return { id: "r1", documentId: null };
   });
   vi.mocked(openMicrophone).mockImplementation(async (onSamples) => {
     speak = onSamples;
@@ -70,7 +70,7 @@ describe("recording a meeting", () => {
   it("saves a new note, sends the audio, and shows the text", async () => {
     await open(null);
     await click(button("Start recording"));
-    expect(api.startTranscription).toHaveBeenCalledWith({ workspaceId: "ws", meetingNoteId: "n1", language: "en", separateVoices: true }, expect.any(Function));
+    expect(api.startTranscription).toHaveBeenCalledWith({ workspaceId: "ws", destination: { type: "meetingNote", id: "n1" }, language: "en", separateVoices: true }, expect.any(Function));
 
     const samples = new Int16Array([1, 2]);
     await act(async () => {
@@ -127,14 +127,14 @@ describe("recording a meeting", () => {
   });
 
   it("can be stopped while the speech model is downloading", async () => {
-    let started!: (id: string) => void;
+    let started!: (started: { id: string; documentId: string | null }) => void;
     vi.mocked(api.startTranscription).mockReturnValue(new Promise((resolve) => (started = resolve)));
     await open();
     await click(button("Start recording"));
     await click(button("Keep working"));
     await click(float()!.querySelector('[aria-label="Stop recording"]')!);
     expect(closeMicrophone).toHaveBeenCalled();
-    await act(async () => started("r9"));
+    await act(async () => started({ id: "r9", documentId: null }));
     expect(api.stopTranscription).toHaveBeenCalledWith("r9");
     expect(float()).toBeNull();
   });

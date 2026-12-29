@@ -44,6 +44,16 @@ pub async fn documents_library_set(
     documents::library_set(&pool, input).await
 }
 
+/// Chooses where recordings without a meeting are stored.
+#[tauri::command]
+pub async fn documents_recordings_folder_set(
+    state: State<'_, AppState>,
+    input: documents::recordings::RecordingsFolderInput,
+) -> Result<DocumentSettings, AppError> {
+    let pool = state.pool().await;
+    documents::recordings::folder_set(&pool, input).await
+}
+
 #[tauri::command]
 pub async fn documents_category_save(
     state: State<'_, AppState>,
@@ -208,6 +218,7 @@ pub async fn documents_item_delete(
     input: WorkspaceResourceInput,
 ) -> Result<(), AppError> {
     let pool = state.pool().await;
+    crate::application::transcription::ensure_not_recorded(&input.id)?;
     documents::item_delete(&pool, &input.workspace_id, &input.id).await
 }
 

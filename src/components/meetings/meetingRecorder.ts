@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { openMicrophone } from "../../lib/microphone";
 import type { Speaker } from "../../lib/transcript";
-import { getMeetingTranscript, sendTranscriptionAudio, startTranscription, stopTranscription } from "../../lib/tauri/transcription";
+import { getMeetingTranscript, sendTranscriptionAudio, startTranscription, stopTranscription, type RecordingDestination } from "../../lib/tauri/transcription";
 import { addLevels, addWaitingLevels, noLevels } from "./VoiceWave";
 
 /**
@@ -13,6 +13,12 @@ export type MeetingRecording = {
   workspaceId: string;
   /** The recorded note; kept after a failure, so its error is shown with it. */
   noteId: string | null;
+  /** The document of a recording without a meeting. */
+  documentId: string | null;
+  /** The folder of that document. */
+  folderTitle: string | null;
+  /** That recording ended well: with a saved document, or with nothing said. */
+  outcome: "saved" | "empty" | null;
   title: string;
   /** Download of the speech model, while preparing. */
   percent: number | null;
@@ -35,6 +41,9 @@ const IDLE: MeetingRecording = {
   phase: "idle",
   workspaceId: "",
   noteId: null,
+  documentId: null,
+  folderTitle: null,
+  outcome: null,
   title: "",
   percent: null,
   startedAt: 0,
@@ -67,15 +76,23 @@ function subscribe(listener: () => void) {
 
 export const useMeetingRecording = () => useSyncExternalStore(subscribe, () => state);
 
-export async function startRecording(input: { workspaceId: string; noteId: string; title: string; language: string; separateVoices: boolean }) {
+export async function startRecording(input: {
+  workspaceId: string;
+  destination: RecordingDestination;
+  title: string;
+  folderTitle?: string;
+  language: string;
+  separateVoices: boolean;
+}) {
   if (active) return;
-  const { workspaceId, noteId, title, language, separateVoices } = input;
+  const { workspaceId, destination, title, folderTitle = null, language, separateVoices } = input;
+  const noteId = destination.type === "meetingNote" ? destination.id : null;
   const run: Run = { id: null, closeMicrophone: null, sending: Promise.resolve(), stopping: false };
   active = run;
   voiceLevels.current = noLevels();
   computerLevels.current = noLevels();
   waitingLevels = [];
-  update({ ...IDLE, docked: state.docked, phase: "preparing", workspaceId, noteId, title, separateVoices });
+  update({ ...IDLE, docked: state.docked, phase: "preparing", workspaceId, noteId, title, folderTitle, separateVoices });
   try {
     run.closeMicrophone = await openMicrophone(
       (samples) => {
@@ -88,11 +105,11 @@ export async function startRecording(input: { workspaceId: string; noteId: strin
       },
       () => void stopRecording(),
     );
-    if (!run.stopping) {
+    if (!run.stopping && noteId) {
       update({ transcript: await getMeetingTranscript(workspaceId, noteId) });
     }
     if (!run.stopping) {
-      run.id = await startTranscription({ workspaceId, meetingNoteId: noteId, language, separateVoices }, (event) => {
+      const started = await startTranscription({ workspaceId, destination, language, separateVoices }, (event) => {
         if (active !== run) return;
         if (event.type === "download") update({ percent: event.percent });
         if (event.type === "final") update({ transcript: state.transcript + event.text });
@@ -107,6 +124,8 @@ export async function startRecording(input: { workspaceId: string; noteId: strin
         }
         if (event.type === "failed") void stopRecording();
       });
+      run.id = started.id;
+      update({ documentId: started.documentId });
     }
     // Stopped while it was still preparing.
     if (run.stopping) await finish(run);
@@ -139,11 +158,16 @@ async function finish(run: Run) {
     error = reason;
   }
   active = null;
-  update({ phase: "idle", partials: [], error });
+  const said = state.transcript.trim() !== "";
+  // Without words the document was removed again.
+  const documentId = said ? state.documentId : null;
+  const outcome = state.folderTitle !== null && !error ? (documentId ? "saved" : "empty") : null;
+  update({ phase: "idle", partials: [], error, documentId, outcome });
 }
 
-export function dismissRecordingError() {
-  update({ error: null });
+/** The user has seen how the recording ended. */
+export function dismissRecording() {
+  update({ error: null, outcome: null });
 }
 
 /** The recorded note shows (or no longer shows) its own recorder. */

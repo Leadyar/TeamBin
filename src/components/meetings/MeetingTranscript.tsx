@@ -3,20 +3,15 @@ import { formatCommandError } from "../../lib/format";
 import { intlLocale, useI18n } from "../../lib/i18n";
 import { microphoneFailure } from "../../lib/microphone";
 import {
-  canSeparateVoices,
   clearMeetingTranscript,
   getMeetingTranscript,
-  listTranscriptionLanguages,
-  type TranscriptionLanguage,
 } from "../../lib/tauri/transcription";
 import { clockText, transcriptRecordings } from "../../lib/transcript";
-import { languageOptions } from "../../lib/transcriptionLanguages";
 import { AlertCircleIcon, ChevronDownIcon, HeadphonesIcon, InfoIcon, MicIcon, Minimize2Icon, SquareIcon, TrashIcon } from "../shared/Icons";
+import { RecorderLanguageSelect, useRecorderOptions } from "./recorderOptions";
 import { VoiceWave } from "./VoiceWave";
 import { computerLevels, dockRecording, startRecording, stopRecording, useMeetingRecording, useRecordingSeconds, voiceLevels } from "./meetingRecorder";
 
-const LANGUAGE_KEY = "teambin.transcription.language";
-const SEPARATE_KEY = "teambin.transcription.separateVoices";
 /** Long enough for somebody in the meeting to have said something. */
 const SILENT_AFTER_SECONDS = 15;
 
@@ -43,10 +38,6 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onMinimize
   const laneId = useId();
   const recording = useMeetingRecording();
   const seconds = useRecordingSeconds(recording);
-  const [languages, setLanguages] = useState<TranscriptionLanguage[]>([]);
-  const [language, setLanguage] = useState(() => localStorage.getItem(LANGUAGE_KEY) ?? locale);
-  const [canSeparate, setCanSeparate] = useState(false);
-  const [separate, setSeparate] = useState(() => localStorage.getItem(SEPARATE_KEY) !== "false");
   const [savedTranscript, setSavedTranscript] = useState("");
   const [saving, setSaving] = useState(false);
   const [ownError, setOwnError] = useState<unknown>(null);
@@ -66,18 +57,10 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onMinimize
   const percent = active ? recording.percent : null;
   const error = ownError ?? (isThisNote ? recording.error : null);
 
-  const options = useMemo(() => languageOptions(languages, locale), [languages, locale]);
-  const selected = languages.find((item) => item.id === language);
-
-  useEffect(() => {
-    canSeparateVoices().then(setCanSeparate).catch(setOwnError);
-  }, []);
+  const recorder = useRecorderOptions(live, setOwnError);
+  const { language, selected, canSeparate, separate } = recorder;
 
   // Again once a recording runs: its model is downloaded now.
-  useEffect(() => {
-    listTranscriptionLanguages().then(setLanguages).catch(setOwnError);
-  }, [live]);
-
   useEffect(() => {
     if (!noteId || live) return;
     let cancelled = false;
@@ -122,7 +105,7 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onMinimize
     following.current = true;
     try {
       const note = await ensureSaved();
-      void startRecording({ workspaceId, noteId: note.id, title: note.title, language, separateVoices: canSeparate && separate });
+      void startRecording({ workspaceId, destination: { type: "meetingNote", id: note.id }, title: note.title, language, separateVoices: canSeparate && separate });
     } catch (reason) {
       setOwnError(reason);
     } finally {
@@ -184,31 +167,7 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onMinimize
           {/* The language is fixed while recording. */}
           {!active && (
             <span className="mt-recorder-select">
-              <select
-                className="mt-recorder-language"
-                aria-label={t(($) => $.meetingsPage.transcript.language)}
-                value={language}
-                disabled={phase !== "idle"}
-                onChange={(event) => {
-                  setLanguage(event.target.value);
-                  localStorage.setItem(LANGUAGE_KEY, event.target.value);
-                }}
-              >
-                <optgroup label={t(($) => $.meetingsPage.transcript.mixed)}>
-                  {options.mixed.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label={t(($) => $.meetingsPage.transcript.single)}>
-                  {options.single.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
+              <RecorderLanguageSelect {...recorder} className="mt-recorder-language" disabled={phase !== "idle"} />
               <ChevronDownIcon size={13} />
             </span>
           )}
@@ -251,10 +210,7 @@ export function MeetingTranscript({ workspaceId, noteId, ensureSaved, onMinimize
                     aria-labelledby={laneId}
                     checked={separate}
                     disabled={phase !== "idle"}
-                    onChange={(event) => {
-                      setSeparate(event.target.checked);
-                      localStorage.setItem(SEPARATE_KEY, String(event.target.checked));
-                    }}
+                    onChange={(event) => recorder.chooseSeparate(event.target.checked)}
                   />
                   <span className="sx-switch-track" aria-hidden="true" />
                 </label>

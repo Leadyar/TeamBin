@@ -10,7 +10,8 @@ type FolderPickerModalProps = {
   /** Folder the documents are in now (null: unfiled; undefined: several places). */
   currentFolderId?: string | null;
   title: string;
-  mode?: "move" | "copy";
+  /** "choose" only picks a folder; there is no "no folder". */
+  mode?: "move" | "copy" | "choose";
   busy?: boolean;
   error?: string | null;
   onClose: () => void;
@@ -43,15 +44,15 @@ export function FolderPickerModal({ folders, currentFolderId, title, mode = "mov
       size="md"
       className="docs-modal"
       title={title}
-      subtitle={mode === "copy" ? t(($) => $.documents.folders.copyHint) : t(($) => $.documents.folders.moveHint)}
+      subtitle={mode === "choose" ? undefined : mode === "copy" ? t(($) => $.documents.folders.copyHint) : t(($) => $.documents.folders.moveHint)}
       closeOnBackdropClick={!busy}
       footer={
         <div className="calendar-modal-footer">
           <button type="button" className="btn-modal-cancel" onClick={onClose} disabled={busy}>
             {t(($) => $.common.cancel)}
           </button>
-          <button type="button" className="btn-primary" disabled={busy || (currentFolderId !== undefined && choice === currentFolderId)} onClick={() => onPick(choice)}>
-            {busy ? t(($) => $.common.saving) : mode === "copy" ? t(($) => $.documents.folders.copyHere) : t(($) => $.documents.folders.moveHere)}
+          <button type="button" className="btn-primary" disabled={busy || (mode === "choose" && choice === null) || (currentFolderId !== undefined && choice === currentFolderId)} onClick={() => onPick(choice)}>
+            {busy ? t(($) => $.common.saving) : mode === "choose" ? t(($) => $.documents.folders.chooseHere) : mode === "copy" ? t(($) => $.documents.folders.copyHere) : t(($) => $.documents.folders.moveHere)}
           </button>
         </div>
       }
@@ -75,18 +76,20 @@ export function FolderPickerModal({ folders, currentFolderId, title, mode = "mov
           </label>
         )}
         <ul className="docs-picker-list" role="listbox" aria-label={title}>
-          <li>
-            <button
-              type="button"
-              role="option"
-              aria-selected={choice === null}
-              className={`docs-picker-option ${choice === null ? "is-active" : ""}`}
-              onClick={() => setChoice(null)}
-            >
-              <InboxIcon size={14} />
-              <span>{t(($) => $.documents.folders.noFolder)}</span>
-            </button>
-          </li>
+          {mode !== "choose" && (
+            <li>
+              <button
+                type="button"
+                role="option"
+                aria-selected={choice === null}
+                className={`docs-picker-option ${choice === null ? "is-active" : ""}`}
+                onClick={() => setChoice(null)}
+              >
+                <InboxIcon size={14} />
+                <span>{t(($) => $.documents.folders.noFolder)}</span>
+              </button>
+            </li>
+          )}
           {groups.map((group) => (
             <li key={group.section}>
               <span className="docs-picker-heading">{sectionLabel(group.section)}</span>

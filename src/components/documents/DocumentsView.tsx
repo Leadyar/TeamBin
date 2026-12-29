@@ -44,6 +44,9 @@ export type DocumentsViewProps = {
   /** Folder to open on arrival (from a linked folder elsewhere in the app). */
   openFolderId?: string | null;
   onOpenFolderHandled?: () => void;
+  /** Show the settings on arrival. */
+  openSettings?: boolean;
+  onOpenSettingsHandled?: () => void;
   /** Opens Settings › AI assistant (the shared Claude connection). */
   onOpenAiSettings?: () => void;
   onOpenTarget?: (type: OpenableTarget, id: string) => void;
@@ -58,6 +61,8 @@ export function DocumentsView({
   onOpenDocumentHandled,
   openFolderId,
   onOpenFolderHandled,
+  openSettings = false,
+  onOpenSettingsHandled,
   onOpenAiSettings,
   onOpenTarget,
 }: DocumentsViewProps) {
@@ -145,6 +150,13 @@ export function DocumentsView({
       onOpenDocumentHandled?.();
     }
   }, [openDocumentId, onOpenDocumentHandled]);
+
+  useEffect(() => {
+    if (openSettings) {
+      setActiveTab("settings");
+      onOpenSettingsHandled?.();
+    }
+  }, [openSettings, onOpenSettingsHandled]);
 
   useEffect(() => {
     let cancelled = false;

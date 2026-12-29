@@ -153,3 +153,22 @@ async fn real_speech_is_recognized() {
     );
     assert!(!saved.is_empty());
 }
+
+#[test]
+fn a_document_gets_a_paragraph_for_each_line() {
+    assert_eq!(
+        document_paragraphs(
+            "\n[00:00:05 me] Hi.\n[00:00:07 others] Hello [you].\n",
+            "Mic",
+            "Meeting"
+        ),
+        [
+            "**00:00:05 Mic:** Hi.",
+            "**00:00:07 Meeting:** Hello [you]."
+        ]
+    );
+    assert_eq!(
+        document_paragraphs("\n[01:00:05] Hi.\n", "", ""),
+        ["**01:00:05** Hi."]
+    );
+}

@@ -273,7 +273,7 @@ metadata and tombstones. Secret columns (`p2p_secret_key_hex`, `relay_token`,
 The 31 development migrations were combined into the baseline, which keeps the
 number of the last one
 ([ADR 0002](../decisions/0002-consolidated-baseline-migration.md)). The next
-migration is `0037`. From now on:
+migration is `0038`. From now on:
 
 1. Never edit an applied migration; add the next numbered file.
 2. Wrap data seeding in `suppress_triggers` so it does not pollute

@@ -26,6 +26,7 @@ use sqlx::SqlitePool;
 use tinyasr::{Event, Files, Models, Options, Session, Word};
 use uuid::Uuid;
 
+use crate::application::documents::recordings;
 use crate::application::meetings::ensure_meeting_note;
 use crate::error::AppError;
 use crate::infrastructure::system_audio::{self, SystemAudio};
@@ -52,13 +53,41 @@ pub struct TranscriptionLanguage {
 #[serde(rename_all = "camelCase")]
 pub struct TranscriptionStartInput {
     pub workspace_id: String,
-    pub meeting_note_id: String,
+    pub destination: Destination,
     /// An `id` of [`TranscriptionLanguage`].
     pub language: String,
     /// Also listens to the sound of the computer, and marks each line with who
     /// spoke: the user into the microphone, or the others in an online meeting.
     #[serde(default)]
     pub separate_voices: bool,
+}
+
+/// Where the recognized text goes.
+#[derive(Debug, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Destination {
+    MeetingNote {
+        id: String,
+    },
+    /// A new note in the recordings folder of the Document center.
+    Document {
+        title: String,
+        /// Names of the two sources in the text, in the user's language.
+        microphone_label: String,
+        computer_label: String,
+    },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TranscriptionStarted {
+    pub id: String,
+    /// The note that was created for [`Destination::Document`].
+    pub document_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -106,6 +135,7 @@ enum Audio {
 
 struct Recording {
     id: String,
+    document_id: Option<String>,
     audio: Sender<Audio>,
     computer: Option<SystemAudio>,
     worker: JoinHandle<Result<(), AppError>>,
@@ -133,6 +163,16 @@ pub fn languages(data_dir: &Path) -> Vec<TranscriptionLanguage> {
         .collect()
 }
 
+/// The text of a document that is being recorded is not the user's to change yet.
+pub fn ensure_not_recorded(document_id: &str) -> Result<(), AppError> {
+    match recording().as_ref() {
+        Some(running) if running.document_id.as_deref() == Some(document_id) => {
+            Err(AppError::invalid("errors.invalid.documentRecording"))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Prepares the language's model and starts a recording; returns its id. A
 /// recording that is still running is finished and saved first.
 pub async fn start(
@@ -141,8 +181,15 @@ pub async fn start(
     data_dir: &Path,
     input: TranscriptionStartInput,
     on_event: impl Fn(TranscriptionEvent) + Send + 'static,
-) -> Result<String, AppError> {
-    ensure_meeting_note(&pool, &input.workspace_id, &input.meeting_note_id).await?;
+) -> Result<TranscriptionStarted, AppError> {
+    match &input.destination {
+        Destination::MeetingNote { id } => {
+            ensure_meeting_note(&pool, &input.workspace_id, id).await?;
+        }
+        Destination::Document { .. } => {
+            recordings::require_folder(&pool, &input.workspace_id).await?;
+        }
+    }
     let choice = catalog::choices()
         .into_iter()
         .find(|choice| choice.codes.join("+") == input.language)
@@ -189,19 +236,45 @@ pub async fn start(
     } else {
         None
     };
+    // Last, so that a recording that cannot start leaves no empty document.
+    let document_id = match &input.destination {
+        Destination::MeetingNote { .. } => None,
+        Destination::Document { title, .. } => {
+            Some(recordings::create(&pool, &input.workspace_id, title.clone()).await?)
+        }
+    };
+    let recorded_document = document_id.clone();
     let runtime = tokio::runtime::Handle::current();
     let worker = std::thread::Builder::new()
         .name("transcription".to_owned())
         .spawn(move || {
             let save = |text: &str| {
-                runtime.block_on(append(
-                    &pool,
-                    &input.workspace_id,
-                    &input.meeting_note_id,
-                    text,
-                ))
+                runtime.block_on(async {
+                    match (&input.destination, &recorded_document) {
+                        (Destination::MeetingNote { id }, _) => {
+                            append(&pool, &input.workspace_id, id, text).await
+                        }
+                        (
+                            Destination::Document {
+                                microphone_label,
+                                computer_label,
+                                ..
+                            },
+                            Some(id),
+                        ) => {
+                            let paragraphs =
+                                document_paragraphs(text, microphone_label, computer_label);
+                            recordings::append(&pool, &input.workspace_id, id, paragraphs).await
+                        }
+                        (Destination::Document { .. }, None) => Ok(()),
+                    }
+                })
             };
-            let result = recognize(&models, &choice.codes, separate, samples, &on_event, save);
+            let mut result = recognize(&models, &choice.codes, separate, samples, &on_event, save);
+            if let Some(id) = &recorded_document {
+                let finished = runtime.block_on(recordings::finish(&pool, &input.workspace_id, id));
+                result = result.and(finished);
+            }
             if result.is_err() {
                 on_event(TranscriptionEvent::Failed);
             }
@@ -210,12 +283,13 @@ pub async fn start(
         .map_err(|error| AppError::Unavailable(error.to_string()))?;
     let replaced = recording().replace(Recording {
         id: id.clone(),
+        document_id: document_id.clone(),
         audio,
         computer,
         worker,
     });
     finish(replaced).await?;
-    Ok(id)
+    Ok(TranscriptionStarted { id, document_id })
 }
 
 /// Adds recorded samples (16 kHz, mono) to a running recording.
@@ -468,6 +542,25 @@ fn transcript_line(words: &[Word], speaker: Option<Speaker>) -> String {
         "[{hours:02}:{minutes:02}:{seconds:02}{speaker}] {}\n",
         join_words(words)
     )
+}
+
+/// Transcript lines as Markdown paragraphs: `**00:00:05** text`, or
+/// `**00:00:05 Microphone:** text` when the voices are separated.
+fn document_paragraphs(text: &str, microphone: &str, computer: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix('[')?.split_once("] "))
+        .map(|(head, words)| match head.split_once(' ') {
+            Some((time, speaker)) => {
+                let label = if speaker == "me" {
+                    microphone
+                } else {
+                    computer
+                };
+                format!("**{time} {label}:** {words}")
+            }
+            None => format!("**{head}** {words}"),
+        })
+        .collect()
 }
 
 fn join_words(words: &[Word]) -> String {

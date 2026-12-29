@@ -13,6 +13,7 @@ import type { HealthStatus, Person, Team, Workspace } from "../lib/tauri";
 import type { AppNotification, NotificationCounts } from "../lib/tauri/notifications";
 import { MoreMenu } from "./MoreMenu";
 import { MyTeamMenu } from "./MyTeamMenu";
+import { QuickRecordMenu } from "./QuickRecordMenu";
 import { PRIMARY_NAV, SECONDARY_NAV_IDS, primaryNavIcon } from "./navigation";
 
 type AppHeaderProps = {
@@ -206,6 +207,14 @@ export function AppHeader({
             >
               <SearchIcon size={16} />
             </button>
+
+            <QuickRecordMenu
+              workspaceId={activeWorkspace.id}
+              onBeforeOpen={() => {
+                onMoreMenuChange(false);
+                setBirthdayMenuOpen(false);
+              }}
+            />
 
             {myTeam && onOpenProfile && activeWorkspace && (
               <MyTeamMenu

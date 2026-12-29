@@ -730,6 +730,36 @@
   animation: fadeIn var(--transition-fast) var(--ease-out);
 }
 
+.quick-record-btn.is-recording {
+  color: var(--danger);
+}
+
+.quick-record > .sx-hint,
+.quick-record-step > p {
+  margin: 0;
+}
+
+.quick-record-step {
+  display: grid;
+  justify-items: start;
+  gap: .45rem;
+}
+
+.quick-record-step > p[role="status"],
+.quick-record-row {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .82rem;
+}
+
+.quick-record-row > :nth-last-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .birthday-popover-head {
   display: flex;
   align-items: center;

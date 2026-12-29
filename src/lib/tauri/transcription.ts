@@ -28,11 +28,16 @@ export function canSeparateVoices() {
 }
 
 /** Downloads the language's model when needed, then starts; returns the recording's id. */
+/** Where the text goes: to a meeting's note, or to a new document in the recordings folder. */
+export type RecordingDestination =
+  | { type: "meetingNote"; id: string }
+  | { type: "document"; title: string; microphoneLabel: string; computerLabel: string };
+
 export function startTranscription(
-  input: { workspaceId: string; meetingNoteId: string; language: string; separateVoices: boolean },
+  input: { workspaceId: string; destination: RecordingDestination; language: string; separateVoices: boolean },
   onEvent: (event: TranscriptionEvent) => void,
 ) {
-  return invoke<string>("transcription_start", { input, onEvent: new Channel<TranscriptionEvent>(onEvent) });
+  return invoke<{ id: string; documentId: string | null }>("transcription_start", { input, onEvent: new Channel<TranscriptionEvent>(onEvent) });
 }
 
 export function sendTranscriptionAudio(recordingId: string, samples: Int16Array) {

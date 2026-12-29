@@ -390,6 +390,7 @@ pub fn run() {
             commands::mail::mail_attachment_save,
             commands::documents::documents_settings_get,
             commands::documents::documents_library_set,
+            commands::documents::documents_recordings_folder_set,
             commands::documents::documents_category_save,
             commands::documents::documents_category_delete,
             commands::documents::documents_source_add,

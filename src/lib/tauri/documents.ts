@@ -109,6 +109,8 @@ export type DocumentSource = {
 };
 
 export type DocumentSettings = {
+  /** Where recordings without a meeting are stored. */
+  recordingsFolderId: string | null;
   libraryPath: string | null;
   libraryAvailable: boolean;
   categories: DocumentCategory[];
@@ -231,6 +233,10 @@ export function getDocumentSettings(workspaceId: string): Promise<DocumentSettin
 
 export function setDocumentLibrary(workspaceId: string, path: string): Promise<DocumentSettings> {
   return invoke("documents_library_set", { input: { workspaceId, path } });
+}
+
+export function setRecordingsFolder(workspaceId: string, folderId: string): Promise<DocumentSettings> {
+  return invoke("documents_recordings_folder_set", { input: { workspaceId, folderId } });
 }
 
 export function saveDocumentCategory(
