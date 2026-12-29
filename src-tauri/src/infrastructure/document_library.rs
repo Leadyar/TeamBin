@@ -353,6 +353,11 @@ pub fn replace_library_file(root: &Path, relative: &str, source: &Path) -> Resul
     write_atomic(&target, |temp| std::fs::copy(source, temp).map(|_| ()))
 }
 
+/// Replaces the text of an existing library file.
+pub fn overwrite_library_text(target: &Path, contents: &str) -> Result<(), AppError> {
+    write_atomic(target, |temp| std::fs::write(temp, contents))
+}
+
 /// Writes a text file (Markdown copy of a link, note, or decision). When the
 /// item already had a copy at `previous`, it is replaced or moved. Returns the
 /// new library-relative path.

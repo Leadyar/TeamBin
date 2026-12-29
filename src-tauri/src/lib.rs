@@ -411,6 +411,8 @@ pub fn run() {
             commands::documents::documents_archive_copy,
             commands::documents::documents_sheet_preview,
             commands::documents::documents_file_read,
+            commands::documents::documents_markdown_read,
+            commands::documents::documents_markdown_save,
             commands::documents::documents_file_open,
             commands::documents::documents_pick_folder,
             commands::documents::documents_ai_export,

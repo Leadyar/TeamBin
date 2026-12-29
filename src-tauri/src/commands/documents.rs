@@ -15,6 +15,7 @@ use crate::application::documents::{
     },
     import::{self as import_paths, ImportPathsInput, ImportSummary},
     library_sync::{self, LibrarySyncInput, LibrarySyncSummary},
+    markdown::{self, MarkdownFile, MarkdownSaveInput},
     proposals::{self, FolderProposal, ProposalsApplyInput, ProposalsApplyResult},
     scan, CategorySaveInput, DocumentCategory, DocumentDetail, DocumentFacets, DocumentFileContent,
     DocumentLink, DocumentSearchInput, DocumentSearchResult, DocumentSettings, DocumentsForTarget,
@@ -410,6 +411,24 @@ pub async fn documents_file_read(
 ) -> Result<DocumentFileContent, AppError> {
     let pool = state.pool().await;
     documents::file_read(&pool, &input.workspace_id, &input.id).await
+}
+
+#[tauri::command]
+pub async fn documents_markdown_read(
+    state: State<'_, AppState>,
+    input: WorkspaceResourceInput,
+) -> Result<MarkdownFile, AppError> {
+    let pool = state.pool().await;
+    markdown::read(&pool, &input.workspace_id, &input.id).await
+}
+
+#[tauri::command]
+pub async fn documents_markdown_save(
+    state: State<'_, AppState>,
+    input: MarkdownSaveInput,
+) -> Result<DocumentDetail, AppError> {
+    let pool = state.pool().await;
+    markdown::save(&pool, input).await
 }
 
 #[derive(Deserialize)]

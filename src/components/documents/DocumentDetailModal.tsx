@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { libraryPathSegments, parseTags } from "../../lib/documents";
+import { isMarkdownFile, libraryPathSegments, parseTags } from "../../lib/documents";
 import { formatBytes, formatCommandError, formatDateInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -17,6 +17,7 @@ import { EditIcon, ExternalLinkIcon, FolderIcon, TrashIcon } from "../shared/Ico
 import { DECISION_STATUSES } from "./DocumentCreateModal";
 import { categoryLabel, FileTypeIcon, kindLabel } from "./documentLabels";
 import { DocumentPreview } from "./DocumentPreview";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 type DocumentDetailModalProps = {
   workspaceId: string;
@@ -25,6 +26,8 @@ type DocumentDetailModalProps = {
   categories: DocumentCategory[];
   /** An AI run is placing documents; category, folder and tags are locked. */
   agentBusy: boolean;
+  /** Opens the editor of a Markdown file. */
+  onEditMarkdown: (id: string) => void;
   onClose: () => void;
   onChanged: () => void;
 };
@@ -64,6 +67,7 @@ export function DocumentDetailModal({
   documentId,
   categories,
   agentBusy,
+  onEditMarkdown,
   onClose,
   onChanged,
 }: DocumentDetailModalProps) {
@@ -228,10 +232,15 @@ export function DocumentDetailModal({
                     <textarea rows={4} value={draft.decisionContext} onChange={(event) => set("decisionContext", event.target.value)} />
                   </label>
                 )}
-                <label className="field-stack">
+                <div className="field-stack">
                   <span>{detail.kind === "decision" ? t(($) => $.documents.detail.decision) : t(($) => $.documents.detail.body)}</span>
-                  <textarea rows={8} value={draft.body} onChange={(event) => set("body", event.target.value)} />
-                </label>
+                  <MarkdownEditor
+                    label={detail.kind === "decision" ? t(($) => $.documents.detail.decision) : t(($) => $.documents.detail.body)}
+                    value={draft.body}
+                    onChange={(value) => set("body", value)}
+                    breaks
+                  />
+                </div>
                 {detail.kind === "decision" && (
                   <label className="field-stack">
                     <span>{t(($) => $.documents.detail.consequences)}</span>
@@ -262,6 +271,12 @@ export function DocumentDetailModal({
                 <button type="button" className="sx-btn is-sm" onClick={() => void open(true)}>
                   <FolderIcon size={13} />
                   <span>{t(($) => $.documents.detail.reveal)}</span>
+                </button>
+              )}
+              {isMarkdownFile(detail) && detail.absolutePath && (
+                <button type="button" className="sx-btn is-sm" disabled={busy || dirty} onClick={() => onEditMarkdown(detail.id)}>
+                  <EditIcon size={13} />
+                  <span>{t(($) => $.common.edit)}</span>
                 </button>
               )}
               {isText && !editing && (

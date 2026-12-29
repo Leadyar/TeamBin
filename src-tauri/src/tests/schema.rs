@@ -108,7 +108,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
             .fetch_one(&pool)
             .await
             .unwrap();
-    assert_eq!(applied_count, 5);
+    assert_eq!(applied_count, 6);
 
     let max_version: i64 = sqlx::query_scalar(
         "SELECT COALESCE(MAX(version), 0) FROM _sqlx_migrations WHERE success = 1",
@@ -116,7 +116,7 @@ async fn test_consolidated_initial_schema_applies_cleanly() {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(max_version, 35);
+    assert_eq!(max_version, 36);
 
     let sync_device_schema: String = sqlx::query_scalar(
         "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sync_device_state'",

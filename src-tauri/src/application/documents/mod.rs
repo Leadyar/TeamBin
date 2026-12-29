@@ -14,6 +14,7 @@ pub mod export;
 pub mod folders;
 pub mod import;
 pub mod library_sync;
+pub mod markdown;
 pub mod proposals;
 pub mod scan;
 

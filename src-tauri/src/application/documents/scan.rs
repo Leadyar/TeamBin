@@ -525,8 +525,8 @@ impl SourceScan<'_> {
         let sha = blocking(move || hash_file(&path)).await?;
 
         if let Some(item_id) = origin.as_ref().and_then(|o| o.item_id.clone()) {
-            let (item_sha, origin_count): (Option<String>, i64) = sqlx::query_as(
-                "SELECT content_sha256, (SELECT COUNT(*) FROM document_origins WHERE item_id = ?) FROM document_items WHERE id = ?",
+            let (item_sha, edited, origin_count): (Option<String>, bool, i64) = sqlx::query_as(
+                "SELECT content_sha256, library_edited, (SELECT COUNT(*) FROM document_origins WHERE item_id = ?) FROM document_items WHERE id = ?",
             )
             .bind(&item_id)
             .bind(&item_id)
@@ -536,11 +536,12 @@ impl SourceScan<'_> {
                 self.upsert_origin(file, Some(&item_id)).await?;
                 return Ok(Outcome::Unchanged);
             }
-            if origin_count <= 1 && self.ingest.find_by_sha(&sha).await?.is_none() {
+            if !edited && origin_count <= 1 && self.ingest.find_by_sha(&sha).await?.is_none() {
                 self.update_content(file, &item_id, &sha).await?;
                 return Ok(Outcome::Updated);
             }
-            // Shared with other origins: this path now holds different content.
+            // Shared with other origins, or edited in the library: this path
+            // now holds different content.
         }
 
         if let Some(existing) = self.ingest.find_by_sha(&sha).await? {

@@ -656,11 +656,15 @@ async fn refresh(
             .store_content(&item.id, file, &sha, &item.library_path)
             .await?;
     }
-    sqlx::query("UPDATE document_items SET library_modified_at = ? WHERE id = ?")
-        .bind(&file.modified_at)
-        .bind(&item.id)
-        .execute(ingest.pool)
-        .await?;
+    sqlx::query(
+        "UPDATE document_items SET library_modified_at = ?, library_edited = MAX(library_edited, ?)
+         WHERE id = ?",
+    )
+    .bind(&file.modified_at)
+    .bind(changed)
+    .bind(&item.id)
+    .execute(ingest.pool)
+    .await?;
     Ok(changed)
 }
 

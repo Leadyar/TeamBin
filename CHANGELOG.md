@@ -8,6 +8,20 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Markdown editor in the Document center (2026-12-28)
+
+- Markdown files can be edited in the app: choose "Edit" in the preview pane, the right-click
+  menu, or the document's details. The editor shows the text and the result side by side, with a
+  toolbar, list continuation, and Cmd/Ctrl+S. Notes and decisions use the same editor.
+- Every paragraph, list, and table is shown right to left or left to right by its own language,
+  also when a Persian sentence starts with an English word. Code always reads left to right.
+  Buttons switch the whole text to one direction.
+- The preview now shows the whole Markdown file, with nested lists, tables, checklists, and quotes.
+- A save changes the library copy only, never the file in the source folder. If the file changed
+  on disk in the meantime, the save is refused and your text stays in the editor.
+- A document edited in the library is no longer overwritten when its source file changes; the new
+  version is added as a separate document.
+
 ### New document picker (2026-12-28)
 
 - "Attach document" in tasks and meeting notes opens a glass window over the page. Browse the

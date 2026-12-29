@@ -1,9 +1,9 @@
 import { useEffect, useState, type ComponentProps, type MouseEvent } from "react";
-import { factLine, folderPathLabel, type LibraryLocation } from "../../lib/documents";
+import { factLine, folderPathLabel, isMarkdownFile, type LibraryLocation } from "../../lib/documents";
 import { formatBytes, formatCommandError, formatDateInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { getDocument, openDocumentFile, type DocumentDetail, type DocumentFolder } from "../../lib/tauri/documents";
-import { ExternalLinkIcon, FolderIcon, InboxIcon, Maximize2Icon, MoreVerticalIcon, XIcon } from "../shared/Icons";
+import { EditIcon, ExternalLinkIcon, FolderIcon, InboxIcon, Maximize2Icon, MoreVerticalIcon, XIcon } from "../shared/Icons";
 import { FileTypeIcon, kindLabel } from "./documentLabels";
 import { DocumentPreview } from "./DocumentPreview";
 import { DocumentUsage, type OpenableTarget } from "./DocumentUsage";
@@ -20,6 +20,7 @@ type DocumentPreviewPaneProps = {
   organize: Omit<ComponentProps<typeof OrganizeFields>, "items" | "workspaceId">;
   onNavigate: (location: LibraryLocation) => void;
   onOpenDetails: (id: string) => void;
+  onEditMarkdown: (id: string) => void;
   /** The same menu as a right-click on the document. */
   onMenu: (event: MouseEvent, detail: DocumentDetail) => void;
   onOpenTarget?: (type: OpenableTarget, id: string) => void;
@@ -36,6 +37,7 @@ export function DocumentPreviewPane({
   organize,
   onNavigate,
   onOpenDetails,
+  onEditMarkdown,
   onMenu,
   onOpenTarget,
   onClose,
@@ -109,6 +111,12 @@ export function DocumentPreviewPane({
                   <span>{t(($) => $.documents.detail.open)}</span>
                 </button>
               )
+            )}
+            {isMarkdownFile(shown) && shown.absolutePath && (
+              <button type="button" className="sx-btn is-sm" onClick={() => onEditMarkdown(shown.id)}>
+                <EditIcon size={13} />
+                <span>{t(($) => $.common.edit)}</span>
+              </button>
             )}
             <button type="button" className="sx-btn is-sm" onClick={() => onOpenDetails(shown.id)}>
               <Maximize2Icon size={13} />

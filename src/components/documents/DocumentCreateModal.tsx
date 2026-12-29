@@ -11,6 +11,7 @@ import {
 } from "../../lib/tauri/documents";
 import { Modal } from "../shared/Modal";
 import { categoryLabel } from "./documentLabels";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 export const DECISION_STATUSES: DecisionStatus[] = ["proposed", "accepted", "rejected", "superseded", "deprecated"];
 
@@ -125,15 +126,16 @@ export function DocumentCreateModal({ workspaceId, kind, categories, folderId, o
             </label>
           </>
         )}
-        <label className="field-stack">
+        <div className="field-stack">
           <span>{kind === "decision" ? t(($) => $.documents.detail.decision) : t(($) => $.documents.detail.body)}</span>
-          <textarea
-            rows={kind === "note" ? 8 : 4}
+          <MarkdownEditor
+            label={kind === "decision" ? t(($) => $.documents.detail.decision) : t(($) => $.documents.detail.body)}
             value={body}
-            onChange={(event) => setBody(event.target.value)}
-            placeholder={kind === "decision" ? t(($) => $.documents.create.decisionHint) : ""}
+            onChange={setBody}
+            placeholder={kind === "decision" ? t(($) => $.documents.create.decisionHint) : undefined}
+            breaks
           />
-        </label>
+        </div>
         {kind === "decision" && (
           <label className="field-stack">
             <span>{t(($) => $.documents.detail.consequences)}</span>

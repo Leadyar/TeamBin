@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { isMarkdownFile, isSheetFile, previewKind } from "../../lib/documents";
 import { formatCommandError } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
-import { readDocumentFile, sheetPreview, type DocumentDetail, type SheetPreview } from "../../lib/tauri/documents";
-import { FormattedDescriptionView } from "../shared/RichDescription";
+import { readDocumentFile, readMarkdown, sheetPreview, type DocumentDetail, type SheetPreview } from "../../lib/tauri/documents";
+import type { DirectionChoice } from "../../lib/textDirection";
+import { DirectionToggle } from "./DirectionToggle";
+import { MarkdownView } from "./MarkdownView";
 import { PdfFrame } from "./PdfFrame";
 
 type DocumentPreviewProps = {
@@ -43,7 +45,11 @@ export function DocumentPreview({ workspaceId, detail, compact = false }: Docume
   }, [workspaceId, detail.id, detail.absolutePath, isMedia]);
 
   if (detail.kind !== "file") {
-    return <TextDocument detail={detail} />;
+    return <TextDocument detail={detail} compact={compact} />;
+  }
+
+  if (isMarkdownFile(detail)) {
+    return <MarkdownFile workspaceId={workspaceId} detail={detail} compact={compact} />;
   }
 
   if (isSheet) {
@@ -83,9 +89,6 @@ export function DocumentPreview({ workspaceId, detail, compact = false }: Docume
   if (isMedia && detail.absolutePath && !content && !contentError) {
     return <p className="muted docs-preview-loading">{t(($) => $.documents.loading)}</p>;
   }
-  if (detail.extractedText && isMarkdownFile(detail)) {
-    return <FormattedDescriptionView className="docs-markdown" content={detail.extractedText} />;
-  }
   if (detail.extractedText) {
     return (
       <section className="docs-text-section">
@@ -104,7 +107,7 @@ export function DocumentPreview({ workspaceId, detail, compact = false }: Docume
 }
 
 /** Notes, links, and decisions: their own text, formatted. */
-function TextDocument({ detail }: { detail: DocumentDetail }) {
+function TextDocument({ detail, compact }: { detail: DocumentDetail; compact: boolean }) {
   const { t } = useI18n();
   const sections =
     detail.kind === "decision"
@@ -127,11 +130,11 @@ function TextDocument({ detail }: { detail: DocumentDetail }) {
         sections.map(([heading, text]) => (
           <section key={heading} className="docs-text-section">
             <h4>{heading}</h4>
-            <FormattedDescriptionView className="docs-markdown" content={text} />
+            <MarkdownReader text={text} compact breaks />
           </section>
         ))
       ) : detail.body ? (
-        <FormattedDescriptionView className="docs-markdown" content={detail.body} />
+        <MarkdownReader text={detail.body} compact={compact} breaks />
       ) : (
         <p className="docs-text-body muted">{t(($) => $.documents.detail.noBody)}</p>
       )}
@@ -229,6 +232,46 @@ function SheetTable({ workspaceId, documentId, fallback }: { workspaceId: string
         </div>
       )}
       {data.truncated && <p className="muted docs-sheet-note">{t(($) => $.documents.preview.sheetTruncated)}</p>}
+    </div>
+  );
+}
+
+/** The whole file from disk; the search index only holds its first part, without indentation. */
+function MarkdownFile({ workspaceId, detail, compact }: { workspaceId: string; detail: DocumentDetail; compact: boolean }) {
+  const { t } = useI18n();
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    readMarkdown(workspaceId, detail.id)
+      .then((file) => !cancelled && setText(file.text))
+      .catch((reason) => !cancelled && setError(formatCommandError(reason)));
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaceId, detail.id, detail.updatedAt]);
+
+  if (error) {
+    return (
+      <>
+        <p className="muted">{error}</p>
+        {detail.extractedText && <MarkdownReader text={detail.extractedText} compact={compact} />}
+      </>
+    );
+  }
+  if (text === null) return <p className="muted docs-preview-loading">{t(($) => $.documents.loading)}</p>;
+  if (!text.trim()) return <p className="muted">{t(($) => $.documents.detail.noBody)}</p>;
+  return <MarkdownReader text={text} compact={compact} />;
+}
+
+function MarkdownReader({ text, compact, breaks }: { text: string; compact: boolean; breaks?: boolean }) {
+  const [direction, setDirection] = useState<DirectionChoice>("auto");
+  return (
+    <div className="md-reader">
+      {!compact && <DirectionToggle value={direction} onChange={setDirection} />}
+      <MarkdownView text={text} direction={direction} breaks={breaks} />
     </div>
   );
 }

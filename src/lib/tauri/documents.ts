@@ -364,6 +364,16 @@ export function readDocumentFile(
   return invoke("documents_file_read", { input: { workspaceId, id } });
 }
 
+/** The whole text of a Markdown file. `revision` names the content on disk. */
+export function readMarkdown(workspaceId: string, id: string): Promise<{ text: string; revision: string }> {
+  return invoke("documents_markdown_read", { input: { workspaceId, id } });
+}
+
+/** Writes the library file; refused when it no longer has the content of `revision`. */
+export function saveMarkdown(workspaceId: string, id: string, text: string, revision: string): Promise<DocumentDetail> {
+  return invoke("documents_markdown_save", { input: { workspaceId, id, text, revision } });
+}
+
 /** Opens a library copy (or, without `id`, the library folder) on this computer. */
 export function openDocumentFile(workspaceId: string, id: string | null, reveal: boolean): Promise<void> {
   return invoke("documents_file_open", { input: { workspaceId, id, reveal } });

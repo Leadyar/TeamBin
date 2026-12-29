@@ -21,6 +21,7 @@ import { AgentProgressBand } from "./AgentProgressBand";
 import { DocumentCreateModal } from "./DocumentCreateModal";
 import { DocumentDetailModal } from "./DocumentDetailModal";
 import { DocumentsLibraryTab } from "./DocumentsLibraryTab";
+import { MarkdownEditorModal } from "./MarkdownEditorModal";
 import { DocumentsReviewTab } from "./DocumentsReviewTab";
 import { DocumentsCategoriesTab } from "./DocumentsCategoriesTab";
 import { DocumentsSettingsTab } from "./DocumentsSettingsTab";
@@ -71,6 +72,7 @@ export function DocumentsView({
   const [addOpen, setAddOpen] = useState(false);
   const [createKind, setCreateKind] = useState<Exclude<DocumentKind, "file"> | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editingFile, setEditingFile] = useState<{ id: string; fromDetails: boolean } | null>(null);
   const [folders, setFolders] = useState<DocumentFolder[]>([]);
   const [location, setLocation] = useState<LibraryLocation>({ type: "all" });
   // Opening a folder from elsewhere starts without the search left in the library.
@@ -495,6 +497,7 @@ export function DocumentsView({
                 initialCategoryId={shownCategory}
                 onLocationChange={setLocation}
                 onOpen={setOpenId}
+                onEditMarkdown={(id) => setEditingFile({ id, fromDetails: false })}
                 onError={setError}
                 onNotice={setFeedback}
                 onOpenTarget={onOpenTarget}
@@ -576,8 +579,24 @@ export function DocumentsView({
           documentId={openId}
           categories={settings.categories}
           agentBusy={agentBusy}
+          onEditMarkdown={(id) => {
+            setOpenId(null);
+            setEditingFile({ id, fromDetails: true });
+          }}
           onClose={() => setOpenId(null)}
           onChanged={changed}
+        />
+      )}
+
+      {editingFile && (
+        <MarkdownEditorModal
+          workspaceId={workspaceId}
+          documentId={editingFile.id}
+          onClose={() => {
+            if (editingFile.fromDetails) setOpenId(editingFile.id);
+            setEditingFile(null);
+          }}
+          onSaved={changed}
         />
       )}
     </section>

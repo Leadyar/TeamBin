@@ -5,6 +5,7 @@ use crate::application::documents::{
     self, export, scan, DocumentSearchInput, ItemCreateInput, ItemUpdateInput, LibrarySetInput,
     SourceAddInput,
 };
+use crate::error::AppError;
 use sqlx::SqlitePool;
 use std::path::Path;
 
@@ -3014,4 +3015,102 @@ async fn sync_recognizes_other_spellings_of_the_same_name() {
     assert_eq!(folder_paths(&pool, WS).await.len(), 1);
     assert_eq!(sync_counts(&sync(&pool).await), [0; 6]);
     assert!(root.join("Subjects").join(composed).join("a.txt").is_file());
+}
+
+// Markdown editing (ADR 0019)
+// ----------------------------------------------------------------------------
+
+async fn save_markdown(
+    pool: &SqlitePool,
+    id: &str,
+    text: &str,
+    revision: &str,
+) -> Result<documents::DocumentDetail, AppError> {
+    documents::markdown::save(
+        pool,
+        documents::markdown::MarkdownSaveInput {
+            workspace_id: WS.into(),
+            id: id.into(),
+            text: text.into(),
+            revision: revision.into(),
+        },
+    )
+    .await
+}
+
+#[tokio::test]
+async fn an_edited_markdown_file_is_saved_indexed_and_never_overwritten() {
+    let (pool, source, library, _agent) = setup().await;
+    write(
+        &source.0,
+        "guide.md",
+        "# Guide\r\n\r\n- one\r\n    - nested",
+    );
+    write(&source.0, "plain.txt", "not markdown");
+    run_scan(&pool).await;
+    let guide = item_by_title(&pool, "guide").await;
+    let path = library
+        .0
+        .join("Library")
+        .join(guide.library_path.as_deref().unwrap());
+
+    // The whole text, with its indentation.
+    let file = documents::markdown::read(&pool, WS, &guide.id)
+        .await
+        .unwrap();
+    assert_eq!(file.text, "# Guide\n\n- one\n    - nested");
+
+    let saved = save_markdown(&pool, &guide.id, "# راهنما\n\nzebra", &file.revision)
+        .await
+        .unwrap();
+    assert!(saved.extracted_text.unwrap().contains("zebra"));
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "# راهنما\r\n\r\nzebra"
+    );
+    // The original in the source folder is untouched.
+    assert!(std::fs::read_to_string(source.0.join("guide.md"))
+        .unwrap()
+        .contains("nested"));
+    let hits = documents::search(&pool, search_input(Some("zebra")))
+        .await
+        .unwrap();
+    assert_eq!(hits.total, 1);
+
+    // The first revision is out of date now.
+    let stale = save_markdown(&pool, &guide.id, "lost", &file.revision).await;
+    assert_eq!(
+        stale.unwrap_err().to_string(),
+        AppError::invalid("errors.invalid.documentChangedOnDisk").to_string()
+    );
+
+    // A changed source becomes a document of its own; the edit stays.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    write(&source.0, "guide.md", "# Guide, second edition");
+    let summary = run_scan(&pool).await;
+    assert_eq!((summary.added, summary.updated), (1, 0));
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "# راهنما\r\n\r\nzebra"
+    );
+
+    let plain = item_by_title(&pool, "plain").await;
+    assert!(documents::markdown::read(&pool, WS, &plain.id)
+        .await
+        .is_err());
+}
+
+#[tokio::test]
+async fn markdown_that_is_not_utf8_is_not_edited() {
+    let (pool, source, _library, _agent) = setup().await;
+    std::fs::write(source.0.join("legacy.md"), [0x23, 0x20, 0xe3, 0xe1]).unwrap();
+    run_scan(&pool).await;
+    let legacy = item_by_title(&pool, "legacy").await;
+    let error = documents::markdown::read(&pool, WS, &legacy.id)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        AppError::invalid("errors.invalid.documentNotUtf8").to_string()
+    );
 }

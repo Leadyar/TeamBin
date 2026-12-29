@@ -13,6 +13,7 @@ import {
   wrappableName,
   type LibraryFilters,
   type LibraryLocation,
+  isMarkdownFile,
 } from "../../lib/documents";
 import { DROP_TARGET_ATTR, dropTargetKey, importDestination, parseDropTarget, type DragPayload, type DropTarget } from "../../lib/documentsDrag";
 import { formatBytes, formatCommandError, isMacPlatform } from "../../lib/format";
@@ -89,6 +90,7 @@ type DocumentsLibraryTabProps = {
   initialCategoryId?: string;
   onLocationChange: (location: LibraryLocation) => void;
   onOpen: (id: string) => void;
+  onEditMarkdown: (id: string) => void;
   onError: (message: string) => void;
   onNotice: (message: string) => void;
   /** Opens a task, meeting, or person a document is linked to. */
@@ -128,6 +130,7 @@ export function DocumentsLibraryTab({
   initialCategoryId = "",
   onLocationChange,
   onOpen,
+  onEditMarkdown,
   onError,
   onNotice,
   onOpenTarget,
@@ -590,6 +593,9 @@ export function DocumentsLibraryTab({
     openMenu(event, item.title, [
       { id: "look", label: t(($) => $.documents.quickLook.open), icon: <EyeIcon size={14} />, hint: t(($) => $.documents.quickLook.key), onSelect: () => setQuickKey(item.id) },
       { id: "details", label: t(($) => $.documents.folders.details), icon: <Maximize2Icon size={14} />, hint: "↵", onSelect: () => onOpen(item.id) },
+      ...(isMarkdownFile(item) && item.libraryPath
+        ? [{ id: "edit", label: t(($) => $.common.edit), icon: <EditIcon size={14} />, onSelect: () => onEditMarkdown(item.id) }]
+        : []),
       {
         id: "reference",
         label: t(($) => $.documents.reference.copyNamed, { reference: documentRef(item.refNo) }),
@@ -1112,6 +1118,7 @@ export function DocumentsLibraryTab({
           organize={organize}
           onNavigate={navigate}
           onOpenDetails={onOpen}
+          onEditMarkdown={onEditMarkdown}
           onMenu={documentMenu}
           onOpenTarget={onOpenTarget}
           onClose={() => setSelectedId(null)}

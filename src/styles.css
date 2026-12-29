@@ -20,6 +20,7 @@
 
 /* Pickers, Editors & Syntax Highlighting */
 @import "./styles/pickers.css";
+@import "./styles/markdown.css";
 
 /* Feature Views */
 @import "./styles/today.css";

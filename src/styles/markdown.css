@@ -1,0 +1,227 @@
+/* Markdown documents: the formatted text and the editor. */
+
+.md-view {
+  color: var(--text);
+  font-size: var(--text-sm);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.md-view > :first-child {
+  margin-block-start: 0;
+}
+
+.md-view > :last-child {
+  margin-block-end: 0;
+}
+
+/* "start" follows each block's own dir attribute. */
+.md-view :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote) {
+  text-align: start;
+}
+
+.md-view :is(p, ul, ol, blockquote, .md-table, .rich-code-card) {
+  margin-block: 0 0.85em;
+}
+
+.md-view :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.4em 0.5em;
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.md-view h1 {
+  font-size: 1.6em;
+}
+
+.md-view h2 {
+  padding-block-end: 0.25em;
+  border-block-end: 1px solid var(--border);
+  font-size: 1.32em;
+}
+
+.md-view h3 {
+  font-size: 1.14em;
+}
+
+.md-view :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+.md-view :is(ul, ol) {
+  padding: 0;
+  padding-inline-start: 1.6em;
+}
+
+.md-view ul {
+  list-style: disc;
+}
+
+.md-view ol {
+  list-style: decimal;
+}
+
+.md-view li {
+  margin-block: 0.2em;
+}
+
+.md-view li > :is(ul, ol) {
+  margin-block: 0.2em 0;
+}
+
+.md-view li.is-task {
+  display: flex;
+  gap: 0.5em;
+  margin-inline-start: -1.6em;
+  list-style: none;
+}
+
+.md-view li.is-task > input {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-block-start: 0.4em;
+}
+
+.md-view li.is-task > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.md-view blockquote {
+  margin-inline: 0;
+  padding-inline: 1em;
+  border-inline-start: 3px solid var(--border-strong);
+  color: var(--muted);
+}
+
+.md-view blockquote > :last-child {
+  margin-block-end: 0;
+}
+
+.md-view hr {
+  margin-block: 1.5em;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.md-view .md-table {
+  overflow-x: auto;
+}
+
+.md-view table {
+  border-collapse: collapse;
+  font-size: 0.95em;
+}
+
+.md-view :is(th, td) {
+  min-width: 4rem;
+  padding: 0.4em 0.75em;
+  border: 1px solid var(--border);
+  overflow-wrap: normal;
+  vertical-align: top;
+}
+
+.md-view th {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.md-view .md-local-link {
+  text-decoration: underline dotted;
+}
+
+.md-reader {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.md-reader > .rich-editor-dir-buttons {
+  justify-self: end;
+}
+
+/* ---------- Editor ---------- */
+.md-editor {
+  container-type: inline-size;
+}
+
+.md-editor .rich-tb-btn {
+  justify-content: center;
+  min-width: 1.75rem;
+}
+
+.md-editor .rich-tb-btn:disabled {
+  opacity: 0.45;
+}
+
+.md-editor-panes {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+}
+
+.md-editor .rich-textarea {
+  min-height: 14rem;
+}
+
+.md-editor-preview {
+  min-width: 0;
+  min-height: 14rem;
+  padding: 0.75rem 0.95rem;
+  overflow-y: auto;
+}
+
+.md-editor.is-split .md-editor-panes {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.md-editor.is-split .md-editor-preview {
+  border-inline-start: 1px solid var(--border);
+}
+
+@container (max-width: 40rem) {
+  .md-editor.is-split .md-editor-panes {
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .md-editor.is-split .md-editor-preview {
+    border-block-start: 1px solid var(--border);
+    border-inline-start: 0;
+  }
+}
+
+:root .modal-card.docs-modal.docs-md-modal {
+  width: min(78rem, 96vw);
+  height: min(56rem, 92vh);
+}
+
+:root .docs-modal.docs-md-modal > .modal-body {
+  flex: 1;
+  overflow: hidden;
+}
+
+.docs-md-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.docs-md-body > .md-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The panes scroll on their own; the window stays. */
+.docs-md-body .rich-textarea,
+.docs-md-body .md-editor-preview {
+  height: 100%;
+  min-height: 0;
+  resize: none;
+}
+
+.docs-md-status {
+  margin-inline-end: auto;
+}
