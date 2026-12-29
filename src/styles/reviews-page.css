@@ -93,12 +93,6 @@
   font-weight: var(--weight-semibold);
 }
 
-:root .reviews-stage .rv-group-head p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 :root .reviews-stage .rv-group-count {
   color: var(--muted);
   font-weight: var(--weight-regular);

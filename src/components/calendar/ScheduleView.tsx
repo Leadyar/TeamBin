@@ -3,7 +3,7 @@ import { type QuickCreatedTask, type TaskInstance, type TaskTemplate } from "../
 import { syncCalendarConnection, type CalendarConnection, type CalendarEvent } from "../../lib/tauri/calendars";
 import { type TaskJiraLink } from "../../lib/tauri/jira";
 import { listHolidays } from "../../lib/tauri/availability";
-import { dateKeyInTimezone, formatCommandError } from "../../lib/format";
+import { dateKeyInTimezone, formatCommandError, formatInWorkspaceTimezone } from "../../lib/format";
 import { compareTasksByPriority } from "../../lib/taskOrder";
 import {
   calculateTasksSyncProgress,
@@ -20,12 +20,14 @@ import {
 } from "./CalendarView";
 import { CalendarEventDrawer } from "./CalendarEventDrawer";
 import { taskPlannedDateKey } from "../../lib/taskDate";
-import { AlertCircleIcon, CalendarCheckIcon, CheckCircleIcon, ChevronLeftIcon, ChevronRightIcon, FilterIcon, JiraIcon, RefreshIcon, XIcon } from "../shared/Icons";
+import { AlertCircleIcon, CalendarCheckIcon, CheckCircleIcon, FilterIcon, XIcon } from "../shared/Icons";
+import { MonthPager } from "../shared/MonthPager";
+import { SyncButtons, type SyncSource } from "../shared/SyncButtons";
+import { buildCalendarSyncTooltip } from "../../lib/timeline";
 import { intlLocale, useI18n } from "../../lib/i18n";
 
 type ScheduleViewProps = {
   workspaceId: string;
-  workspaceName: string;
   workspaceTimezone: string;
   workspaceColor?: string;
   todayKey: string;
@@ -51,7 +53,6 @@ type ScheduleViewProps = {
 
 export function ScheduleView({
   workspaceId,
-  workspaceName,
   workspaceTimezone,
   workspaceColor,
   todayKey,
@@ -74,7 +75,7 @@ export function ScheduleView({
   onSyncLinkedJiraTasks,
   isSyncingLinkedJira = false,
 }: ScheduleViewProps) {
-  const { locale, dir, calendarSystem, t } = useI18n();
+  const { locale, calendarSystem, t } = useI18n();
   const [showMeetings, setShowMeetings] = useState(true);
   const [showNonWorkingDays, setShowNonWorkingDays] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -186,14 +187,6 @@ export function ScheduleView({
   const isViewingTodayMonth =
     monthCursor.year === todayMonth.year && monthCursor.month === todayMonth.month;
 
-  function handlePrevNav() {
-    setMonthCursor((current) => stepCalendarMonth(current.year, current.month, -1));
-  }
-
-  function handleNextNav() {
-    setMonthCursor((current) => stepCalendarMonth(current.year, current.month, 1));
-  }
-
   async function handleSyncAll() {
     const remote = calendarConnections.filter(
       (connection) =>
@@ -232,94 +225,80 @@ export function ScheduleView({
     }
   }
 
+  const todaySummary = [
+    todayMeetings > 0 && t(($) => $.schedule.todayMeetings, { count: todayMeetings }),
+    todayTasks > 0 && t(($) => $.schedule.todayOpenTasks, { count: todayTasks }),
+  ].filter(Boolean);
+  const lastCalendarSync = activeConnections.reduce<string | null>(
+    (latest, { lastSyncedAt }) => (lastSyncedAt && (!latest || lastSyncedAt > latest) ? lastSyncedAt : latest),
+    null,
+  );
+  const lastTasksSyncMs = getLastTasksSyncTime();
+  const lastTasksSync = lastTasksSyncMs ? new Date(lastTasksSyncMs).toISOString() : null;
+  const jiraPausedError = getTasksAutoSyncPausedError();
+  const syncSources: SyncSource[] = [];
+  if (hasRemoteConnections) {
+    syncSources.push({
+      kind: "calendar",
+      lastSyncedAt: lastCalendarSync,
+      syncing: syncingAll,
+      error: false,
+      overdue: isAnyConnectionOverdue,
+      tooltip: buildCalendarSyncTooltip(
+        activeConnections,
+        workspaceTimezone,
+        locale,
+        calendarSystem,
+        t(($) => $.schedule.neverSynced),
+      ),
+      onSync: () => void handleSyncAll(),
+    });
+  }
+  if (jiraLinks.length > 0 && onSyncLinkedJiraTasks) {
+    syncSources.push({
+      kind: "jira",
+      lastSyncedAt: lastTasksSync,
+      syncing: isSyncingLinkedJira,
+      error: Boolean(jiraPausedError),
+      overdue: isTasksSyncOverdue,
+      tooltip:
+        jiraPausedError ||
+        (lastTasksSync
+          ? `${t(($) => $.schedule.lastSyncedLabel)}: ${formatInWorkspaceTimezone(lastTasksSync, workspaceTimezone, locale, calendarSystem)}`
+          : t(($) => $.schedule.neverSynced)),
+      onSync: () => void onSyncLinkedJiraTasks(),
+    });
+  }
+
   return (
     <section className="daily-stage task-board-stage schedule-stage" aria-labelledby="schedule-view-title">
       <header className="task-board-header">
         <div className="task-board-heading">
-          <p className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            <span className="task-board-eyebrow-sep" aria-hidden="true">·</span>
-            <span className="task-board-workspace-name">{workspaceName}</span>
-          </p>
-          <div className="task-board-title-row">
-            <h1 id="schedule-view-title">
-              {formatCalendarMonthHeading(monthCursor.year, monthCursor.month, calendarSystem, locale)}
-            </h1>
-          </div>
-          <p className="task-board-subtitle">
-            {[
-              t(($) => $.common.today),
-              t(($) => $.schedule.todayMeetings, { count: todayMeetings }),
-              t(($) => $.schedule.todayOpenTasks, { count: todayTasks }),
-            ].join(" · ")}
-          </p>
+          <h1 id="schedule-view-title">{t(($) => $.nav.calendar)}</h1>
+          {todaySummary.length > 0 && (
+            <p className="task-board-subtitle">{[t(($) => $.common.today), ...todaySummary].join(" · ")}</p>
+          )}
         </div>
-
-        <div className="schedule-month-nav" role="group" aria-label={t(($) => $.schedule.monthNavLabel)}>
-          <button
-            type="button"
-            className="task-board-icon-btn"
-            aria-label={t(($) => $.calendar.prevAria)}
-            title={t(($) => $.calendar.prevAria)}
-            onClick={handlePrevNav}
-          >
-            {dir === "rtl" ? <ChevronRightIcon size={16} /> : <ChevronLeftIcon size={16} />}
-          </button>
-          <button
-            type="button"
-            className="schedule-today-btn"
-            disabled={isViewingTodayMonth}
-            onClick={() => setMonthCursor(todayMonth)}
-          >
-            {t(($) => $.common.today)}
-          </button>
-          <button
-            type="button"
-            className="task-board-icon-btn"
-            aria-label={t(($) => $.calendar.nextAria)}
-            title={t(($) => $.calendar.nextAria)}
-            onClick={handleNextNav}
-          >
-            {dir === "rtl" ? <ChevronLeftIcon size={16} /> : <ChevronRightIcon size={16} />}
-          </button>
-        </div>
+        <SyncButtons sources={syncSources} />
       </header>
 
       <div className="today-board-card has-notch schedule-card">
         <div className="task-board-toolbar">
+          <div className="schedule-month-nav">
+            <MonthPager
+              label={formatCalendarMonthHeading(monthCursor.year, monthCursor.month, calendarSystem, locale)}
+              onStep={(delta) => setMonthCursor((current) => stepCalendarMonth(current.year, current.month, delta))}
+            />
+            {!isViewingTodayMonth && (
+              <button type="button" className="schedule-today-btn" onClick={() => setMonthCursor(todayMonth)}>
+                {t(($) => $.common.today)}
+              </button>
+            )}
+          </div>
           <div className="task-board-list-actions">
-            {hasRemoteConnections && (
-              <button
-                type="button"
-                className="task-board-icon-btn"
-                disabled={syncingAll}
-                onClick={() => void handleSyncAll()}
-                aria-label={t(($) => $.schedule.refreshEventsBtn)}
-                title={isAnyConnectionOverdue ? t(($) => $.schedule.syncOverdueBtnTooltip) : t(($) => $.schedule.refreshEventsBtn)}
-              >
-                <RefreshIcon size={16} className={syncingAll ? "spin" : ""} />
-                {isAnyConnectionOverdue && !syncingAll && <span className="filter-dot is-warning" aria-hidden="true" />}
-              </button>
-            )}
-            {jiraLinks.length > 0 && onSyncLinkedJiraTasks && (
-              <button
-                type="button"
-                className="task-board-icon-btn"
-                disabled={isSyncingLinkedJira}
-                onClick={() => void onSyncLinkedJiraTasks()}
-                aria-label={t(($) => $.integrations.syncLinkedTasksShortBtn)}
-                title={t(($) => $.integrations.syncLinkedTasksTooltip)}
-              >
-                <JiraIcon size={16} className={isSyncingLinkedJira ? "spin" : ""} />
-                {isTasksSyncOverdue && !isSyncingLinkedJira && (
-                  <span className="filter-dot is-warning" aria-hidden="true" />
-                )}
-              </button>
-            )}
             <button
               type="button"
-              className={`task-board-icon-btn ${filtersOpen || hasActiveOptions ? "active" : ""}`}
+              className={`task-board-icon-btn ${filtersOpen ? "active" : ""}`}
               aria-expanded={filtersOpen}
               aria-controls="schedule-options"
               aria-label={t(($) => $.schedule.calendarOptionsLabel)}
@@ -341,7 +320,7 @@ export function ScheduleView({
           </div>
         </div>
 
-        {(filtersOpen || hasActiveOptions) && (
+        {filtersOpen && (
           <div id="schedule-options" className="task-board-filter-drawer schedule-options">
             <label className="schedule-option" title={t(($) => $.schedule.showNonWorkingDaysHint)}>
               <input

@@ -899,7 +899,6 @@ export default function App() {
             {activeScreen === "schedule" && (
               <ScheduleView
                 workspaceId={activeWorkspace!.id}
-                workspaceName={activeWorkspace!.name}
                 workspaceTimezone={workspaceTimezone}
                 workspaceColor={activeWorkspace?.color}
                 todayKey={todayKey}
@@ -945,7 +944,6 @@ export default function App() {
               <FollowUpsView
                 key={activeWorkspace.id}
                 workspaceId={activeWorkspace.id}
-                workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
                 people={people}
                 teams={teams}
@@ -969,7 +967,6 @@ export default function App() {
               <TaskReviewView
                 key={activeWorkspace.id}
                 workspaceId={activeWorkspace.id}
-                workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
                 todayKey={todayKey}
                 tasks={tasks}
@@ -998,7 +995,6 @@ export default function App() {
             {activeScreen === "inbox" && activeWorkspace && (
               <MailView
                 workspaceId={activeWorkspace.id}
-                workspaceName={activeWorkspace.name}
                 workspaceTimezone={workspaceTimezone}
                 onOpenCalendarSettings={() => setActiveScreen("calendars")}
               />

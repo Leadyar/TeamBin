@@ -165,7 +165,7 @@ export function CalendarCell({
                 <span className="calendar-meeting-icon" aria-hidden="true">
                   {ev.meetingUrl ? <VideoIcon size={11} /> : <ClockIcon size={11} />}
                 </span>
-                <span className="calendar-meeting-time">{timeLabel}</span>
+                <span className="calendar-meeting-time" dir={ev.allDay ? undefined : "ltr"}>{timeLabel}</span>
               </span>
               <bdi className="calendar-pill-title calendar-meeting-title" dir="auto">
                 {ev.title}

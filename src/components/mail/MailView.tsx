@@ -1,3 +1,4 @@
+import { SyncButtons } from "../shared/SyncButtons";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   getMailAttachmentData,
@@ -41,7 +42,6 @@ import {
   InboxIcon,
   MailIcon,
   PaperclipIcon,
-  RefreshIcon,
   SearchIcon,
   XIcon,
 } from "../shared";
@@ -55,7 +55,6 @@ const AUTO_REFRESH_MS = 5 * 60 * 1000;
 
 export function MailView({
   workspaceId,
-  workspaceName,
   workspaceTimezone,
   onOpenCalendarSettings,
 }: {
@@ -225,79 +224,51 @@ export function MailView({
           ? t(($) => $.mail.groupUndated)
           : formatDayHeading(group.key, locale, calendarSystem);
 
-  const summary = !accountId
-    ? t(($) => $.mail.subtitle)
-    : inbox
-      ? [
-          unreadCount > 0 ? t(($) => $.mail.summaryUnread, { count: unreadCount }) : t(($) => $.mail.summaryAllRead),
-          t(($) => $.mail.summaryTotal, { count: messages.length }),
-          account?.name,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : t(($) => $.mail.loading);
-
-  const refreshLabel = loading
-    ? t(($) => $.mail.refreshing)
-    : updatedAt
-      ? t(($) => $.mail.updatedAt, {
-          time: formatTimeInTimezone(updatedAt, workspaceTimezone, locale),
-        })
-      : t(($) => $.mail.refresh);
-
   const noAccount = accounts !== null && accounts.length === 0;
 
   return (
     <section className="daily-stage task-board-stage mail-stage" aria-labelledby="mail-heading">
       <header className="task-board-header">
         <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            {workspaceName && (
-              <>
-                <span className="task-board-eyebrow-separator" aria-hidden="true">
-                  ·
-                </span>
-                <span className="task-board-workspace-name">{workspaceName}</span>
-              </>
-            )}
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="mail-heading">{t(($) => $.mail.title)}</h1>
-          </div>
-          <p className="task-board-subtitle">{summary}</p>
+          <h1 id="mail-heading">{t(($) => $.mail.title)}</h1>
+          {accounts?.length === 1 && <p className="task-board-subtitle">{accounts[0].name}</p>}
         </div>
 
         {!noAccount && (
-          <div className="task-board-header-end">
-            <div className="task-board-actions">
-              {accounts && accounts.length > 1 && (
-                <select
-                  className="quiet-select mail-account-select"
-                  aria-label={t(($) => $.mail.accountLabel)}
-                  value={accountId ?? ""}
-                  onChange={(e) => setAccountId(e.target.value)}
-                >
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <button
-                type="button"
-                className={`today-timeline-sync-pill mail-refresh-pill ${loading ? "is-syncing" : ""}`}
-                disabled={loading || !accountId}
-                aria-label={t(($) => $.mail.refresh)}
-                data-tooltip={t(($) => $.mail.refreshHint)}
-                onClick={() => void loadInbox()}
+          <div className="mail-header-actions">
+            {accounts && accounts.length > 1 && (
+              <select
+                className="quiet-select mail-account-select"
+                aria-label={t(($) => $.mail.accountLabel)}
+                value={accountId ?? ""}
+                onChange={(e) => setAccountId(e.target.value)}
               >
-                <RefreshIcon size={13} className={loading ? "spin" : undefined} />
-                <span className="tabular-nums">{refreshLabel}</span>
-              </button>
-            </div>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <SyncButtons
+              sources={[
+                {
+                  kind: "mail",
+                  lastSyncedAt: updatedAt,
+                  syncing: loading || !accountId,
+                  error: false,
+                  overdue: Boolean(error),
+                  tooltip: [
+                    updatedAt &&
+                      t(($) => $.mail.updatedAt, { time: formatTimeInTimezone(updatedAt, workspaceTimezone, locale) }),
+                    t(($) => $.mail.refreshHint),
+                  ]
+                    .filter(Boolean)
+                    .join("\n"),
+                  onSync: () => void loadInbox(),
+                },
+              ]}
+            />
           </div>
         )}
       </header>
@@ -316,8 +287,11 @@ export function MailView({
           </span>
           <h2>{t(($) => $.mail.noAccountTitle)}</h2>
           <p>{t(($) => $.mail.noAccount)}</p>
-          <button type="button" className="task-board-create-btn" onClick={onOpenCalendarSettings}>
-            {t(($) => $.mail.connectAccount)}
+          <button type="button" className="btn-cta" onClick={onOpenCalendarSettings}>
+            <span className="btn-cta-icon" aria-hidden="true">
+              <MailIcon size={16} />
+            </span>
+            <span className="btn-cta-label">{t(($) => $.mail.connectAccount)}</span>
           </button>
         </div>
       ) : (

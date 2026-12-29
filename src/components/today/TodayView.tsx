@@ -42,7 +42,7 @@ import { CreateTaskModal } from "../tasks/CreateTaskModal";
 import { TodayMeetingsTimeline } from "./TodayMeetingsTimeline";
 import { TodayHero } from "./TodayHero";
 import { TodayLeadBrief } from "./TodayLeadBrief";
-import { TodaySyncButtons } from "./TodaySyncButtons";
+import { SyncButtons } from "../shared/SyncButtons";
 import type { FollowUpStats } from "../../lib/followups";
 import type { ScreenId } from "../shared";
 import { useCalendarSync } from "./useCalendarSync";
@@ -644,7 +644,7 @@ export function TodayView({
         now={now}
         onSelectEvent={(event) => setSelectedMeetingId(event.id)}
         actions={
-          <TodaySyncButtons
+          <SyncButtons
             sources={[
               ...(hasActiveCalendarConnections
                 ? [

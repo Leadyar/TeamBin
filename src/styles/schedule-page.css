@@ -5,45 +5,34 @@
  * sits flush inside the board card. Day cells keep their today.css content.
  */
 
-/* ---------- Header: month pager on the end side ---------- */
-:root .schedule-stage .task-board-header {
-  align-items: flex-end;
-}
-
+/* ---------- Header and month pager ---------- */
+/* The pager stands where the tabs of the other board pages are */
 :root .schedule-stage .schedule-month-nav {
-  display: inline-flex;
-  flex: none;
+  display: flex;
   align-items: center;
-  gap: var(--space-1);
+  align-self: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: var(--bar-gap);
 }
 
 :root .schedule-stage .schedule-today-btn {
-  height: 2rem;
+  height: var(--control-h);
   padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text-strong);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--accent);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
   cursor: pointer;
 }
 
-:root .schedule-stage .schedule-today-btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-}
-
-:root .schedule-stage .schedule-today-btn:disabled {
-  color: var(--muted);
-  cursor: default;
-  opacity: 0.6;
+:root .schedule-stage .schedule-today-btn:hover {
+  background: var(--accent-soft);
 }
 
 /* ---------- Toolbar extras ---------- */
-:root .schedule-stage .filter-dot.is-warning {
-  background: var(--warning, var(--danger));
-}
-
 :root .schedule-stage .schedule-options {
   display: flex;
   flex-wrap: wrap;
@@ -121,7 +110,6 @@
 
 :root .schedule-stage .calendar-weekdays {
   margin-bottom: 0;
-  border-bottom: 1px solid var(--hairline);
 }
 
 :root .schedule-stage .calendar-weekday {
@@ -136,25 +124,32 @@
   text-transform: uppercase;
 }
 
+/* One frame around the month. Its own colour fills the days before the first
+   and after the last, and the outlines of the days share the 1px gap. */
 :root .schedule-stage .calendar-weekdays + .calendar-grid {
-  border-inline-start: 1px solid var(--hairline);
+  /* Opaque, so two outlines on one gap are not darker than the frame */
+  --month-line: color-mix(in srgb, var(--text-strong) 10%, var(--surface));
+
+  gap: 1px;
+  overflow: clip;
+  border: 1px solid var(--month-line);
+  border-radius: calc(var(--panel-radius) - var(--bar-gap));
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
 }
 
 :root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell {
   min-height: 7.25rem;
+  padding: var(--space-2);
   border: 0;
-  border-inline-end: 1px solid var(--hairline);
-  border-bottom: 1px solid var(--hairline);
   border-radius: 0;
+  outline: 1px solid var(--month-line);
   background: var(--surface);
-}
-
-:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell:hover:not(.calendar-cell-empty) {
-  background: var(--row-hover-bg);
+  transition: background var(--transition-fast);
 }
 
 :root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-empty {
-  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  outline: 0;
+  background: transparent;
 }
 
 :root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-non-working {
@@ -167,10 +162,27 @@
 
 :root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell-today {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
 }
 
-/* ---------- Legend: a quiet key under the grid ---------- */
+:root .schedule-stage .calendar-weekdays + .calendar-grid .calendar-cell:hover:not(.calendar-cell-empty, .calendar-cell-today, .calendar-cell-holiday) {
+  background: var(--row-hover-bg);
+}
+
+:root .schedule-stage .calendar-day-btn {
+  min-width: 1.75rem;
+  height: 1.75rem;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+:root .schedule-stage .calendar-cell-today .calendar-day-btn {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+/* ---------- Legend: a quiet key under the narrow grid ---------- */
 :root .schedule-stage .calendar-legend-bar {
   justify-content: flex-start;
   gap: var(--space-4);
@@ -187,10 +199,6 @@
 }
 
 @media (max-width: 720px) {
-  :root .schedule-stage .task-board-header {
-    align-items: flex-start;
-  }
-
   :root .schedule-stage .schedule-body {
     padding: var(--space-3);
   }
@@ -208,8 +216,18 @@
     border-top: 1px solid var(--hairline);
   }
 
-  :root .schedule-stage .schedule-month-nav {
-    align-self: flex-end;
+  /* The day below the grid has its own Today button here */
+  :root .schedule-stage .schedule-today-btn {
+    display: none;
+  }
+
+  :root .schedule-stage .month-pager-label {
+    min-width: 7.5rem;
+    padding-inline: var(--space-2);
+  }
+
+  :root .schedule-stage .month-pager-btn {
+    width: 2.25rem;
   }
 }
 

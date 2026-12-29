@@ -130,7 +130,7 @@ describe("TodayView", () => {
     expect(hero.querySelectorAll(".today-hero-meeting")).toHaveLength(1);
     expect(hero.querySelector(".today-hero-meeting")!.textContent).toContain("Daily Engineering Sync");
     expect(hero.querySelector(".day-ribbon")!.getAttribute("dir")).toBe("ltr");
-    expect([...hero.querySelectorAll(".today-hero-sync-btn")].map((node) => node.getAttribute("aria-label")!.split("\n")[0])).toEqual([
+    expect([...hero.querySelectorAll(".source-sync-btn")].map((node) => node.getAttribute("aria-label")!.split("\n")[0])).toEqual([
       "Sync calendar",
     ]);
   });

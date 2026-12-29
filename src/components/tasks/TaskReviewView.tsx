@@ -72,7 +72,6 @@ export interface TaskReviewViewProps {
 
 export function TaskReviewView({
   workspaceId,
-  workspaceName,
   workspaceTimezone,
   todayKey,
   tasks,
@@ -474,35 +473,28 @@ export function TaskReviewView({
     setOpenOrder([task.id]);
   }
 
+  const stageHint = (stage: (typeof groups)[number]["stage"]) =>
+    stage === "ready_for_deploy"
+      ? t(($) => $.reviewsHub.readyHint)
+      : stage === "ready_for_qa"
+        ? t(($) => $.reviewsHub.qaHint)
+        : t(($) => $.reviewsHub.progressHint);
+
   return (
     <section className="daily-stage task-board-stage reviews-stage" aria-labelledby="reviews-heading">
       <header className="task-board-header">
         <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            {workspaceName && (
-              <>
-                <span className="task-board-eyebrow-separator" aria-hidden="true">
-                  ·
-                </span>
-                <span className="task-board-workspace-name">{workspaceName}</span>
-              </>
-            )}
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="reviews-heading">{t(($) => $.nav.reviews)}</h1>
-          </div>
-          <p className="task-board-subtitle">
-            {stats.readyToReview > 0
-              ? t(($) => $.reviewsHub.decide, { count: stats.readyToReview })
-              : t(($) => $.reviewsHub.decideNone)}
-            {lateTasks.length > 0 && (
-              <button type="button" className="rv-late" onClick={showLateTask}>
-                {t(($) => $.reviewsHub.lateUnfinished, { count: lateTasks.length })}
-              </button>
-            )}
-          </p>
+          <h1 id="reviews-heading">{t(($) => $.nav.reviews)}</h1>
+          {(stats.readyToReview > 0 || lateTasks.length > 0) && (
+            <p className="task-board-subtitle">
+              {stats.readyToReview > 0 && t(($) => $.reviewsHub.decide, { count: stats.readyToReview })}
+              {lateTasks.length > 0 && (
+                <button type="button" className="rv-late" onClick={showLateTask}>
+                  {t(($) => $.reviewsHub.lateUnfinished, { count: lateTasks.length })}
+                </button>
+              )}
+            </p>
+          )}
         </div>
       </header>
 
@@ -662,19 +654,10 @@ export function TaskReviewView({
             groups.map((group) => (
               <div key={group.stage} className={`rv-group is-${group.stage}`}>
                 <header className="rv-group-head">
-                  <h2>
+                  <h2 title={activeTab === "unverified" ? stageHint(group.stage) : undefined}>
                     {t(($) => $.badges.execution[group.stage])}{" "}
                     <span className="rv-group-count">{numFmt.format(group.items.length)}</span>
                   </h2>
-                  {activeTab === "unverified" && (
-                    <p>
-                      {group.stage === "ready_for_deploy"
-                        ? t(($) => $.reviewsHub.readyHint)
-                        : group.stage === "ready_for_qa"
-                          ? t(($) => $.reviewsHub.qaHint)
-                          : t(($) => $.reviewsHub.progressHint)}
-                    </p>
-                  )}
                 </header>
                 <ul className="rv-list">
                   {group.items.map((task) => {

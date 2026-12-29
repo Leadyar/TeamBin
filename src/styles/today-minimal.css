@@ -1660,6 +1660,23 @@
   border-radius: var(--radius-full);
 }
 
+/* Title, then the sync buttons: one row at every width */
+:root .daily-stage.task-board-stage .task-board-header:has(.source-sync) {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+/* On the canvas the sync buttons need the edge of the other round buttons */
+:root .task-board-header .source-sync-btn {
+  background: var(--panel-bg);
+  box-shadow: 0 0 0 1px var(--panel-border);
+}
+
+:root .daily-stage.task-board-stage .task-board-subtitle.is-late {
+  color: var(--danger-text);
+}
+
 /* An open menu of the notch lies over the content of the card */
 :root .daily-stage.task-board-stage .has-notch .task-board-list-actions:has([aria-haspopup][aria-expanded="true"]) {
   z-index: 20;

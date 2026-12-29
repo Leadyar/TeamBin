@@ -72,7 +72,6 @@ export interface FollowUpsViewProps {
 
 export function FollowUpsView({
   workspaceId,
-  workspaceName,
   workspaceTimezone,
   people,
   teams,
@@ -516,12 +515,6 @@ export function FollowUpsView({
     </div>
   );
 
-  const summary = t(($) => $.followupsHub.summary, {
-    actions: numFmt.format(stats.activeActions),
-    blockers: numFmt.format(stats.openBlockers),
-    overdue: numFmt.format(stats.overdueActions),
-  });
-
   return (
     <section
       className="daily-stage task-board-stage followups-stage"
@@ -529,22 +522,13 @@ export function FollowUpsView({
     >
       <header className="task-board-header">
         <div className="task-board-heading">
-          <div className="task-board-eyebrow">
-            <span className="task-board-workspace-dot" aria-hidden="true" />
-            <span>{t(($) => $.nav.workspaceEyebrow)}</span>
-            {workspaceName && (
-              <>
-                <span className="task-board-eyebrow-separator" aria-hidden="true">
-                  ·
-                </span>
-                <span className="task-board-workspace-name">{workspaceName}</span>
-              </>
-            )}
-          </div>
-          <div className="task-board-title-row">
-            <h1 id="followups-heading">{t(($) => $.followupsHub.title)}</h1>
-          </div>
-          <p className="task-board-subtitle">{loaded ? summary : t(($) => $.followupsHub.subtitle)}</p>
+          <h1 id="followups-heading">{t(($) => $.followupsHub.title)}</h1>
+          {/* The tabs count the rest; only what is late needs a line of its own. */}
+          {loaded && stats.overdueActions > 0 && (
+            <p className="task-board-subtitle is-late">
+              {t(($) => $.today.leadBrief.overdueFollowUps, { count: stats.overdueActions })}
+            </p>
+          )}
         </div>
       </header>
 

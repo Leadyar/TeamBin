@@ -444,6 +444,10 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
   (Today, Follow-ups, Review, Archive, Documents, Jira, Calendar) in a notch at
   the top end corner of its card, main action first. `--bar-gap` is the only gap
   in that header.
+- **Sync:** `SyncButtons` has one button for each source. The last sync time is in
+  the tooltip; only a sync that needs attention has a mark.
+- **Month pager:** `MonthPager` is one pill with the month between its previous and
+  next buttons.
 - **Nested corners:** outer radius = inner radius + gap (18px + 8px).
   `--panel-radius` holds the result; use it for the cards of a page.
 - **Glass:** use `--glass`, `--glass-filter` and `--glass-edge` for floating chrome

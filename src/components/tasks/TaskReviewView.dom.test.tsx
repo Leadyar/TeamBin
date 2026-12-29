@@ -394,7 +394,7 @@ describe("the open task", () => {
   it("is none while no work is finished", async () => {
     await open();
     expect(openTitles()).toEqual([]);
-    expect(document.body.textContent).toContain("No finished task waits for your decision.");
+    expect(document.querySelector(".task-board-subtitle")).toBeNull();
   });
 
   it("gives way to the next task after a verdict, and comes back with Undo", async () => {

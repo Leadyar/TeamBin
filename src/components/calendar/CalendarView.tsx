@@ -469,10 +469,13 @@ export function CalendarView({
         </>
       )}
 
-      <CalendarLegend
-        primaryMeetingColor={primaryMeetingColor}
-        activeCalendarColors={activeCalendarColors}
-      />
+      {/* The chips of the wide grid say what they are; the dots of the narrow one do not. */}
+      {(isMobile || !embedded) && (
+        <CalendarLegend
+          primaryMeetingColor={primaryMeetingColor}
+          activeCalendarColors={activeCalendarColors}
+        />
+      )}
     </>
   );
 

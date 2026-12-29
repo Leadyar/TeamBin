@@ -8,6 +8,22 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Quieter Follow-ups, Review and Inbox (2026-12-30)
+
+- These pages no longer repeat the workspace name or show empty counts under the title.
+  Follow-ups shows only what is overdue, and Review only what waits for a decision.
+- The hint of each Review group is in the tooltip of its heading.
+- Inbox has the same refresh button as the other sync buttons, and the same tabs. The time of
+  the last check is in the tooltip.
+
+### Quieter Calendar page (2026-12-30)
+
+- The month is now between its previous and next buttons, in one pill. Today shows beside it
+  only when another month is open.
+- Calendar and Jira have the same separate sync buttons as Today.
+- The month has one rounded frame, and today has a filled number. The key at the bottom shows
+  only on narrow screens, where days have dots.
+
 ### Quieter day banner on Today (2026-12-30)
 
 - The banner shows the date and one meeting: the current one, or else the next one. The
