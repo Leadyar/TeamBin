@@ -1,3 +1,4 @@
+import { FileSelectButton } from "../shared/FileSelectButton";
 import { useState, useEffect, type CSSProperties, type FormEvent, type ChangeEvent } from "react";
 import type { Person, Team } from "../../lib/tauri";
 import { useI18n } from "../../lib/i18n";
@@ -12,7 +13,7 @@ export interface PersonModalProps {
   isSubmitting: boolean;
   avatarUrlInput: string;
   onAvatarUrlChange: (url: string) => void;
-  onAvatarFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+  onAvatarFileUpload: (file: File) => void;
   onClose: () => void;
   onSubmit: (data: {
     firstName: string;
@@ -128,11 +129,10 @@ export function PersonModal({
           </span>
           <div className="person-modal-photo-controls">
             <div className="person-modal-photo-actions">
-              <label className="sx-btn is-sm">
+              <FileSelectButton className="sx-btn is-sm" accept="image/*" onFiles={([file]) => onAvatarFileUpload(file)}>
                 <UploadIcon size={13} />
                 <span>{t(($) => $.team.chooseFileBtn)}</span>
-                <input type="file" accept="image/*" onChange={onAvatarFileUpload} hidden />
-              </label>
+              </FileSelectButton>
               {avatarUrlInput && (
                 <button type="button" className="sx-btn is-sm is-ghost" onClick={() => onAvatarUrlChange("")}>
                   {t(($) => $.team.removePhotoBtn)}

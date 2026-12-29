@@ -73,9 +73,6 @@
       "setupText": "Recordings are saved as documents, so TeamBin needs a library folder. Choose one, then click the microphone again.",
       "setupAction": "Open file manager settings",
       "unavailableText": "TeamBin cannot open {{path}}. Connect the drive or choose another folder, then try again.",
-      "noFoldersTitle": "Create a folder first",
-      "noFoldersText": "The file manager has no folder yet. Create one for your recordings, then click the microphone again.",
-      "openFileManager": "Open file manager",
       "folderTitle": "Choose a folder for recordings",
       "folderText": "New recordings are saved there. You can change it at any time.",
       "folderAction": "Choose folder",
@@ -3429,7 +3426,6 @@
       "moveHere": "Move here",
       "noFolder": "No folder (by category)",
       "noFolders": "No folders",
-      "filterFolders": "Filter folders",
       "current": "current",
       "selected_one": "{{count, number}} selected",
       "selected_other": "{{count, number}} selected",
@@ -3446,6 +3442,10 @@
       "unfiled": "Not in a folder"
     },
     "picker": {
+      "addFolder": "Create",
+      "folderPlaceholder": "Search folders",
+      "folderHint": "Open a folder to choose it",
+      "noSubfolders": "No folders inside. You can still choose this folder.",
       "title": "Attach from Document center",
       "placeholder": "Search documents and folders",
       "hint": "Select documents or folders",

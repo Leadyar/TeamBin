@@ -1,3 +1,4 @@
+import { FileSelectButton } from "../shared/FileSelectButton";
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { CameraIcon, QrCodeIcon, RefreshIcon, SettingsIcon, XIcon } from "../shared";
@@ -72,8 +73,6 @@ export function SyncQrScannerModal({ onScan, onClose }: SyncQrScannerModalProps)
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const cameraCaptureInputRef = useRef<HTMLInputElement | null>(null);
-  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const scannedRef = useRef(false);
   const onScanRef = useRef(onScan);
@@ -192,10 +191,7 @@ export function SyncQrScannerModal({ onScan, onClose }: SyncQrScannerModalProps)
     };
   }, [retryToken]);
 
-  async function handlePhotoSelected(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  async function handlePhotoSelected(file: File) {
     setPhotoError(null);
 
     try {
@@ -317,21 +313,6 @@ export function SyncQrScannerModal({ onScan, onClose }: SyncQrScannerModalProps)
             </p>
           )}
 
-          <input
-            ref={cameraCaptureInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            style={{ display: "none" }}
-            onChange={(e) => void handlePhotoSelected(e)}
-          />
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept="image/*"
-            style={{ display: "none" }}
-            onChange={(e) => void handlePhotoSelected(e)}
-          />
         </div>
 
         <div className="sync-modal-footer sync-qr-footer">
@@ -357,22 +338,14 @@ export function SyncQrScannerModal({ onScan, onClose }: SyncQrScannerModalProps)
                 <span>{t(($) => $.sync.appSettings)}</span>
               </button>
             )}
-          <button
-            type="button"
-            className="secondary-btn"
-            onClick={() => cameraCaptureInputRef.current?.click()}
-          >
+          <FileSelectButton className="secondary-btn" accept="image/*" capture="environment" onFiles={([file]) => void handlePhotoSelected(file)}>
             <CameraIcon size={15} />
             <span>{t(($) => $.sync.takePhoto)}</span>
-          </button>
-          <button
-            type="button"
-            className="secondary-btn"
-            onClick={() => galleryInputRef.current?.click()}
-          >
+          </FileSelectButton>
+          <FileSelectButton className="secondary-btn" accept="image/*" onFiles={([file]) => void handlePhotoSelected(file)}>
             <QrCodeIcon size={15} />
             <span>{t(($) => $.sync.chooseImage)}</span>
-          </button>
+          </FileSelectButton>
           <button type="button" className="secondary-btn" onClick={onClose}>
             {t(($) => $.common.cancel)}
           </button>

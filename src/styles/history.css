@@ -51,6 +51,8 @@
 
 .dropzone {
   position: relative;
+  width: 100%;
+  font-family: inherit;
   display: grid;
   justify-items: center;
   gap: .45rem;

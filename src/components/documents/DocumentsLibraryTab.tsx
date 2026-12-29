@@ -64,7 +64,7 @@ import { DocumentPreviewPane } from "./DocumentPreviewPane";
 import { DocumentRow } from "./DocumentRow";
 import { DocumentsTree, type TreeCounts } from "./DocumentsTree";
 import { FolderModal, type FolderModalTarget } from "./FolderModal";
-import { FolderPickerModal } from "./FolderPickerModal";
+import { LibraryPicker } from "./LibraryPicker";
 import { LibrarySearch, type FilterGroup } from "./LibrarySearch";
 import { OrganizeFields } from "./OrganizeFields";
 import { useDocumentDrag, useFileDrop } from "./useDocumentDrag";
@@ -1127,6 +1127,7 @@ export function DocumentsLibraryTab({
 
       {folderModal && (
         <FolderModal
+          onFoldersChanged={(next) => onFoldersChanged(next, 0)}
           workspaceId={workspaceId}
           folders={folders}
           target={folderModal}
@@ -1148,10 +1149,14 @@ export function DocumentsLibraryTab({
       )}
 
       {placing && (
-        <FolderPickerModal
-          folders={folders}
-          currentFolderId={placing.mode === "move" && placing.ids.length === 1 ? placing.from : undefined}
-          mode={placing.mode}
+        <LibraryPicker
+          select="folder"
+          workspaceId={workspaceId}
+          current={placing.mode === "move" && placing.ids.length === 1 ? (placing.from ? { type: "folder", folderId: placing.from } : { type: "unfiled" }) : null}
+          noFolderLabel={t(($) => $.documents.folders.noFolder)}
+          hint={placing.mode === "copy" ? t(($) => $.documents.folders.copyHint) : t(($) => $.documents.folders.moveHint)}
+          confirmLabel={placing.mode === "copy" ? t(($) => $.documents.folders.copyHere) : t(($) => $.documents.folders.moveHere)}
+          onFoldersChanged={(next) => onFoldersChanged(next, 0)}
           title={
             placing.mode === "move"
               ? t(($) => $.documents.folders.moveTitle, { count: placing.ids.length })
@@ -1163,7 +1168,7 @@ export function DocumentsLibraryTab({
             setPlacing(null);
             setMoveError(null);
           }}
-          onPick={(folderId) => void placeIn(folderId)}
+          onPick={(target) => void placeIn(target.type === "folder" ? target.folderId : null)}
         />
       )}
 

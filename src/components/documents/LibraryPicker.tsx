@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   byFolderTitle,
@@ -7,6 +7,7 @@ import {
   buildFolderTree,
   folderAncestry,
   folderPathLabel,
+  folderSubtreeIds,
   matchFolders,
   wrappableName,
   type FolderNode,
@@ -15,6 +16,7 @@ import { formatBytes, formatCommandError } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
   listFolders,
+  saveFolder,
   searchDocuments,
   type DocumentFolder,
   type DocumentItem,
@@ -22,7 +24,7 @@ import {
   type DocumentSearchResult,
   type FolderSection,
 } from "../../lib/tauri/documents";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, FolderIcon, InboxIcon, PaperclipIcon, SearchIcon, XIcon } from "../shared/Icons";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ClockIcon, FolderIcon, InboxIcon, LayoutGridIcon, PaperclipIcon, PlusIcon, SearchIcon, XIcon } from "../shared/Icons";
 import { DocumentArt, FolderArt } from "./DocumentArt";
 
 /** Tiles drawn at first and added by "Show more", so a heavy folder opens fast. */
@@ -32,17 +34,59 @@ const MAX_ITEMS = 500;
 const SECTIONS: FolderSection[] = ["subject", "third_party"];
 
 export type DocumentPick = { type: "item"; item: DocumentItem } | { type: "folder"; folder: DocumentFolder };
-type Place = { type: "recent" } | { type: "unfiled" } | { type: "folder"; folderId: string };
+/** Where documents or folders can be put: a folder, a section's top, or no folder. */
+export type FolderPlace = { type: "folder"; folderId: string } | { type: "section"; section: FolderSection } | { type: "unfiled" };
+type Place = { type: "recent" } | FolderPlace;
 
-type DocumentPickerProps = {
-  workspaceId: string;
+type DocumentsProps = {
+  /** Several documents and folders. */
+  select: "documents";
   /** Documents and folders already attached; shown but not selectable. */
   excludeItemIds?: string[];
   excludeFolderIds?: string[];
   /** Attaches the selection. The caller closes the picker. */
   onAttach: (picks: DocumentPick[]) => void;
-  onClose: () => void;
 };
+
+type FolderProps = {
+  /** One folder: the one that is open. */
+  select: "folder";
+  title: string;
+  hint?: string;
+  confirmLabel: string;
+  /** Opened at first, and not selectable again. */
+  current?: FolderPlace | null;
+  /** Offers "no folder" under this name. */
+  noFolderLabel?: string;
+  /** The top of a section can be selected, too. */
+  topLevel?: boolean;
+  /** A folder that is left out with everything in it. */
+  without?: string;
+  busy?: boolean;
+  error?: string | null;
+  onPick: (place: FolderPlace) => void;
+};
+
+type LibraryPickerProps = {
+  workspaceId: string;
+  /** All folders after one was added here, for a page that shows them. */
+  onFoldersChanged?: (folders: DocumentFolder[]) => void;
+  onClose: () => void;
+} & (DocumentsProps | FolderProps);
+
+const TOP = { type: "section", section: "subject" } as const;
+
+function withoutBranch(folders: DocumentFolder[], id: string | undefined): DocumentFolder[] {
+  if (!id) return folders;
+  const hidden = folderSubtreeIds(id, folders);
+  return folders.filter((folder) => !hidden.has(folder.id));
+}
+
+function samePlace(a: Place, b: Place): boolean {
+  if (a.type === "folder" && b.type === "folder") return a.folderId === b.folderId;
+  if (a.type === "section" && b.type === "section") return a.section === b.section;
+  return a.type === b.type;
+}
 
 const pickKey = (pick: DocumentPick) => (pick.type === "item" ? `item-${pick.item.id}` : `folder-${pick.folder.id}`);
 
@@ -54,16 +98,36 @@ function searchInput(place: Place, query: string, shown: number): DocumentSearch
   return place.type === "unfiled" ? { unfiled: true, limit } : { limit };
 }
 
-/** A window over the document library: browse folders or search, select several, attach once. */
-export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolderIds = [], onAttach, onClose }: DocumentPickerProps) {
+/**
+ * The one window for selecting from the document library: browse folders or
+ * search, then attach several documents and folders, or choose one folder.
+ */
+export function LibraryPicker(props: LibraryPickerProps) {
+  const { workspaceId } = props;
+  const choosing = props.select === "folder" ? props : null;
+  const attaching = props.select === "documents" ? props : null;
+  const excludeItemIds = attaching?.excludeItemIds ?? [];
+  const excludeFolderIds = attaching?.excludeFolderIds ?? [];
+  const without = choosing?.without;
+  /** The title of a new folder while it is typed. */
+  const [newTitle, setNewTitle] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const busy = adding || (choosing?.busy ?? false);
+  const onClose = () => {
+    if (!busy) props.onClose();
+  };
+  const onEscapeRef = useRef(onClose);
+  onEscapeRef.current = newTitle === null ? onClose : () => setNewTitle(null);
   const { t } = useI18n();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
-  const [place, setPlace] = useState<Place>({ type: "recent" });
+  const [place, setPlace] = useState<Place>(() => (choosing ? (choosing.current?.type === "folder" ? choosing.current : TOP) : { type: "recent" }));
+  const startFolder = useRef(place.type === "folder" ? place.folderId : null);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const [folders, setFolders] = useState<DocumentFolder[]>([]);
+  const [loadedFolders, setFolders] = useState<DocumentFolder[] | null>(null);
+  const folders = useMemo(() => loadedFolders ?? [], [loadedFolders]);
   const [result, setResult] = useState<DocumentSearchResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Branches start closed: a big library would fill the sidebar.
@@ -84,11 +148,11 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      onClose();
+      onEscapeRef.current();
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     if (query.trim() === debounced) return;
@@ -102,14 +166,31 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
   useEffect(() => {
     let cancelled = false;
     listFolders(workspaceId)
-      .then((list) => !cancelled && setFolders(list))
-      .catch((reason) => !cancelled && setError(formatCommandError(reason)));
+      .then((list) => {
+        if (cancelled) return;
+        const shown = withoutBranch(list, without);
+        setFolders(shown);
+        // Show where the current folder is; it may be gone by now.
+        const chain = folderAncestry(startFolder.current, shown);
+        if (chain.length > 0) setExpanded(new Set(chain.map((folder) => folder.id)));
+        else if (startFolder.current) setPlace(TOP);
+      })
+      .catch((reason) => {
+        if (cancelled) return;
+        setFolders([]);
+        setError(formatCommandError(reason));
+      });
     return () => {
       cancelled = true;
     };
-  }, [workspaceId]);
+  }, [workspaceId, without]);
 
+  const foldersOnly = choosing !== null || (place.type === "section" && !debounced);
   useEffect(() => {
+    if (foldersOnly) {
+      setResult({ items: [], total: 0 });
+      return;
+    }
     let cancelled = false;
     searchDocuments(workspaceId, searchInput(place, debounced, limit))
       .then((found) => {
@@ -125,14 +206,15 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, place, debounced, limit]);
+  }, [workspaceId, place, debounced, limit, foldersOnly]);
 
   const tree = useMemo(() => buildFolderTree(folders), [folders]);
   const shownFolders = useMemo(() => {
     if (debounced) return matchFolders(debounced, folders);
+    if (place.type === "section") return tree[place.section].map((node) => node.folder);
     if (place.type !== "folder") return [];
     return folders.filter((folder) => folder.parentId === place.folderId).sort(byFolderTitle);
-  }, [folders, debounced, place]);
+  }, [folders, tree, debounced, place]);
 
   const items = useMemo(() => result?.items ?? [], [result]);
   const paths = useMemo(() => {
@@ -151,6 +233,40 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
     setLimit(PAGE);
     setQuery("");
     setDebounced("");
+  }
+
+  // A new folder goes into the open one; "Recent" and "no folder" are not folders.
+  const parent = place.type === "folder" || place.type === "section" ? place : TOP;
+
+  async function addFolder(event: FormEvent) {
+    event.preventDefault();
+    // The form of a modal around this window is not submitted.
+    event.stopPropagation();
+    const title = newTitle?.trim();
+    if (!title || busy) return;
+    setAdding(true);
+    setError(null);
+    try {
+      const saved = await saveFolder(workspaceId, {
+        title,
+        description: "",
+        ...(parent.type === "folder" ? { parentId: parent.folderId } : { section: parent.section }),
+      });
+      setFolders(withoutBranch(saved.folders, without));
+      props.onFoldersChanged?.(saved.folders);
+      setNewTitle(null);
+      if (attaching) {
+        // Shown where it was added, and selected.
+        go(parent);
+        setPicks((previous) => new Map(previous).set(`folder-${saved.folder.id}`, { type: "folder", folder: saved.folder }));
+      } else {
+        go({ type: "folder", folderId: saved.folder.id });
+      }
+    } catch (reason) {
+      setError(formatCommandError(reason));
+    } finally {
+      setAdding(false);
+    }
   }
 
   function toggle(pick: DocumentPick) {
@@ -199,8 +315,7 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
   }
 
   function placeButton(target: Place, icon: ReactNode, label: string) {
-    const active =
-      !debounced && place.type === target.type && (place.type !== "folder" || (target.type === "folder" && place.folderId === target.folderId));
+    const active = !debounced && samePlace(place, target);
     return (
       <button
         type="button"
@@ -215,16 +330,42 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
     );
   }
 
-  const title = t(($) => $.documents.picker.title);
-  const placeholder = t(($) => $.documents.picker.placeholder);
+  const sectionLabel = (section: FolderSection) =>
+    section === "subject" ? t(($) => $.documents.folders.sectionSubjects) : t(($) => $.documents.folders.sectionThirdParty);
+  const title = choosing ? choosing.title : t(($) => $.documents.picker.title);
+  const placeholder = choosing ? t(($) => $.documents.picker.folderPlaceholder) : t(($) => $.documents.picker.placeholder);
   const attached = t(($) => $.documents.picker.attached);
   const chain = place.type === "folder" ? folderAncestry(place.folderId, folders) : [];
-  const empty = result !== null && !error && items.length === 0 && shownFolders.length === 0;
+  const loading = foldersOnly ? loadedFolders === null : result === null;
+  const shownError = choosing?.error ?? error;
+  const empty = !loading && !shownError && items.length === 0 && shownFolders.length === 0;
+  const emptyText = debounced
+    ? t(($) => $.documents.noResults)
+    : place.type === "folder"
+      ? choosing
+        ? t(($) => $.documents.picker.noSubfolders)
+        : t(($) => $.documents.folders.emptyFolder)
+      : place.type === "section"
+        ? t(($) => $.documents.folders.noFolders)
+        : ((place.type === "unfiled" && choosing?.noFolderLabel) || t(($) => $.documents.noResults));
+
+  // While searching, the open folder is out of sight, so nothing is chosen.
+  let chosen: { place: FolderPlace; label: string } | null = null;
+  if (choosing && !debounced && !loading) {
+    if (place.type === "folder" && chain.length > 0) chosen = { place, label: folderPathLabel(place.folderId, folders) };
+    else if (place.type === "section" && choosing.topLevel) {
+      chosen = { place, label: t(($) => $.documents.folders.topLevel, { section: sectionLabel(place.section) }) };
+    } else if (place.type === "unfiled") chosen = { place, label: choosing.noFolderLabel ?? "" };
+  }
+  const isCurrent = Boolean(chosen && choosing?.current && samePlace(chosen.place, choosing.current));
 
   return createPortal(
     <dialog
       ref={dialogRef}
       className="docs-finder"
+      // Said again for the app's own check for an open window.
+      role="dialog"
+      aria-modal="true"
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault();
@@ -237,13 +378,13 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
     >
       <div className="docs-finder-window">
         <nav className="docs-finder-sidebar" aria-label={t(($) => $.documents.folders.navLabel)}>
-          {placeButton({ type: "recent" }, <ClockIcon size={14} />, t(($) => $.documents.folders.recent))}
-          {placeButton({ type: "unfiled" }, <InboxIcon size={14} />, t(($) => $.documents.folders.unfiled))}
+          {!choosing && placeButton({ type: "recent" }, <ClockIcon size={14} />, t(($) => $.documents.folders.recent))}
+          {(!choosing || choosing.noFolderLabel) &&
+            placeButton({ type: "unfiled" }, <InboxIcon size={14} />, choosing?.noFolderLabel ?? t(($) => $.documents.folders.unfiled))}
           {SECTIONS.map((section) => {
-            if (tree[section].length === 0) return null;
             return (
               <div key={section} className="docs-finder-section">
-                <h4>{section === "subject" ? t(($) => $.documents.folders.sectionSubjects) : t(($) => $.documents.folders.sectionThirdParty)}</h4>
+                {placeButton({ type: "section", section }, <LayoutGridIcon size={14} />, sectionLabel(section))}
                 <ul>{tree[section].map(renderBranch)}</ul>
               </div>
             );
@@ -264,10 +405,16 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
                 aria-label={placeholder}
               />
             </label>
+            <button type="button" className="docs-finder-add" aria-expanded={newTitle !== null} disabled={loadedFolders === null || busy} onClick={() => setNewTitle(newTitle === null ? "" : null)}>
+              <PlusIcon size={14} />
+              <span>{t(($) => $.documents.folders.newFolder)}</span>
+            </button>
             <button type="button" className="docs-finder-close" onClick={onClose} aria-label={t(($) => $.common.closeDialog)}>
               <XIcon size={14} />
             </button>
           </header>
+
+          {choosing?.hint && <p className="docs-finder-hint">{choosing.hint}</p>}
 
           {!debounced && chain.length > 0 && (
             <nav className="docs-finder-path" aria-label={t(($) => $.documents.folders.breadcrumb)}>
@@ -287,19 +434,39 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
             </nav>
           )}
 
+          {newTitle !== null && (
+            <form className="docs-finder-new" onSubmit={(event) => void addFolder(event)}>
+              <FolderIcon size={15} />
+              <input
+                autoFocus
+                dir="auto"
+                value={newTitle}
+                onChange={(event) => setNewTitle(event.target.value)}
+                placeholder={t(($) => $.documents.folders.titleHint)}
+                aria-label={t(($) => $.documents.folders.newFolder)}
+              />
+              <small dir="auto">
+                {t(($) => $.documents.folders.createIn, {
+                  place: parent.type === "folder" ? folderPathLabel(parent.folderId, folders) : sectionLabel(parent.section),
+                })}
+              </small>
+              <button type="submit" className="sx-btn is-sm is-primary" disabled={!newTitle.trim() || busy}>
+                {t(($) => $.documents.picker.addFolder)}
+              </button>
+            </form>
+          )}
+
           <div className="docs-finder-body">
-            {error && (
+            {shownError && (
               <p className="docs-linked-error" role="alert">
-                {error}
+                {shownError}
               </p>
             )}
-            {result === null && <p className="docs-finder-note">{t(($) => $.documents.loading)}</p>}
+            {loading && <p className="docs-finder-note">{t(($) => $.documents.loading)}</p>}
             {empty && (
-              <p className="docs-finder-note">
-                {place.type === "folder" && !debounced ? t(($) => $.documents.folders.emptyFolder) : t(($) => $.documents.noResults)}
-              </p>
+              <p className="docs-finder-note">{emptyText}</p>
             )}
-            <ul className="docs-grid" aria-label={title} aria-busy={result === null}>
+            <ul className="docs-grid" aria-label={title} aria-busy={loading}>
               {shownFolders.slice(0, limit).map((folder) => {
                 const disabled = excludeFolderIds.includes(folder.id);
                 const selected = picks.has(`folder-${folder.id}`);
@@ -320,7 +487,7 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
                         {disabled ? attached : t(($) => $.documents.folders.itemCount, { count: folder.totalCount })}
                       </span>
                     </button>
-                    <button
+                    {attaching && (<button
                       type="button"
                       className="docs-finder-check"
                       aria-pressed={selected}
@@ -330,7 +497,7 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
                       onClick={() => toggle({ type: "folder", folder })}
                     >
                       <CheckIcon size={12} />
-                    </button>
+                    </button>)}
                   </li>
                 );
               })}
@@ -364,25 +531,42 @@ export function DocumentPicker({ workspaceId, excludeItemIds = [], excludeFolder
                 );
               })}
             </ul>
-            {result && (shownFolders.length > limit || (result.total > items.length && items.length < MAX_ITEMS)) && (
+            {!loading && (shownFolders.length > limit || (result !== null && result.total > items.length && items.length < MAX_ITEMS)) && (
               <button type="button" className="sx-btn is-sm docs-finder-more" onClick={() => setLimit(limit + PAGE)}>
                 {t(($) => $.documents.picker.more)}
               </button>
             )}
           </div>
 
-          <footer className="docs-finder-foot">
+          {choosing && (
+            <footer className="docs-finder-foot">
+              <span aria-live="polite" dir="auto">
+                {chosen ? chosen.label : t(($) => $.documents.picker.folderHint)}
+                {isCurrent && ` (${t(($) => $.documents.folders.current)})`}
+              </span>
+              <button
+                type="button"
+                className="sx-btn is-primary"
+                disabled={busy || !chosen || isCurrent}
+                onClick={() => chosen && choosing.onPick(chosen.place)}
+              >
+                <FolderIcon size={13} />
+                <span>{busy ? t(($) => $.common.saving) : choosing.confirmLabel}</span>
+              </button>
+            </footer>
+          )}
+          {attaching && <footer className="docs-finder-foot">
             <span aria-live="polite">{picks.size > 0 ? t(($) => $.documents.folders.selected, { count: picks.size }) : t(($) => $.documents.picker.hint)}</span>
             {picks.size > 0 && (
               <button type="button" className="sx-btn is-sm is-ghost" onClick={() => setPicks(new Map())}>
                 {t(($) => $.documents.folders.clearSelection)}
               </button>
             )}
-            <button type="button" className="sx-btn is-primary" disabled={picks.size === 0} onClick={() => onAttach([...picks.values()])}>
+            <button type="button" className="sx-btn is-primary" disabled={picks.size === 0} onClick={() => attaching.onAttach([...picks.values()])}>
               <PaperclipIcon size={13} />
               <span>{t(($) => $.documents.picker.attach)}</span>
             </button>
-          </footer>
+          </footer>}
         </div>
       </div>
     </dialog>,

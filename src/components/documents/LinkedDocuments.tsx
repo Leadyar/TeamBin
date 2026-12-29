@@ -12,7 +12,7 @@ import {
 } from "../../lib/tauri/documents";
 import { FolderIcon, PaperclipIcon, XIcon } from "../shared/Icons";
 import { useDocumentNavigation } from "./DocumentNavigation";
-import { DocumentPicker, type DocumentPick } from "./DocumentPicker";
+import { LibraryPicker, type DocumentPick } from "./LibraryPicker";
 import { FileTypeIcon } from "./documentLabels";
 
 type LinkedDocumentsProps = {
@@ -112,7 +112,8 @@ export function LinkedDocuments({ workspaceId, targetType, targetId, title, onOp
         onUnlinkFolder={(id) => void mutate(() => unlinkDocument(workspaceId, { folderId: id }, targetType, targetId))}
       />
       {picking && (
-        <DocumentPicker
+        <LibraryPicker
+          select="documents"
           workspaceId={workspaceId}
           excludeItemIds={(data?.items ?? []).map((item) => item.id)}
           excludeFolderIds={(data?.folders ?? []).map((folder) => folder.id)}

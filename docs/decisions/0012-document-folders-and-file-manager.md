@@ -83,7 +83,7 @@ category folder. That does not fit how documentation actually arrives:
    - Rust tests.
 3. Frontend: the file-manager library tab, a folder modal, a target folder for
    each source, and the rich preview pane.
-4. Shared `DocumentPicker` and `LinkedDocuments` components, wired into the
+4. Shared `LibraryPicker` (named `DocumentPicker` until it also chose folders) and `LinkedDocuments` components, wired into the
    task detail drawer and the meeting note editor.
 5. en and fa strings, docs (`data-model.md`, `commands.md`), and graph update.
 

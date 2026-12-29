@@ -260,10 +260,7 @@ export function TeamImpactView({
     setIsPersonModalOpen(true);
   }
 
-  function handleAvatarFileUpload(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  function handleAvatarFileUpload(file: File) {
     if (file.size > MAX_AVATAR_UPLOAD_BYTES) {
       setError(t(($) => $.avatarCropper.fileTooLarge, { maxMb: 20 }));
       return;

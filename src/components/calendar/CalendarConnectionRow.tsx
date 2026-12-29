@@ -1,3 +1,4 @@
+import { FileSelectButton } from "../shared/FileSelectButton";
 import { useState } from "react";
 import type { CalendarConnection } from "../../lib/tauri/calendars";
 import { formatInWorkspaceTimezone } from "../../lib/format";
@@ -149,20 +150,10 @@ export function CalendarConnectionRow({
             onChange={(e) => setIcsDraft(e.target.value)}
           />
           <div className="cal-conn-import-actions">
-            <label className="sx-btn is-sm">
+            <FileSelectButton className="sx-btn is-sm" accept=".ics,text/calendar" onFiles={([file]) => void file.text().then(setIcsDraft)}>
               <UploadIcon size={13} />
               <span>.ics</span>
-              <input
-                type="file"
-                accept=".ics,text/calendar"
-                hidden
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  void file.text().then((txt) => setIcsDraft(txt));
-                }}
-              />
-            </label>
+            </FileSelectButton>
             <button
               type="button"
               className="sx-btn is-sm is-primary"

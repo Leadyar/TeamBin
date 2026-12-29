@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { FolderModal } from "./FolderModal";
 import { act, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../lib/tauri/documents";
@@ -12,6 +13,7 @@ vi.mock("../../lib/tauri/documents", async (original) => ({
   searchDocuments: vi.fn(),
   documentsForTarget: vi.fn(),
   linkDocument: vi.fn(),
+  saveFolder: vi.fn(),
 }));
 
 const folder = { id: "f1", parentId: null, section: "subject", title: "Payments", description: "", totalCount: 1 } as DocumentFolder;
@@ -27,7 +29,7 @@ const find = (text: string) => {
 };
 const press = (text: string) => act(async () => find(text).click());
 
-describe("DocumentPicker", () => {
+describe("LibraryPicker for documents", () => {
   beforeEach(async () => {
     HTMLDialogElement.prototype.showModal = vi.fn();
     HTMLDialogElement.prototype.close = vi.fn();
@@ -92,4 +94,34 @@ describe("DocumentPicker", () => {
     expect(document.querySelector("dialog")).toBeNull();
     expect(below).not.toHaveBeenCalled();
   });
+});
+
+it("moves a folder without submitting the form around the picker, and never into itself", async () => {
+  HTMLDialogElement.prototype.showModal = vi.fn();
+  HTMLDialogElement.prototype.close = vi.fn();
+  const other = { ...folder, id: "f3", title: "Search" };
+  vi.mocked(api.listFolders).mockResolvedValue([folder, subfolder, other]);
+  const added = { ...folder, id: "f4", parentId: "f3", title: "Index" };
+  vi.mocked(api.saveFolder).mockReset().mockResolvedValue({ folder: added, folders: [folder, subfolder, other, added], relocationFailures: 0 });
+  const onSaved = vi.fn();
+  await mount(
+    createElement(FolderModal, { workspaceId: "w", folders: [folder, subfolder, other], target: { mode: "edit", folder }, onClose: vi.fn(), onFoldersChanged: vi.fn(), onSaved }),
+  );
+  await act(async () => document.querySelector<HTMLButtonElement>(".docs-folder-field")!.click());
+  // Neither the folder nor its subfolder can be its own parent.
+  expect([...document.querySelectorAll(".docs-tile.is-folder .docs-tile-title")].map((node) => node.textContent)).toEqual(["Search"]);
+  await press("Search");
+  await press("New folder");
+  const input = document.querySelector<HTMLInputElement>(".docs-finder-new input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Index");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => input.form!.requestSubmit());
+  expect(vi.mocked(api.saveFolder).mock.calls).toEqual([["w", { title: "Index", description: "", parentId: "f3" }]]);
+  expect(onSaved).not.toHaveBeenCalled();
+  await act(async () => document.querySelector<HTMLButtonElement>(".docs-finder-foot .is-primary")!.click());
+  await act(async () => document.querySelector<HTMLFormElement>("form.docs-form")!.requestSubmit());
+  expect(api.saveFolder).toHaveBeenLastCalledWith("w", expect.objectContaining({ id: "f1", parentId: "f4" }));
+  await unmount();
 });

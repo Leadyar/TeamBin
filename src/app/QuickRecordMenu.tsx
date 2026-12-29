@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState } from "react";
 import { useDocumentNavigation } from "../components/documents/DocumentNavigation";
-import { FolderPickerModal } from "../components/documents/FolderPickerModal";
+import { LibraryPicker } from "../components/documents/LibraryPicker";
 import { startRecording, stopRecording, useMeetingRecording } from "../components/meetings/meetingRecorder";
 import { RecorderLanguageSelect, useRecorderOptions } from "../components/meetings/recorderOptions";
 import { AlertCircleIcon, FolderIcon, MicIcon, SquareIcon } from "../components/shared";
@@ -23,7 +22,8 @@ export function QuickRecordMenu({ workspaceId, onBeforeOpen }: Props) {
   const { t } = useI18n();
   const recording = useMeetingRecording();
   const [open, setOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
+  /** Choosing the folder, starting from the current one. */
+  const [picking, setPicking] = useState<{ current: string | null } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const active = recording.phase !== "idle";
   const label = active ? t(($) => $.nav.quickRecord.active) : t(($) => $.nav.quickRecord.title);
@@ -80,9 +80,9 @@ export function QuickRecordMenu({ workspaceId, onBeforeOpen }: Props) {
             <Setup
               workspaceId={workspaceId}
               onClose={() => setOpen(false)}
-              onPickFolder={() => {
+              onPickFolder={(current) => {
                 setOpen(false);
-                setPicking(true);
+                setPicking({ current });
               }}
             />
           )}
@@ -91,8 +91,9 @@ export function QuickRecordMenu({ workspaceId, onBeforeOpen }: Props) {
       {picking && (
         <PickFolder
           workspaceId={workspaceId}
+          current={picking.current}
           onClose={(saved) => {
-            setPicking(false);
+            setPicking(null);
             // Back to where the user was, now ready to record.
             if (saved) setOpen(true);
           }}
@@ -103,7 +104,7 @@ export function QuickRecordMenu({ workspaceId, onBeforeOpen }: Props) {
 }
 
 /** What is missing before the first recording, or the options and the start button. */
-function Setup({ workspaceId, onClose, onPickFolder }: { workspaceId: string; onClose: () => void; onPickFolder: () => void }) {
+function Setup({ workspaceId, onClose, onPickFolder }: { workspaceId: string; onClose: () => void; onPickFolder: (current: string | null) => void }) {
   const { t, locale, calendarSystem } = useI18n();
   const navigation = useDocumentNavigation();
   const [center, setCenter] = useState<{ settings: DocumentSettings; folders: DocumentFolder[] } | null>(null);
@@ -164,21 +165,13 @@ function Setup({ workspaceId, onClose, onPickFolder }: { workspaceId: string; on
       goTo(navigation?.openSettings),
     );
   }
-  if (folders.length === 0) {
-    return step(
-      t(($) => $.nav.quickRecord.noFoldersTitle),
-      t(($) => $.nav.quickRecord.noFoldersText),
-      t(($) => $.nav.quickRecord.openFileManager),
-      goTo(navigation?.openLibrary),
-    );
-  }
   const folder = folders.find((item) => item.id === settings.recordingsFolderId);
   if (!folder) {
     return step(
       t(($) => $.nav.quickRecord.folderTitle),
       t(($) => $.nav.quickRecord.folderText),
       t(($) => $.nav.quickRecord.folderAction),
-      onPickFolder,
+      () => onPickFolder(null),
     );
   }
 
@@ -211,7 +204,7 @@ function Setup({ workspaceId, onClose, onPickFolder }: { workspaceId: string; on
       <div className="quick-record-row">
         <FolderIcon size={14} />
         <span dir="auto">{folder.title}</span>
-        <button type="button" className="sx-btn is-sm is-ghost" onClick={onPickFolder}>
+        <button type="button" className="sx-btn is-sm is-ghost" onClick={() => onPickFolder(folder.id)}>
           {t(($) => $.nav.quickRecord.change)}
         </button>
       </div>
@@ -236,48 +229,33 @@ function Setup({ workspaceId, onClose, onPickFolder }: { workspaceId: string; on
   );
 }
 
-function PickFolder({ workspaceId, onClose }: { workspaceId: string; onClose: (saved: boolean) => void }) {
+function PickFolder({ workspaceId, current, onClose }: { workspaceId: string; current: string | null; onClose: (saved: boolean) => void }) {
   const { t } = useI18n();
-  const [folders, setFolders] = useState<DocumentFolder[] | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [settings, list] = await Promise.all([getDocumentSettings(workspaceId), listFolders(workspaceId)]);
-      setCurrent(settings.recordingsFolderId);
-      setFolders(list);
-    } catch (reason) {
-      setError(formatCommandError(reason));
-      setFolders([]);
-    }
-  }, [workspaceId]);
-  useEffect(() => void load(), [load]);
-
-  if (!folders) return null;
-  // Outside the top bar: it is a CSS container, which would confine the window to the bar.
-  return createPortal(
-    <FolderPickerModal
-      folders={folders}
-      currentFolderId={current}
-      mode="choose"
+  return (
+    <LibraryPicker
+      select="folder"
+      workspaceId={workspaceId}
       title={t(($) => $.nav.quickRecord.folderTitle)}
+      hint={t(($) => $.nav.quickRecord.folderText)}
+      confirmLabel={t(($) => $.documents.folders.chooseHere)}
+      current={current ? { type: "folder", folderId: current } : null}
       busy={busy}
       error={error}
       onClose={() => onClose(false)}
-      onPick={async (folderId) => {
-        if (!folderId) return;
+      onPick={async (place) => {
+        if (place.type !== "folder") return;
         setBusy(true);
         try {
-          await setRecordingsFolder(workspaceId, folderId);
+          await setRecordingsFolder(workspaceId, place.folderId);
           onClose(true);
         } catch (reason) {
           setError(formatCommandError(reason));
           setBusy(false);
         }
       }}
-    />,
-    document.body,
+    />
   );
 }

@@ -235,7 +235,6 @@ export default function App() {
         setPendingFolderId(folderId);
         setDocumentsOverlay(true);
       },
-      openLibrary: () => setDocumentsOverlay(true),
       openSettings: () => {
         setPendingDocumentSettings(true);
         setDocumentsOverlay(true);

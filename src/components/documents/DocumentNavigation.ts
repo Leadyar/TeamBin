@@ -4,7 +4,6 @@ import { createContext, useContext } from "react";
 export type DocumentNavigation = {
   openDocument: (documentId: string) => void;
   openFolder: (folderId: string) => void;
-  openLibrary: () => void;
   /** Where the library folder is chosen. */
   openSettings: () => void;
 };

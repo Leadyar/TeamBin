@@ -21,7 +21,7 @@ import { SettingsGroup, SettingsRow } from "../shared/SettingsLayout";
 import { CheckIcon, DownloadIcon, FolderIcon, SparklesIcon, UploadIcon } from "../shared/Icons";
 import { categoryLabel } from "./documentLabels";
 import { DocumentRow } from "./DocumentRow";
-import { FolderPickerModal } from "./FolderPickerModal";
+import { LibraryPicker } from "./LibraryPicker";
 import { FolderProposalsReview } from "./FolderProposalsReview";
 
 type DocumentsReviewTabProps = {
@@ -359,9 +359,14 @@ export function DocumentsReviewTab({
       </SettingsGroup>
 
       {placing && (
-        <FolderPickerModal
-          folders={folders}
-          currentFolderId={null}
+        <LibraryPicker
+          select="folder"
+          workspaceId={workspaceId}
+          current={{ type: "unfiled" }}
+          noFolderLabel={t(($) => $.documents.folders.noFolder)}
+          hint={t(($) => $.documents.folders.moveHint)}
+          confirmLabel={t(($) => $.documents.folders.moveHere)}
+          onFoldersChanged={() => onFoldersApplied(0)}
           title={t(($) => $.documents.folders.moveTitle, { count: placing.length })}
           busy={moveBusy}
           error={moveError}
@@ -369,7 +374,7 @@ export function DocumentsReviewTab({
             setPlacing(null);
             setMoveError(null);
           }}
-          onPick={(folderId) => void place(folderId)}
+          onPick={(target) => void place(target.type === "folder" ? target.folderId : null)}
         />
       )}
     </div>

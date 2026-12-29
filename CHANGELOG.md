@@ -8,6 +8,13 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### One window to select files and folders (2026-12-29)
+
+- Every place that selects documents or folders of the library now opens the window of the task
+  picker: moving and copying, a folder's location, a source's target folder, and recordings.
+  Folders start closed and open one level at a time.
+- "New folder" in that window adds a folder in the open one.
+
 ### Record a conversation without a meeting (2026-12-29)
 
 - A microphone in the top bar records a talk that is not in the calendar. Its text is saved as a

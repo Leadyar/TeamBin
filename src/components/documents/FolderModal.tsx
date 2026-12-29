@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { buildFolderTree, flattenFolderTree, folderPathLabel, folderSubtreeIds } from "../../lib/documents";
+import { useState, type FormEvent } from "react";
+import { folderPathLabel } from "../../lib/documents";
 import { formatCommandError } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -11,6 +11,8 @@ import {
 } from "../../lib/tauri/documents";
 import { TrashIcon } from "../shared/Icons";
 import { Modal } from "../shared/Modal";
+import { LibraryFolderField } from "./LibraryFolderField";
+import type { FolderPlace } from "./LibraryPicker";
 
 /** What the modal edits: a new folder under a parent or at a section's top, or an existing one. */
 export type FolderModalTarget =
@@ -22,37 +24,27 @@ type FolderModalProps = {
   folders: DocumentFolder[];
   target: FolderModalTarget;
   onClose: () => void;
+  /** A folder was added while choosing the location. */
+  onFoldersChanged: (folders: DocumentFolder[]) => void;
   /** New folder list after a change, the saved folder (null after delete), and failed relocations. */
   onSaved: (folders: DocumentFolder[], folder: DocumentFolder | null, relocationFailures: number) => void;
 };
 
-const ROOT_PREFIX = "root:";
-
 /** Create, rename, move, or delete a document folder. Files are never deleted. */
-export function FolderModal({ workspaceId, folders, target, onClose, onSaved }: FolderModalProps) {
+export function FolderModal({ workspaceId, folders, target, onClose, onFoldersChanged, onSaved }: FolderModalProps) {
   const { t } = useI18n();
   const editing = target.mode === "edit" ? target.folder : null;
   const [title, setTitle] = useState(editing?.title ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
-  const initialPlace = editing ? (editing.parentId ?? `${ROOT_PREFIX}${editing.section}`) : "";
-  const [place, setPlace] = useState(initialPlace);
+  const [place, setPlace] = useState<FolderPlace>(() =>
+    editing?.parentId ? { type: "folder", folderId: editing.parentId } : { type: "section", section: editing?.section ?? "subject" },
+  );
   const [confirmDelete, setConfirmDelete] = useState(target.mode === "edit" && Boolean(target.confirmDelete));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const sectionLabel = (section: FolderSection) =>
     section === "subject" ? t(($) => $.documents.folders.sectionSubjects) : t(($) => $.documents.folders.sectionThirdParty);
-
-  const placeOptions = useMemo(() => {
-    if (!editing) return [];
-    const blocked = folderSubtreeIds(editing.id, folders);
-    const tree = buildFolderTree(folders);
-    const sections: FolderSection[] = ["subject", "third_party"];
-    return sections.map((section) => ({
-      section,
-      folders: flattenFolderTree(tree[section]).filter((node) => !blocked.has(node.folder.id)),
-    }));
-  }, [editing, folders]);
 
   const parentLabel =
     target.mode === "create"
@@ -72,10 +64,8 @@ export function FolderModal({ workspaceId, folders, target, onClose, onSaved }: 
         else input.section = target.section;
       } else {
         input.id = target.folder.id;
-        if (place !== initialPlace) {
-          if (place.startsWith(ROOT_PREFIX)) input.section = place.slice(ROOT_PREFIX.length) as FolderSection;
-          else input.parentId = place;
-        }
+        if (place.type === "folder" && place.folderId !== target.folder.parentId) input.parentId = place.folderId;
+        if (place.type === "section" && (target.folder.parentId || place.section !== target.folder.section)) input.section = place.section;
       }
       const result = await saveFolder(workspaceId, input);
       onSaved(result.folders, result.folder, result.relocationFailures);
@@ -159,21 +149,20 @@ export function FolderModal({ workspaceId, folders, target, onClose, onSaved }: 
           <textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} dir="auto" />
         </label>
         {editing && (
-          <label className="field-stack">
+          <div className="field-stack">
             <span>{t(($) => $.documents.folders.fieldPlace)}</span>
-            <select value={place} onChange={(event) => setPlace(event.target.value)}>
-              {placeOptions.map((group) => (
-                <optgroup key={group.section} label={sectionLabel(group.section)}>
-                  <option value={`${ROOT_PREFIX}${group.section}`}>{t(($) => $.documents.folders.topLevel, { section: sectionLabel(group.section) })}</option>
-                  {group.folders.map((node) => (
-                    <option key={node.folder.id} value={node.folder.id}>
-                      {`${" ".repeat(node.depth + 1)}${node.folder.title}`}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+            <LibraryFolderField
+              workspaceId={workspaceId}
+              folders={folders}
+              value={place}
+              onChange={setPlace}
+              label={t(($) => $.documents.folders.fieldPlace)}
+              topLevel
+              without={editing.id}
+              onFoldersChanged={onFoldersChanged}
+              disabled={busy}
+            />
+          </div>
         )}
         <p className="muted docs-folder-note">{t(($) => $.documents.folders.diskNote)}</p>
       </form>

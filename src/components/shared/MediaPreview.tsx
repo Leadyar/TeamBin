@@ -1,3 +1,4 @@
+import { FileSelectButton } from "./FileSelectButton";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent } from "react";
 import {
   createEvidence,
@@ -36,7 +37,6 @@ export function EvidenceComposer({
   onCreated,
 }: EvidenceComposerProps) {
   const { t } = useI18n();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [mode, setMode] = useState<"file" | "link" | "text">("file");
   const [file, setFile] = useState<File | null>(null);
   const [thumbUrl, setThumbUrl] = useState<string | null>(null);
@@ -62,7 +62,6 @@ export function EvidenceComposer({
 
   function clearSelectedFile() {
     setFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function submitFile(targetFile: File) {
@@ -132,7 +131,7 @@ export function EvidenceComposer({
     }
   }
 
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+  function handleDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     setDragging(false);
     const dropped = event.dataTransfer.files?.[0];
@@ -199,7 +198,7 @@ export function EvidenceComposer({
 
       {mode === "file" && (
         <form className="stack-form" onSubmit={handleFileSubmit}>
-          <label
+          <FileSelectButton
             className={`dropzone ${dragging ? "dropzone-active" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
@@ -207,15 +206,9 @@ export function EvidenceComposer({
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
+            accept="image/*,video/*,.pdf,.txt,.log,.json,.md,.csv"
+            onFiles={([selected]) => setFile(selected)}
           >
-            <input
-              ref={fileInputRef}
-              className="sr-only"
-              aria-label={t(($) => $.evidence.modeFile)}
-              type="file"
-              accept="image/*,video/*,.pdf,.txt,.log,.json,.md,.csv"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
             <div className="dropzone-icon-ring" aria-hidden="true">
               <UploadIcon size={17} />
             </div>
@@ -227,7 +220,7 @@ export function EvidenceComposer({
                 </span>
               ))}
             </div>
-          </label>
+          </FileSelectButton>
 
           {file && (
             <div className="dropzone-selected-card">

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DocumentNavigationContext } from "../components/documents/DocumentNavigation";
 import { FloatingRecorder } from "../components/meetings/FloatingRecorder";
@@ -24,7 +24,7 @@ const settings: documents.DocumentSettings = {
   reviewCount: 0,
 };
 const folder = { id: "f", parentId: null, section: "subject", title: "Talks" } as documents.DocumentFolder;
-const navigation = { openDocument: vi.fn(), openFolder: vi.fn(), openLibrary: vi.fn(), openSettings: vi.fn() };
+const navigation = { openDocument: vi.fn(), openFolder: vi.fn(), openSettings: vi.fn() };
 const onOpen = vi.fn(() => true);
 let emit: (event: transcription.TranscriptionEvent) => void;
 
@@ -43,6 +43,8 @@ async function open(changes: Partial<documents.DocumentSettings> = {}, folders =
 }
 
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = vi.fn();
+  HTMLDialogElement.prototype.close = vi.fn();
   vi.clearAllMocks();
   localStorage.clear();
   vi.mocked(transcription.listTranscriptionLanguages).mockResolvedValue([{ id: "en", codes: ["en"], downloadBytes: 1, downloaded: true }]);
@@ -67,21 +69,31 @@ it("asks for the file manager first", async () => {
   expect(navigation.openSettings).toHaveBeenCalled();
 });
 
-it("asks for a folder to be created when there is none", async () => {
+it("creates the first folder in the picker", async () => {
   await open({ recordingsFolderId: null }, []);
-  await click(button("Open file manager"));
-  expect(navigation.openLibrary).toHaveBeenCalled();
+  await click(button("Choose folder"));
+  await click(button("New folder"));
+  const input = document.querySelector<HTMLInputElement>(".docs-finder-new input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, " Talks ");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  vi.mocked(documents.saveFolder).mockResolvedValue({ folder, folders: [folder], relocationFailures: 0 });
+  await click(button("Create"));
+  expect(documents.saveFolder).toHaveBeenCalledWith("w", { title: "Talks", description: "", section: "subject" });
+  // The new folder is open, so it can be chosen at once.
+  await click(button("Choose"));
+  expect(documents.setRecordingsFolder).toHaveBeenCalledWith("w", "f");
 });
 
 it("asks for the target folder, then is ready to record", async () => {
   await open({ recordingsFolderId: null });
   await click(button("Choose folder"));
   // The top bar would confine a window inside it.
-  expect(document.querySelector(".modal-backdrop")!.parentElement).toBe(document.body);
-  // Every choice is a folder: there is no "No folder".
-  const options = [...document.querySelectorAll<HTMLElement>("[role=option]")];
-  expect(options.map((option) => option.textContent)).toEqual(["Talks"]);
-  await click(options[0]);
+  expect(document.querySelector("dialog")!.parentElement).toBe(document.body);
+  // No folder is open yet, so nothing can be chosen.
+  expect(button("Choose").disabled).toBe(true);
+  await click(document.querySelector<HTMLElement>(".docs-tile.is-folder")!);
   vi.mocked(documents.getDocumentSettings).mockResolvedValue(settings);
   await click(button("Choose"));
   expect(documents.setRecordingsFolder).toHaveBeenCalledWith("w", "f");

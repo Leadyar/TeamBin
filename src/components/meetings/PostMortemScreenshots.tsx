@@ -1,3 +1,4 @@
+import { FileSelectButton } from "../shared/FileSelectButton";
 import { useCallback, useEffect, useId, useRef, useState, type DragEvent } from "react";
 import {
   addMeetingAttachment,
@@ -31,7 +32,6 @@ export function PostMortemScreenshots({ workspaceId, noteId, ensureSaved, disabl
   const { t } = useI18n();
   const s = ($: Parameters<Parameters<typeof t>[0]>[0]) => $.meetingsPage.postMortem.screenshots;
   const headingId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<MeetingAttachment[]>([]);
   const [sources, setSources] = useState<Record<string, string | null>>({});
   const [captions, setCaptions] = useState<Record<string, string>>({});
@@ -148,28 +148,17 @@ export function PostMortemScreenshots({ workspaceId, noteId, ensureSaved, disabl
           <h4 id={headingId}>{t(($) => s($).title)}</h4>
           <p>{t(($) => s($).desc)}</p>
         </div>
-        <button type="button" className="sx-btn is-sm" disabled={disabled || adding} onClick={() => inputRef.current?.click()}>
+        <FileSelectButton className="sx-btn is-sm" disabled={disabled || adding} accept="image/*" multiple onFiles={(files) => void add(imagesOf(files))}>
           <PlusIcon size={14} />
           <span>{adding ? t(($) => s($).adding) : t(($) => s($).add)}</span>
-        </button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(event) => {
-            void add(imagesOf(event.target.files ?? []));
-            event.target.value = "";
-          }}
-        />
+        </FileSelectButton>
       </div>
 
       {dragging && <p className="pm-shots-drop">{t(($) => s($).drop)}</p>}
       {!dragging && items.length === 0 && (
-        <button type="button" className="pm-shots-empty" disabled={disabled || adding} onClick={() => inputRef.current?.click()}>
+        <FileSelectButton className="pm-shots-empty" disabled={disabled || adding} accept="image/*" multiple onFiles={(files) => void add(imagesOf(files))}>
           {t(($) => s($).empty)}
-        </button>
+        </FileSelectButton>
       )}
 
       {items.length > 0 && (

@@ -1543,83 +1543,32 @@
   font-size: var(--text-xs);
 }
 
-:root .docs-picker {
-  display: grid;
-  gap: var(--space-3);
-}
-
-:root .docs-picker-list,
-:root .docs-picker-list ul {
-  display: grid;
-  gap: 0.05rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-:root .docs-picker-list {
-  max-height: 50vh;
-  overflow-y: auto;
-}
-
-:root .docs-picker-heading {
-  display: block;
-  padding: var(--space-3) 0.65rem 0.25rem;
-  color: var(--muted);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-:root .docs-picker-empty {
-  display: block;
-  padding: 0 0.65rem;
-  font-size: var(--text-xs);
-}
-
-:root .docs-picker-option {
-  display: flex;
+/* A form field that opens the library picker */
+:root .docs-folder-field {
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  width: 100%;
-  height: 2.1rem;
+  min-width: 0;
+  max-width: 16rem;
+  min-height: 2.1rem;
   padding: 0 0.65rem;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--surface);
   color: var(--text);
   font-size: var(--text-sm);
   text-align: start;
-  cursor: pointer;
 }
 
-:root .docs-picker-option > span {
+:root .field-stack > .docs-folder-field { width: 100%; max-width: none; min-height: 2.5rem; }
+:root .docs-folder-field:hover:not(:disabled) { border-color: var(--border-strong); }
+:root .docs-folder-field > svg { flex: none; color: var(--muted); }
+:root .docs-folder-field > span {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-:root .docs-picker-option:hover {
-  background: var(--row-hover-bg);
-}
-
-:root .docs-picker-option.is-active {
-  background: var(--accent-soft);
-  color: var(--text-strong);
-  font-weight: var(--weight-semibold);
-}
-
-:root .docs-picker-option svg {
-  flex: none;
-  color: var(--muted);
-}
-
-/* Settings: source target folder */
-:root .docs-source-target {
-  max-width: 13rem;
 }
 
 :root .docs-source-target-note {
@@ -2461,7 +2410,7 @@
 :root .docs-loose { flex-wrap: wrap; }
 :root .docs-loose-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 
-/* ---------- Document picker: a glass window over the task or meeting ---------- */
+/* ---------- Library picker: a glass window over the page or modal ---------- */
 :root .docs-finder {
   --glass: rgba(250, 250, 248, 0.72);
   --glass-side: rgba(255, 255, 255, 0.42);
@@ -2509,13 +2458,6 @@
   border-radius: 1.05rem;
   background: var(--glass-side);
   box-shadow: inset 0 1px 0 var(--glass-edge), 0 6px 20px -8px rgba(0, 0, 0, 0.25);
-}
-
-:root .docs-finder-section h4 {
-  margin: 0.9rem 0.6rem 0.3rem;
-  color: var(--muted);
-  font-size: var(--text-2xs);
-  font-weight: var(--weight-semibold);
 }
 
 :root .docs-finder-section ul {
@@ -2624,7 +2566,51 @@
   color: var(--text);
 }
 
+:root .docs-finder-add {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.35rem;
+  height: 2.1rem;
+  padding: 0 0.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-full);
+  background: var(--glass-field);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+:root .docs-finder-add:is(:hover, [aria-expanded="true"]) { color: var(--text-strong); background: var(--row-hover-bg); }
+
+:root .docs-finder-new {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.2rem 1rem 0.4rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.8rem;
+  border: 1px solid var(--hairline);
+  border-radius: 1rem;
+  background: var(--glass-field);
+}
+:root .docs-finder-new:dir(rtl) { padding: 0.4rem 0.8rem 0.4rem 0.4rem; }
+:root .docs-finder-new input { flex: 1; min-width: 0; height: 2rem; padding: 0 0.5rem; }
+:root .docs-finder-new small {
+  max-width: 14rem;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 :root .docs-finder-close:hover { color: var(--text-strong); background: var(--row-hover-bg); }
+
+:root .docs-finder-hint {
+  margin: 0;
+  padding: 0 1.1rem 0.4rem;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+:root .docs-finder-section > .docs-finder-place { margin-top: 0.5rem; }
 
 :root .docs-finder-path {
   display: flex;
@@ -2655,7 +2641,7 @@
 :root .docs-finder-cell { position: relative; }
 :root .docs-finder .docs-tile { border-radius: 1rem; }
 :root .docs-finder .docs-tile:disabled { opacity: 0.5; cursor: default; }
-:root .docs-finder :is(.docs-finder-place, .docs-tree-toggle, .docs-finder-close, .docs-finder-check, .docs-finder-path button):focus-visible {
+:root .docs-finder :is(.docs-finder-place, .docs-finder-add, .docs-tree-toggle, .docs-finder-close, .docs-finder-check, .docs-finder-path button):focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }

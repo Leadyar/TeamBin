@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { buildFolderTree, factLine, flattenFolderTree, scanSummaryParts } from "../../lib/documents";
+import { useState } from "react";
+import { factLine, scanSummaryParts } from "../../lib/documents";
 import { formatCommandError, formatDateInWorkspaceTimezone } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import {
@@ -15,6 +15,7 @@ import {
 } from "../../lib/tauri/documents";
 import { SettingsGroup, SettingsRow } from "../shared/SettingsLayout";
 import { AlertIcon, ExternalLinkIcon, FolderIcon, PlusIcon, RefreshIcon, SettingsIcon, SparklesIcon, TrashIcon } from "../shared/Icons";
+import { LibraryFolderField } from "./LibraryFolderField";
 
 type DocumentsSettingsTabProps = {
   workspaceId: string;
@@ -50,14 +51,6 @@ export function DocumentsSettingsTab({
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
-  const folderOptions = useMemo(() => {
-    const tree = buildFolderTree(folders);
-    return [
-      { section: "subject", label: t(($) => $.documents.folders.sectionSubjects), nodes: flattenFolderTree(tree.subject) },
-      { section: "third_party", label: t(($) => $.documents.folders.sectionThirdParty), nodes: flattenFolderTree(tree.third_party) },
-    ].filter((group) => group.nodes.length > 0);
-  }, [folders, t]);
-
   async function run<T>(action: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
     try {
@@ -89,8 +82,8 @@ export function DocumentsSettingsTab({
     if (next) onSettings(next);
   }
 
-  async function setSourceTarget(source: DocumentSource, targetFolderId: string) {
-    const next = await run(() => updateDocumentSource(workspaceId, source.id, { targetFolderId: targetFolderId || null }));
+  async function setSourceTarget(source: DocumentSource, targetFolderId: string | null) {
+    const next = await run(() => updateDocumentSource(workspaceId, source.id, { targetFolderId }));
     if (next) {
       onSettings(next);
       onChanged();
@@ -185,25 +178,17 @@ export function DocumentsSettingsTab({
                   </span>
                 ) : (
                   <>
-                    <select
-                      className="quiet-select docs-source-target"
-                      value={source.targetFolderId ?? ""}
+                    <LibraryFolderField
+                      workspaceId={workspaceId}
+                      folders={folders}
+                      value={source.targetFolderId ? { type: "folder", folderId: source.targetFolderId } : { type: "unfiled" }}
                       disabled={busy || agentBusy}
-                      onChange={(event) => void setSourceTarget(source, event.target.value)}
-                      aria-label={t(($) => $.documents.settings.targetFolder)}
-                      title={t(($) => $.documents.settings.targetFolderHint)}
-                    >
-                      <option value="">{t(($) => $.documents.settings.targetNone)}</option>
-                      {folderOptions.map((group) => (
-                        <optgroup key={group.section} label={group.label}>
-                          {group.nodes.map((node) => (
-                            <option key={node.folder.id} value={node.folder.id}>
-                              {`${"\u2003".repeat(node.depth)}${node.folder.title}`}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
+                      onChange={(place) => void setSourceTarget(source, place.type === "folder" ? place.folderId : null)}
+                      label={t(($) => $.documents.settings.targetFolder)}
+                      hint={t(($) => $.documents.settings.targetFolderHint)}
+                      noFolderLabel={t(($) => $.documents.settings.targetNone)}
+                      onFoldersChanged={onChanged}
+                    />
                     <button
                       type="button"
                       className="sx-btn is-sm"

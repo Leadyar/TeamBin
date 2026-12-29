@@ -1,7 +1,7 @@
 export { DocumentsView } from "./DocumentsView";
 export type { DocumentsViewProps } from "./DocumentsView";
-export { DocumentPicker } from "./DocumentPicker";
-export type { DocumentPick } from "./DocumentPicker";
+export { LibraryPicker } from "./LibraryPicker";
+export type { DocumentPick, FolderPlace } from "./LibraryPicker";
 export { LinkedDocuments, LinkedDocumentsList } from "./LinkedDocuments";
 export { DocumentNavigationContext, useDocumentNavigation } from "./DocumentNavigation";
 export type { DocumentNavigation } from "./DocumentNavigation";
