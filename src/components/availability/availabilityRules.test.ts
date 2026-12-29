@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { dateKeysBetween, describeWorkingDays, toggleDay } from "./availabilityRules";
+import { getTranslator } from "../../lib/i18n";
+import { dateKeysBetween, describeWorkingDays, hoursText, minutesBetween, toggleDay } from "./availabilityRules";
 
 describe("availabilityRules", () => {
   it("lists every day in a range across a month end", () => {
@@ -13,5 +14,14 @@ describe("availabilityRules", () => {
     expect(describeWorkingDays([0, 6], options)).toBe("Sa, Su");
     expect(toggleDay([0, 6], 1)).toEqual([0, 1, 6]);
     expect(toggleDay([0, 1, 6], 1)).toEqual([0, 6]);
+  });
+
+  it("measures hourly leave without turning hours into days", () => {
+    const t = getTranslator("en");
+    expect(minutesBetween("09:15", "10:30")).toBe(75);
+    expect(minutesBetween("12:00", "09:00")).toBeLessThan(0);
+    expect(hoursText(75, t)).toBe("1h 15m");
+    expect(hoursText(1800, t)).toBe("30h");
+    expect(hoursText(0, t)).toBe("0m");
   });
 });

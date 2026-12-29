@@ -172,6 +172,14 @@ export function PersonProfileView({ workspaceId, timezone, person, teams, onBack
               ]
                 .filter(Boolean)
                 .join(" · ")}
+              {mine?.locationToday && (
+                <>
+                  {" "}
+                  <span className={`av-badge is-${mine.locationToday}`}>
+                    {mine.locationToday === "remote" ? t(($) => $.availability.location.remoteToday) : t(($) => $.availability.location.onSiteToday)}
+                  </span>
+                </>
+              )}
               {away && (
                 <>
                   {" "}

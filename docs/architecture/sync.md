@@ -58,7 +58,8 @@ task and postponement events, observations, reviews, evidence metadata,
 follow-ups, labels, Jira connections/projects/users/issues/links/status
 mappings, task–Jira links, calendar connections and events, meeting notes,
 1:1 cadences, analyses, competencies and scores, post-mortems, meeting
-attachment metadata, time off, holidays, work schedules, workspace preferences,
+attachment metadata, time off, hourly leave, holidays, work schedules,
+work locations, workspace preferences,
 KPI definitions, analytics settings (working hours and report thresholds),
 notifications, and notification group preferences.
 

@@ -100,6 +100,7 @@ export type ValueLabelGroup =
   | "badges.importance"
   | "badges.entryKind"
   | "availability.kinds"
+  | "availability.location.places"
   | "competencies.builtin"
   | "drawer.eventTypes"
   | "today.boardStages"

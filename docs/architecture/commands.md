@@ -23,7 +23,7 @@ table.
 | Module | Commands |
 | --- | --- |
 | `meetings` | `meeting_note_{list,get,save,delete}`, `meeting_note_action_items`, `one_on_one_open_items`, `one_on_one_overview`, `one_on_one_cadence_set`, `meeting_transcript_{get,clear}`, `transcription_{languages,can_separate_voices,start,audio,stop}` |
-| `availability` | `time_off_{list,save,delete}`, `holiday_{list,save,delete}`, `person_schedule_set`, `availability_overview` |
+| `availability` | `time_off_{list,save,delete}`, `hour_leave_{list,save,delete}`, `work_location_{list,save,delete}`, `location_plan_set`, `holiday_{list,save,delete}`, `person_schedule_set`, `availability_overview` |
 | `preferences` | `workspace_preferences_get`, `workspace_my_team_set` |
 | `system` | `health_check`, `migration_status`, `app_locale_set`, `tls_certificates`, `tls_certificate_trust`, `tls_certificate_remove` |
 | `workspace` | `workspace_list`, `workspace_get`, `workspace_create`, `workspace_update`, `workspace_delete`, `workspace_seed_sample`, `team_list`, `team_create`, `team_update`, `team_delete`, `person_list`, `person_create`, `person_update`, `person_delete` |

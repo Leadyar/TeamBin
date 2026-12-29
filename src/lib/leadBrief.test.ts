@@ -47,6 +47,11 @@ function availability(away: string[], holidayDate?: string): AvailabilityOvervie
         days: { scheduled: 1, holidays: 0, timeOff: 0, available: 1 },
         awayNow: away.includes(p.id) ? timeOff : null,
         nextTimeOff: null,
+        remoteDays: null,
+        onSite: 0,
+        remote: 0,
+        locationToday: null,
+        hourLeaveMinutes: 0,
       }),
     ),
   };

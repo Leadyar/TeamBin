@@ -1,9 +1,12 @@
-//! Availability: time off per person, workspace holidays, and per-person
-//! working days. Dates are `YYYY-MM-DD` keys in the workspace timezone and
+//! Availability: time off per person, workspace holidays, per-person working
+//! days, and where a person works. Dates are `YYYY-MM-DD` keys in the workspace timezone and
 //! ranges include both ends.
 //!
 //! Reports count the same days: see `domain::work_calendar` and
 //! `WorkingSchedule` in the analytics metrics.
+
+pub mod hour_leave;
+pub mod work_location;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -18,6 +21,8 @@ use crate::domain::types::{WorkspaceIdInput, WorkspaceResourceInput};
 use crate::domain::work_calendar::WorkCalendar;
 use crate::domain::{normalize_optional, timezone};
 use crate::error::AppError;
+use hour_leave::HourLeave;
+use work_location::{location_on, WorkLocation};
 
 /// Used when the workspace has no saved schedule (Saturday–Wednesday).
 const DEFAULT_WORKING_DAYS: [u32; 5] = [6, 0, 1, 2, 3];
@@ -56,6 +61,13 @@ pub struct TimeOffListInput {
     pub workspace_id: String,
     #[serde(default)]
     pub person_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonListInput {
+    pub workspace_id: String,
+    pub person_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -126,6 +138,15 @@ pub struct PersonAvailability {
     pub away_now: Option<TimeOff>,
     /// The next time off starting after today, if any.
     pub next_time_off: Option<TimeOff>,
+    /// Weekdays usually worked remotely; `None` when no location is recorded.
+    pub remote_days: Option<Vec<u32>>,
+    /// Available days by location; days without a recorded one are in neither.
+    pub on_site: i64,
+    pub remote: i64,
+    /// `on_site` or `remote`; `None` when not recorded or not working today.
+    pub location_today: Option<&'static str>,
+    /// Hourly leave on available days.
+    pub hour_leave_minutes: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -463,6 +484,39 @@ pub async fn availability_overview(
             .push(entry);
     }
 
+    let plans: HashMap<String, Vec<u32>> = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, remote_days FROM person_location_plans WHERE workspace_id = ?",
+    )
+    .bind(&input.workspace_id)
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .filter_map(|(id, days)| Some((id, serde_json::from_str(&days).ok()?)))
+    .collect();
+    let locations = sqlx::query_as::<_, WorkLocation>(
+        "SELECT * FROM person_work_locations WHERE workspace_id = ? AND end_date >= ?",
+    )
+    .bind(&input.workspace_id)
+    .bind(&earliest)
+    .fetch_all(pool)
+    .await?;
+    let hour_leave = sqlx::query_as::<_, HourLeave>(
+        "SELECT * FROM person_hour_leave WHERE workspace_id = ? AND date BETWEEN ? AND ?",
+    )
+    .bind(&input.workspace_id)
+    .bind(start.to_string())
+    .bind(end.to_string())
+    .fetch_all(pool)
+    .await?;
+    // Today can lie outside the period, whose holidays were loaded above.
+    let today_is_holiday: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM workspace_holidays WHERE workspace_id = ? AND date = ?)",
+    )
+    .bind(&input.workspace_id)
+    .bind(today.to_string())
+    .fetch_one(pool)
+    .await?;
+
     let today_key = today.to_string();
     let people = people
         .into_iter()
@@ -498,12 +552,44 @@ pub async fn availability_overview(
                 .iter()
                 .find(|entry| entry.start_date > today_key)
                 .map(|entry| (*entry).clone());
+            let remote_days = plans.get(&person_id).cloned();
+            let locations: Vec<&WorkLocation> = locations
+                .iter()
+                .filter(|entry| entry.person_id == person_id)
+                .collect();
+            let (mut on_site, mut remote) = (0, 0);
+            for day in start.iter_days().take_while(|day| *day <= end) {
+                if !calendar.is_working_date(day) {
+                    continue;
+                }
+                match location_on(day, remote_days.as_deref(), &locations) {
+                    Some("remote") => remote += 1,
+                    Some(_) => on_site += 1,
+                    None => {}
+                }
+            }
+            let location_today = (calendar.is_working_date(today) && !today_is_holiday)
+                .then(|| location_on(today, remote_days.as_deref(), &locations))
+                .flatten();
+            let hour_leave_minutes = hour_leave
+                .iter()
+                .filter(|entry| entry.person_id == person_id)
+                .filter(|entry| {
+                    parse_date(&entry.date).is_ok_and(|date| calendar.is_working_date(date))
+                })
+                .map(HourLeave::minutes)
+                .sum();
             PersonAvailability {
                 person_id,
                 working_days: own_days,
                 days,
                 away_now,
                 next_time_off,
+                remote_days,
+                on_site,
+                remote,
+                location_today,
+                hour_leave_minutes,
             }
         })
         .collect();

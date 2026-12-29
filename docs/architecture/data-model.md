@@ -28,7 +28,7 @@ The schema is defined only by the ordered SQLx migrations in
 | Jira | `jira_connections`, `jira_connection_status_settings`, `jira_status_mappings`, `jira_projects`, `jira_users`, `jira_issues`, `jira_issue_links`, `jira_sync_runs`, `task_jira_links` |
 | Calendars | `calendar_connections`, `calendar_events` |
 | Meetings | `meeting_notes`, `one_on_one_cadences` |
-| Availability | `person_time_off`, `workspace_holidays`, `person_work_schedules` |
+| Availability | `person_time_off`, `person_hour_leave`, `workspace_holidays`, `person_work_schedules`, `person_location_plans`, `person_work_locations` |
 | Preferences | `workspace_preferences` |
 | Reporting | `kpi_definitions`, `kpi_snapshots`, `report_snapshots` (local-only), `analytics_settings` |
 | Documents (local-only) | `document_settings`, `document_categories`, `document_sources`, `document_items`, `document_origins`, `document_item_tags`, `document_links` (item or folder to a task, person, team, Jira issue, or meeting), `document_folders` (user folder tree, ADR 0012), `document_folder_proposals` (AI folder suggestions, ADR 0013), `document_ref_counters` (last `DOC-<n>` per workspace, ADR 0014), `document_fts` (FTS5), `document_agent_settings` |
@@ -128,7 +128,12 @@ The schema is defined only by the ordered SQLx migrations in
     kept for display.
   - With working hours disabled, all of this is calendar time.
   - Saved report snapshots keep the numbers they were generated with.
-- Deleting a person deletes their time off and schedule.
+- `person_hour_leave` holds leave for some hours of one day. It is a log with a
+  total and never takes a day away ([ADR 0021](../decisions/0021-hourly-leave-and-work-location-are-records.md)).
+- `person_location_plans` holds the weekdays usually worked remotely; no row
+  means the location is not recorded. `person_work_locations` holds dates that
+  differ; the entry changed last wins. Only available days are counted.
+- Deleting a person deletes all of these.
 
 ### Jira
 
@@ -268,7 +273,7 @@ metadata and tombstones. Secret columns (`p2p_secret_key_hex`, `relay_token`,
 The 31 development migrations were combined into the baseline, which keeps the
 number of the last one
 ([ADR 0002](../decisions/0002-consolidated-baseline-migration.md)). The next
-migration is `0036`. From now on:
+migration is `0037`. From now on:
 
 1. Never edit an applied migration; add the next numbered file.
 2. Wrap data seeding in `suppress_triggers` so it does not pollute

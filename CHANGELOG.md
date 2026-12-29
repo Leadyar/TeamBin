@@ -8,6 +8,13 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Work location and hourly leave (2026-12-29)
+
+- A person's Availability tab records where they work: on site or remote for each weekday, and
+  single dates that differ. It counts both for the period, and the profile shows today's location.
+- Leave can be for part of a day, with a start and an end time. It is listed with the other leave
+  and added up in hours. That day still counts as a working day in the reports.
+
 ### Microphone and meeting sound apart (2026-12-29)
 
 - The meeting recorder listens to two sources: "Microphone", and "Meeting", the sound the computer

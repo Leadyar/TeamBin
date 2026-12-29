@@ -1,7 +1,11 @@
 use super::support::temp_pool;
+use crate::application::availability::hour_leave::{self, HourLeaveSaveInput};
+use crate::application::availability::work_location::{
+    self, LocationPlanInput, WorkLocationSaveInput,
+};
 use crate::application::availability::{
-    self, AvailabilityOverviewInput, HolidaySaveInput, PersonScheduleInput, TimeOffListInput,
-    TimeOffSaveInput,
+    self, AvailabilityOverviewInput, HolidaySaveInput, PersonListInput, PersonScheduleInput,
+    TimeOffListInput, TimeOffSaveInput,
 };
 use crate::application::workspace;
 use crate::domain::types::*;
@@ -395,4 +399,150 @@ async fn reports_count_time_off_and_holidays() {
     let weekly = weekly_done_on_time(pool.clone(), "After").await;
     assert_eq!(weekly["onTime"], serde_json::json!(true));
     assert_eq!(weekly["effectiveCommitmentAt"], "2026-03-10T18:00:00+00:00");
+}
+
+fn hours(ws: &str, person: &str, date: &str, start: &str, end: &str) -> HourLeaveSaveInput {
+    HourLeaveSaveInput {
+        workspace_id: ws.to_owned(),
+        id: None,
+        person_id: person.to_owned(),
+        kind: "vacation".to_owned(),
+        date: date.to_owned(),
+        start_time: start.to_owned(),
+        end_time: end.to_owned(),
+        note: None,
+    }
+}
+
+fn place(ws: &str, person: &str, location: &str, start: &str, end: &str) -> WorkLocationSaveInput {
+    WorkLocationSaveInput {
+        workspace_id: ws.to_owned(),
+        id: None,
+        person_id: person.to_owned(),
+        location: location.to_owned(),
+        start_date: start.to_owned(),
+        end_date: end.to_owned(),
+        note: None,
+    }
+}
+
+#[tokio::test]
+async fn hourly_leave_and_work_location_are_logged_without_taking_days_away() {
+    let (pool, ws, person) = setup("Asia/Tehran").await;
+    // Saturday 2026-12-19 to Friday 2026-12-25; works Saturday to Wednesday.
+    let week = || async {
+        availability::availability_overview(
+            &pool,
+            AvailabilityOverviewInput {
+                workspace_id: ws.clone(),
+                since: "2026-12-18T21:00:00Z".to_owned(),
+                until: "2026-12-25T19:00:00Z".to_owned(),
+            },
+        )
+        .await
+        .unwrap()
+        .people
+        .remove(0)
+    };
+    let sara = week().await;
+    assert_eq!((sara.on_site, sara.remote), (0, 0), "nothing is guessed");
+    assert_eq!(sara.remote_days, None);
+
+    // Hourly leave: 1:30 and 2:00, and one on a weekend that does not count.
+    let first =
+        hour_leave::hour_leave_save(&pool, hours(&ws, &person, "2026-12-19", "9:00", "10:30"))
+            .await
+            .unwrap();
+    assert_eq!(first.start_time, "09:00");
+    for (date, start, end) in [
+        ("2026-12-20", "14:00", "16:00"),
+        ("2026-12-25", "10:00", "12:00"),
+        // Right after the first one: no overlap.
+        ("2026-12-19", "10:30", "10:45"),
+    ] {
+        hour_leave::hour_leave_save(&pool, hours(&ws, &person, date, start, end))
+            .await
+            .unwrap();
+    }
+    for (start, end) in [("10:00", "11:00"), ("12:00", "12:00"), ("13:00", "25:00")] {
+        assert!(
+            hour_leave::hour_leave_save(&pool, hours(&ws, &person, "2026-12-19", start, end))
+                .await
+                .is_err(),
+            "{start}-{end}"
+        );
+    }
+    // An entry does not overlap itself.
+    let mut edit = hours(&ws, &person, "2026-12-19", "09:15", "10:30");
+    edit.id = Some(first.id.clone());
+    hour_leave::hour_leave_save(&pool, edit).await.unwrap();
+    let sara = week().await;
+    assert_eq!(sara.hour_leave_minutes, 75 + 15 + 120);
+    assert_eq!((sara.days.time_off, sara.days.available), (0, 5));
+
+    // Usually remote on Monday (1) and Wednesday (3), but on site this Monday.
+    work_location::location_plan_set(
+        &pool,
+        LocationPlanInput {
+            workspace_id: ws.clone(),
+            person_id: person.clone(),
+            remote_days: Some(vec![3, 1, 1]),
+        },
+    )
+    .await
+    .unwrap();
+    let sara = week().await;
+    assert_eq!(sara.remote_days, Some(vec![1, 3]));
+    assert_eq!((sara.on_site, sara.remote), (3, 2));
+    work_location::work_location_save(
+        &pool,
+        place(&ws, &person, "on_site", "2026-12-21", "2026-12-21"),
+    )
+    .await
+    .unwrap();
+    let sara = week().await;
+    assert_eq!((sara.on_site, sara.remote), (4, 1));
+    // A day off is worked nowhere.
+    availability::time_off_save(&pool, leave(&ws, &person, "2026-12-23", "2026-12-23"))
+        .await
+        .unwrap();
+    let sara = week().await;
+    assert_eq!((sara.on_site, sara.remote), (4, 0));
+    assert!(work_location::work_location_save(
+        &pool,
+        place(&ws, &person, "moon", "2026-12-21", "2026-12-21"),
+    )
+    .await
+    .is_err());
+
+    let synced: i64 = sqlx::query_scalar(
+        "SELECT COUNT(DISTINCT table_name) FROM sync_changelog WHERE table_name IN
+         ('person_hour_leave', 'person_location_plans', 'person_work_locations')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(synced, 3);
+
+    workspace::person_delete(
+        &pool,
+        WorkspaceResourceInput {
+            workspace_id: ws.clone(),
+            id: person.clone(),
+        },
+    )
+    .await
+    .unwrap();
+    let person = || PersonListInput {
+        workspace_id: ws.clone(),
+        person_id: person.clone(),
+    };
+    assert!(hour_leave::hour_leave_list(&pool, person())
+        .await
+        .unwrap()
+        .is_empty());
+    assert!(work_location::work_location_list(&pool, person())
+        .await
+        .unwrap()
+        .is_empty());
 }
