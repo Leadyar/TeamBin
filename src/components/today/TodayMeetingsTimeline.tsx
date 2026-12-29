@@ -3,6 +3,7 @@ import { type CalendarConnection, type CalendarEvent } from "../../lib/tauri/cal
 import {
   filterActiveConnectionEvents,
   filterTodayEvents,
+  findActiveMeeting,
   findNextUpcomingMeeting,
 } from "../../lib/timeline";
 import { intlLocale, useI18n } from "../../lib/i18n";
@@ -119,6 +120,9 @@ export function TodayMeetingsTimeline({
     [todayEvents, now],
   );
 
+  // Same choice as TodayHero, which shows one current meeting.
+  const heroEvent = useMemo(() => findActiveMeeting(todayEvents.filter((ev) => !ev.allDay), now), [todayEvents, now]);
+
   // Cancelled ("skipped") meetings fold into one line under the live ones.
   const [showSkipped, setShowSkipped] = useState(false);
   const liveEvents = useMemo(() => todayEvents.filter((ev) => ev.controlStatus !== "skipped"), [todayEvents]);
@@ -145,6 +149,7 @@ export function TodayMeetingsTimeline({
         now={now}
         isCompact={compact}
         isNext={ev.id === nextUpcomingEvent?.id}
+        isInHero={ev.id === heroEvent?.id}
         swatchColor={conn?.color || "var(--accent)"}
         workspaceTimezone={workspaceTimezone}
         onSelectEvent={onSelectEvent}

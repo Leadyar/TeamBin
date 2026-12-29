@@ -36,6 +36,19 @@ export function appendAgenda(agenda: string, lines: string[]): string {
   return `${base}${base ? "\n" : ""}${fresh.join("\n")}\n`;
 }
 
+/** Whether `appendAgenda` already put this line in the agenda. */
+export function isInAgenda(agenda: string, line: string): boolean {
+  return agenda.split("\n").some((entry) => entry.trim() === `- ${line}`);
+}
+
+/** Takes back a line `appendAgenda` added. A line edited since then stays. */
+export function removeFromAgenda(agenda: string, line: string): string {
+  return agenda
+    .split("\n")
+    .filter((entry) => entry.trim() !== `- ${line}`)
+    .join("\n");
+}
+
 /** Team filter: "all", "none" (people without a team), or a team id. */
 export function matchesTeamFilter(teamId: string | null | undefined, filter: string): boolean {
   if (filter === "all") return true;

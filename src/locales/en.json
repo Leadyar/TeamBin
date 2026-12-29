@@ -726,6 +726,14 @@
     "recurringMeetingTooltip": "This meeting is a recurring series",
     "moreAttendees": "+{{n}} more",
     "clickToOpenAndManage": "Click to open and manage in main app",
+    "suggestion": {
+      "title": "Suggested next step",
+      "oneOnOne": "Hold a 1:1 with {{name}} today.",
+      "dueSince": "It has been due since {{date}}.",
+      "basis": "It is overdue on your 1:1 schedule.",
+      "prepare": "Prepare 1:1",
+      "notNow": "Not now"
+    },
     "leadBrief": {
       "title": "Needs you today",
       "holiday": "Holiday today",
@@ -3737,6 +3745,8 @@
       "questions": "Questions to ask",
       "followUps": "Suggested follow-ups",
       "addToAgenda": "Add to agenda",
+      "addAll": "Add all",
+      "added": "Added",
       "addAsActionItem": "Add as action item",
       "dateIssues": "Dates to check",
       "dateIssuesHint": "These stored dates look wrong and can lower the score unfairly. Fix them on the task and the score updates.",

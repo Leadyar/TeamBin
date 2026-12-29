@@ -2412,10 +2412,6 @@
 
 /* ---------- Library picker: a glass window over the page or modal ---------- */
 :root .docs-finder {
-  --glass: rgba(250, 250, 248, 0.72);
-  --glass-side: rgba(255, 255, 255, 0.42);
-  --glass-field: rgba(17, 17, 19, 0.06);
-  --glass-edge: rgba(255, 255, 255, 0.75);
   width: min(60rem, calc(100vw - 2rem));
   max-width: none;
   height: min(40rem, calc(100dvh - 2rem));
@@ -2426,17 +2422,10 @@
   border: 1px solid var(--border-strong);
   border-radius: 1.5rem;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(36px) saturate(180%);
-  backdrop-filter: blur(36px) saturate(180%);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   box-shadow: inset 0 1px 0 var(--glass-edge), 0 30px 80px -12px rgba(0, 0, 0, 0.45);
   color: var(--text);
-}
-
-:root[data-theme="dark"] .docs-finder {
-  --glass: rgba(34, 36, 41, 0.68);
-  --glass-side: rgba(255, 255, 255, 0.055);
-  --glass-field: rgba(255, 255, 255, 0.09);
-  --glass-edge: rgba(255, 255, 255, 0.2);
 }
 
 :root .docs-finder::backdrop {
@@ -2713,13 +2702,5 @@
   :root .docs-finder { animation: docs-finder-in 180ms ease-out; }
   @keyframes docs-finder-in {
     from { opacity: 0; transform: scale(0.97); }
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :root .docs-finder {
-    background: var(--surface-elevated);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }

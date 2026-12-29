@@ -173,6 +173,10 @@ export default function App() {
     setMeetingsRequest({ kind: "event", event, transcript });
     setActiveScreen("meetings");
   };
+  const startOneOnOne = (personId: string) => {
+    setMeetingsRequest({ kind: "person", personId });
+    setActiveScreen("meetings");
+  };
   // My team (Settings → General) for the top-bar team menu.
   const myTeam = useMemo(() => teams.find((team) => team.id === existingTeam(myTeamId, teams)) ?? null, [teams, myTeamId]);
   const myTeamMembers = useMemo(
@@ -856,6 +860,7 @@ export default function App() {
                 followUpStats={followUpStats}
                 onNavigate={setActiveScreen}
                 onOpenPerson={(personId) => openProfile(personId, "today")}
+                onPrepareOneOnOne={startOneOnOne}
                 onRefreshCalendars={refreshCalendars}
                 onCalendarEventUpdated={(updated) =>
                   setCalendarEvents((curr) =>
@@ -1062,10 +1067,7 @@ export default function App() {
                   setSelectedTaskId(taskId);
                   setSelectedTaskTab("overview");
                 }}
-                onStartOneOnOne={(personId) => {
-                  setMeetingsRequest({ kind: "person", personId });
-                  setActiveScreen("meetings");
-                }}
+                onStartOneOnOne={startOneOnOne}
                 onOpenMeetingNote={(noteId) => {
                   setMeetingsRequest({ kind: "note", noteId });
                   setActiveScreen("meetings");

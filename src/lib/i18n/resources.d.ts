@@ -2369,8 +2369,10 @@ export default interface Resources {
     "meetingsPage": {
       "ai": {
         "about": "About this analysis",
+        "addAll": "Add all",
         "addAsActionItem": "Add as action item",
         "addToAgenda": "Add to agenda",
+        "added": "Added",
         "changeRange": "Change",
         "checkText": {
           "bulk_closed": "Closed at {{at}} together with {{count, number}} other task, probably in bulk rather than when the work ended." | "Closed at {{at}} together with {{count, number}} other tasks, probably in bulk rather than when the work ended.",
@@ -4117,6 +4119,14 @@ export default interface Resources {
       "recurringBadge": "Recurring",
       "recurringMeetingTooltip": "This meeting is a recurring series",
       "reopenTask": "Reopen task",
+      "suggestion": {
+        "basis": "It is overdue on your 1:1 schedule.",
+        "dueSince": "It has been due since {{date}}.",
+        "notNow": "Not now",
+        "oneOnOne": "Hold a 1:1 with {{name}} today.",
+        "prepare": "Prepare 1:1",
+        "title": "Suggested next step"
+      },
       "syncSources": {
         "calendar": "Calendar",
         "jira": "Jira",

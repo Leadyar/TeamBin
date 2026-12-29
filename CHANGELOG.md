@@ -8,6 +8,26 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Calmer Today screen (2026-12-29)
+
+- Today suggests one next step: the longest overdue 1:1 with someone who is here
+  today, with a button that opens it. "Not now" hides it until tomorrow. It is a
+  rule over your 1:1 schedule and uses no AI.
+- Task rows say what is pressing in words (overdue, due today, Urgent, High)
+  instead of a colour bar and a red dot.
+- Board stages use the segmented control. "Needs you today" and today's meetings
+  are plain rows, and the current meeting is no longer announced twice.
+
+### 1:1 window as a sheet, shared glass and controls (2026-12-29)
+
+- The 1:1 and meeting note window has Close, the title and Save at the top, and
+  its fields are grouped in rows. The preparation panel can be hidden.
+- Each AI talking point has its own Add button, and pressing it again takes the
+  point back out of the agenda. AI analysis still starts only when you ask for it.
+- The top bar, the More menu and the library window share one glass style, which
+  turns solid when the system asks for less transparency. Segmented controls,
+  button corners and flat primary buttons now match across the app.
+
 ### One window to select files and folders (2026-12-29)
 
 - Every place that selects documents or folders of the library now opens the window of the task

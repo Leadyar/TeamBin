@@ -4027,18 +4027,6 @@
   color: var(--success-text);
 }
 
-.urgent-alert-dot {
-  position: absolute;
-  top: -2px;
-  inset-inline-end: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: var(--radius-full);
-  background: var(--critical);
-  box-shadow: 0 0 6px var(--critical);
-  flex-shrink: 0;
-}
-
 /* Task Dates Modal Card */
 .task-dates-modal-card {
   max-width: 620px;

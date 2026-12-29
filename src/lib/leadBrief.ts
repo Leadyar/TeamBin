@@ -57,6 +57,17 @@ export function buildLeadBrief({ todayKey, people, followUpStats, oneOnOnes, ava
   return items;
 }
 
+/**
+ * The one step to suggest from the brief: the longest overdue 1:1 with
+ * someone who is here today. A plain rule over stored data, not AI.
+ */
+export function suggestedOneOnOne(items: LeadBriefItem[]): Person | null {
+  if (items.some((item) => item.kind === "holiday")) return null;
+  const away = new Set(items.flatMap((item) => (item.kind === "awayToday" ? item.people.map((person) => person.id) : [])));
+  const overdue = items.flatMap((item) => (item.kind === "overdueOneOnOnes" ? item.people : []));
+  return overdue.find((person) => !away.has(person.id)) ?? null;
+}
+
 /** Up to `max` names joined for display, and how many more were left out. */
 export function summarizeNames(people: Person[], max = 2): { names: string[]; more: number } {
   return { names: people.slice(0, max).map((person) => getPersonDisplayName(person)), more: Math.max(people.length - max, 0) };

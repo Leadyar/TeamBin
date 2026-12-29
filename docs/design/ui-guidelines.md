@@ -227,7 +227,8 @@ Keep nested surfaces concentric so `inner-radius <= outer-radius`:
 | `--radius-none` | `0px` | — | Sharp divider seams and flush edges |
 | `--radius-xs` | `0.25rem` (4px) | — | Micro tags, status dots, inline code, tooltips |
 | `--radius-sm` | `0.375rem` (6px) | — | Filter chips, mini badges, compact triggers |
-| `--radius-md` | `0.5rem` (8px) | `--radius-control` | Buttons, text inputs, selects, icon buttons |
+| `--radius-md` | `0.5rem` (8px) | — | Rows, tiles, small buttons |
+| `--radius-ctl` | `0.625rem` (10px) | `--radius-control` | Buttons, text inputs, selects, icon buttons |
 | `--radius-lg` | `0.75rem` (12px) | `--radius-inner` | Subcards, dropdown menus, segmented tracks, feed bubbles |
 | `--radius-xl` | `1rem` (16px) | `--radius-card` | Top-level panels, bento cards, popovers |
 | `--radius-2xl` | `1.25rem` (20px) | `--radius-overlay` | Modals, slide-over drawers, command palette |
@@ -291,8 +292,10 @@ everything around it is quiet.
    icons, and age labels appear on row `:hover` / `:focus-within` inside
    `@media (hover: hover)`. Touch devices (`hover: none`) always show them.
    Never hide something that signals a problem (an urgent dot stays visible).
-6. **Tabs are underlines, not boxes.** A hairline track and a 2px
-   `--workspace-color` indicator under the active tab; counts are plain
+6. **Page tabs are underlines, not boxes.** On the Today board, in a sheet or in a settings row,
+   switching between views of the same thing uses `.segmented-control`
+   (`--segment-*` tokens: a quiet track with a raised active item). Page tabs
+   have a hairline track and a 2px `--workspace-color` indicator under the active tab; counts are plain
    text and only the active count gets a quiet pill.
 7. **Small, fixed type scale.** Use `--text-2xs` … `--text-xl` and
    `--weight-*` only; no more than three sizes inside a component. Page
@@ -302,7 +305,9 @@ everything around it is quiet.
 8. **Shared control heights.** Controls in one row share `--control-h-sm`
    (28px ghost), `--control-h` (36px default), or `--control-h-lg` (44px tabs
    and touch targets).
-9. **List rows are two lines, person first.** A row is the priority marker
+9. **List rows are two lines, person first.** On Today the row ends with one
+   word for what is pressing (overdue, due today, Urgent, High) and has no colour
+   marker. In the widget and other lists, a row is the priority marker
    in the start gutter, the avatar, then the title on line 1 (truncated, full
    text in `title`) and the meta on line 2 (Jira key, Jira status, label,
    age); the overflow menu sits at the end. Rows sit inside the panel with
@@ -430,6 +435,14 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
   `.drawer-panel` with `--radius-overlay`, `--surface-elevated`, `--border-strong`,
   and `--shadow-lg`. Keep headers and primary action footers sticky while the
   inner body scrolls cleanly.
+- **Sheets:** `.mt-editor.is-sheet` (the 1:1 and meeting note window) puts Close,
+  the title and Save in the head, groups fields as rows in one `.mt-group`, and
+  keeps rare actions in the footer. AI analysis there starts only from its button.
+- **Glass:** use `--glass`, `--glass-filter` and `--glass-edge` for floating chrome
+  only: the top bar, the More menu, the library window. Lists, cards and sheets
+  stay solid. The tokens turn solid under `prefers-reduced-transparency`. An element
+  inside a parent with its own `backdrop-filter` cannot blur the page, so put the
+  parent's glass on a pseudo-element, as `.topbar::before` does.
 - **Popovers & Z-Index Layering:** Nested pickers inside modals (such as
   `.datepicker-popover` at `z-index: 200` and dropdown menus) must stay above
   modal headers/footers and handle nested `Escape` closure cleanly without

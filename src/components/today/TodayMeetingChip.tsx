@@ -11,6 +11,8 @@ export interface TodayMeetingChipProps {
   now: Date;
   isCompact: boolean;
   isNext: boolean;
+  /** The hero already shows this meeting as current, with its Join button. */
+  isInHero?: boolean;
   swatchColor: string;
   workspaceTimezone: string;
   onSelectEvent: (event: CalendarEvent) => void;
@@ -23,6 +25,7 @@ export function TodayMeetingChip({
   now,
   isCompact,
   isNext,
+  isInHero = false,
   swatchColor,
   workspaceTimezone,
   onSelectEvent,
@@ -97,7 +100,7 @@ export function TodayMeetingChip({
                 {t(($) => $.schedule.meetingStatuses.skipped)}
               </span>
             )}
-            {isNow && (
+            {isNow && !isInHero && (
               <span className="today-meeting-live-pill">
                 <span className="timeline-live-dot" aria-hidden="true" />
                 {t(($) => $.today.nowOngoingBadge)}
@@ -177,7 +180,7 @@ export function TodayMeetingChip({
               <span>{t(($) => $.meetingsPage.transcript.title)}</span>
             </button>
           )}
-          {event.meetingUrl && (
+          {event.meetingUrl && !isInHero && (
             <a
               href={event.meetingUrl}
               target="_blank"

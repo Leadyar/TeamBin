@@ -23,7 +23,7 @@ export function TodayBoardActions({
       {onToggleFilters && (
         <button
           type="button"
-          className={["task-board-icon-btn", filtersOpen || hasActiveFilters ? "active" : ""]
+          className={["task-board-icon-btn task-board-filter-btn", filtersOpen || hasActiveFilters ? "active" : ""]
             .filter(Boolean)
             .join(" ")}
           aria-expanded={filtersOpen}
@@ -32,6 +32,7 @@ export function TodayBoardActions({
           onClick={onToggleFilters}
         >
           <FilterIcon size={16} />
+          <span className="task-board-filter-label">{t(($) => $.today.filterBtn)}</span>
           {hasActiveFilters && <span className="filter-dot" aria-hidden="true" />}
         </button>
       )}

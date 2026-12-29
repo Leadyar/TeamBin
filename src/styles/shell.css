@@ -1108,13 +1108,21 @@
   min-height: var(--topbar-h);
   padding-block: var(--space-2);
   padding-inline: var(--space-5);
-  background: var(--topbar-bg);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border-bottom: 1px solid var(--hairline);
   -webkit-user-select: none;
   user-select: none;
   transition: background-color var(--transition-base), border-color var(--transition-base);
+}
+
+/* On a pseudo-element, so menus inside the bar can blur the page themselves. */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 
 :root[data-theme="dark"] .topbar {

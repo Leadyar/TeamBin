@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OneOnOneStatus } from "../../lib/tauri/meetings";
-import { appendAgenda, daysUntil, matchesTeamFilter, sortForOneOnOnes } from "./meetingRules";
+import { appendAgenda, daysUntil, isInAgenda, matchesTeamFilter, removeFromAgenda, sortForOneOnOnes } from "./meetingRules";
 
 const status = (personId: string, extra: Partial<OneOnOneStatus>): OneOnOneStatus => ({
   personId,
@@ -34,6 +34,9 @@ describe("meetingRules", () => {
     expect(once).toBe("- Release plan\n- On-call rota\n");
     expect(appendAgenda(once, ["On-call rota"])).toBe(once);
     expect(appendAgenda("", ["One"])).toBe("- One\n");
+    expect(isInAgenda(once, "On-call rota")).toBe(true);
+    expect(isInAgenda(once, "On-call")).toBe(false);
+    expect(removeFromAgenda("My own topic\n- One\n", "One")).toBe("My own topic\n");
   });
 
   it("counts whole days until a date", () => {

@@ -11,6 +11,7 @@ import {
   groupDateIssues,
   type TaskDateIssue,
 } from "../../lib/oneOnOneAnalysis";
+import { isInAgenda } from "./meetingRules";
 import { getAgentSettings } from "../../lib/tauri/documents";
 import {
   cancelOneOnOneAnalysis,
@@ -49,6 +50,9 @@ type Props = {
   ensureSaved: () => Promise<string>;
   onAddToAgenda: (lines: string[]) => void;
   onAddActionItem: (title: string) => void;
+  onRemoveFromAgenda: (line: string) => void;
+  /** The agenda text, to show which talking points are already in it. */
+  agenda: string;
   onOpenAiSettings?: () => void;
   onInspectTask?: (taskId: string) => void;
 };
@@ -74,6 +78,8 @@ export function OneOnOneAiPanel({
   taskNames,
   ensureSaved,
   onAddToAgenda,
+  onRemoveFromAgenda,
+  agenda,
   onAddActionItem,
   onOpenAiSettings,
   onInspectTask,
@@ -330,6 +336,8 @@ export function OneOnOneAiPanel({
           periodLabel={periodLabel(shown)}
           onNewAnalysis={formOpen ? undefined : () => setFormOpen(true)}
           onAddToAgenda={onAddToAgenda}
+          onRemoveFromAgenda={onRemoveFromAgenda}
+          agenda={agenda}
           onAddActionItem={onAddActionItem}
           onInspectTask={onInspectTask}
           footer={
@@ -403,6 +411,8 @@ function AnalysisView({
   periodLabel,
   onNewAnalysis,
   onAddToAgenda,
+  onRemoveFromAgenda,
+  agenda,
   onAddActionItem,
   onInspectTask,
   footer,
@@ -414,6 +424,8 @@ function AnalysisView({
   periodLabel: string;
   onNewAnalysis?: () => void;
   onAddToAgenda: (lines: string[]) => void;
+  onRemoveFromAgenda: (line: string) => void;
+  agenda: string;
   onAddActionItem: (title: string) => void;
   onInspectTask?: (taskId: string) => void;
   footer: ReactNode;
@@ -473,17 +485,34 @@ function AnalysisView({
         <section className="mt-ai-block">
           <div className="mt-ai-block-head">
             <h5>{t(($) => $.meetingsPage.ai.talkingPoints)}</h5>
-            <button type="button" className="sx-btn is-sm is-ghost" onClick={() => onAddToAgenda(talkingPoints)}>
+            <button
+              type="button"
+              className="sx-btn is-sm is-ghost"
+              disabled={talkingPoints.every((item) => isInAgenda(agenda, item))}
+              onClick={() => onAddToAgenda(talkingPoints)}
+            >
               <PlusIcon size={13} />
-              <span>{t(($) => $.meetingsPage.ai.addToAgenda)}</span>
+              <span>{t(($) => $.meetingsPage.ai.addAll)}</span>
             </button>
           </div>
-          <ul className="mt-ai-list">
-            {visiblePoints.map((item, index) => (
-              <li key={index}>
-                {item}
-              </li>
-            ))}
+          <ul className="mt-ai-points">
+            {visiblePoints.map((item, index) => {
+              const added = isInAgenda(agenda, item);
+              return (
+                <li key={index}>
+                  <span dir="auto">{item}</span>
+                  <button
+                    type="button"
+                    className={`sx-btn is-sm mt-ai-point-add ${added ? "is-added" : ""}`}
+                    aria-pressed={added}
+                    aria-label={`${t(($) => $.meetingsPage.ai.addToAgenda)}: ${item}`}
+                    onClick={() => (added ? onRemoveFromAgenda(item) : onAddToAgenda([item]))}
+                  >
+                    {added ? t(($) => $.meetingsPage.ai.added) : t(($) => $.meetingsPage.editor.addItem)}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {talkingPoints.length > TALKING_POINTS_SHOWN && (
             <div>

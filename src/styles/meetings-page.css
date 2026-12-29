@@ -159,12 +159,28 @@
   min-width: 0;
   min-height: 0;
   border-inline-start: 1px solid var(--hairline);
-  background: var(--surface-2);
+  background: var(--surface-elevated);
+}
+
+:root .mt-side[hidden] {
+  display: none;
 }
 
 :root .mt-side-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   flex-shrink: 0;
-  padding-inline: var(--space-4);
+  margin: var(--space-4) var(--space-4) 0;
+}
+
+:root .mt-side-tabs button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
 }
 
 :root .mt-side-panel {
@@ -266,6 +282,125 @@
   font-size: var(--text-xs);
 }
 
+/* Meeting sheet: actions in the head, fields grouped on a quiet canvas */
+:root .mt-editor.is-sheet {
+  background: var(--bg);
+}
+
+:root .mt-sheet-head {
+  display: grid;
+  grid-template-columns: minmax(auto, 1fr) minmax(0, auto) minmax(auto, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--hairline);
+  background: var(--surface-elevated);
+}
+
+:root .mt-sheet-head > .mt-sheet-btn {
+  justify-self: start;
+}
+
+:root .mt-sheet-title {
+  min-width: 0;
+  text-align: center;
+}
+
+:root .mt-sheet-title h3 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:root .mt-sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+:root .mt-sheet-head .mt-sheet-btn {
+  height: var(--control-h);
+  padding: 0 var(--space-4);
+  border-color: transparent;
+  border-radius: var(--radius-full);
+}
+
+:root .mt-sheet-head .mt-sheet-btn:not(.is-primary) {
+  background: var(--segment-track);
+}
+
+:root .mt-sheet-head .mt-sheet-btn[aria-expanded="true"] {
+  background: var(--workspace-color-soft);
+  color: var(--workspace-color-deep);
+}
+
+:root .is-sheet .mt-group {
+  border-radius: var(--radius-inner);
+  background: var(--surface-elevated);
+}
+
+:root .is-sheet .mt-group > .sx-field {
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--control-h-lg);
+  margin-inline-start: var(--space-4);
+  padding-inline-end: var(--space-2);
+}
+
+:root .is-sheet .mt-group > .sx-field + .sx-field {
+  border-block-start: 1px solid var(--hairline);
+}
+
+:root .is-sheet .mt-group .sx-field-label {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular, 400);
+}
+
+:root .is-sheet .mt-group :is(.sx-input, .quiet-select, .datepicker-trigger) {
+  width: 100%;
+  background: transparent;
+  box-shadow: none;
+}
+
+:root .is-sheet .mt-group :is(.sx-input, .datepicker-trigger):not(:focus) {
+  border-color: transparent;
+}
+
+:root .is-sheet .mt-editor-main > .sx-field > .sx-field-label {
+  font-size: var(--text-sm);
+}
+
+:root .is-sheet textarea.sx-input,
+:root .is-sheet .mt-item-add > .sx-input {
+  background: var(--surface-elevated);
+}
+
+:root .is-sheet textarea.sx-input {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-inner);
+}
+
+:root .is-sheet textarea.sx-input:not(:focus) {
+  border-color: transparent;
+}
+
+:root .is-sheet .mt-editor-footer {
+  padding: var(--space-2) var(--space-4);
+  border-block-start-color: var(--hairline);
+  background: var(--surface-elevated);
+}
+
+:root .is-sheet > .mt-editor-error {
+  margin-block: var(--space-3);
+}
+
 /* Brief */
 :root .mt-brief {
   display: grid;
@@ -301,7 +436,7 @@
 :root .mt-brief-stats div {
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 :root .mt-brief-stats dt {
@@ -349,6 +484,19 @@
   :root .mt-editor.has-brief .mt-editor-body {
     grid-template-columns: minmax(0, 1fr);
     overflow: auto;
+  }
+
+  :root .mt-sheet-head {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  :root .mt-sheet-head .mt-sheet-btn {
+    padding-inline: var(--space-3);
+  }
+
+  :root .is-sheet .mt-group > .sx-field {
+    grid-template-columns: 6rem minmax(0, 1fr);
   }
 
   :root .mt-editor.has-brief .mt-editor-main,
@@ -705,6 +853,40 @@
 :root .mt-ai-list.is-plain {
   padding-inline-start: 0;
   list-style: none;
+}
+
+/* Talking points: each one goes into the agenda, or back out, on its own */
+:root .mt-ai-points {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root .mt-ai-points > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--hairline);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+:root .mt-ai-point-add {
+  flex-shrink: 0;
+  min-width: 4.5rem;
+  border-color: transparent;
+  border-radius: var(--radius-full);
+  background: var(--workspace-color-soft);
+  color: var(--workspace-color-deep);
+}
+
+:root .mt-ai-point-add.is-added {
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
 }
 
 /* Folded sections: one quiet row each until opened */

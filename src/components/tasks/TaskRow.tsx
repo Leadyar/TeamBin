@@ -181,6 +181,19 @@ export function TaskRow({
   const isUrgent = Boolean(deadlineInfo && isUrgentDeadline(deadlineInfo) && !isDone && !isCancelled);
   const taskName = template?.name ?? t(($) => $.taskRow.fallbackTask);
 
+  // The one thing to know about this row, in words: a pressing date first,
+  // then the priority when it is above normal.
+  const attention =
+    compact || isDone || isCancelled
+      ? null
+      : deadlineInfo && isUrgent
+        ? { tone: deadlineInfo.urgency === "overdue" ? "danger" : "warning", label: formatDeadlineLabel(deadlineInfo, locale, calendarSystem, t) }
+        : isOverdue
+          ? { tone: "danger", label: t(($) => $.taskPlan.overdue) }
+          : task.importance === "critical" || task.importance === "high"
+            ? { tone: task.importance === "critical" ? "danger" : "warning", label: t(($) => $.badges.importance[task.importance]) }
+            : null;
+
   // Counts of evidence
   const taskEvidenceCount = useMemo(
     () => evidence.filter((e) => e.taskInstanceId === task.id).length,
@@ -367,6 +380,8 @@ export function TaskRow({
               )}
 
               {/* Compact mode drops the overflow menu: clicking the whole card does the same thing */}
+              {attention && <span className={`task-attention is-${attention.tone}`}>{attention.label}</span>}
+
               {!compact && (
                 <div className="task-more-menu-wrap" ref={menuRef}>
                   <button
@@ -382,9 +397,6 @@ export function TaskRow({
                     }}
                   >
                     <MoreVerticalIcon size={15} />
-                    {isUrgent && !isDone && (
-                      <span className="urgent-alert-dot" aria-hidden="true" />
-                    )}
                   </button>
                   {menuOpen && (
                     <div className="task-more-dropdown" role="menu" data-no-drag="true">

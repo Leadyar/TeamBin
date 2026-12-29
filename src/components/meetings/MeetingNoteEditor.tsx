@@ -16,8 +16,8 @@ import {
 } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
 import { DatePicker } from "../shared/DatePicker";
-import { AlertCircleIcon, CalendarIcon, FileTextIcon, SparklesIcon, StarIcon, TrashIcon, XIcon } from "../shared/Icons";
-import { appendAgenda } from "./meetingRules";
+import { AlertCircleIcon, CalendarIcon, FileTextIcon, SparklesIcon, StarIcon, TrashIcon } from "../shared/Icons";
+import { appendAgenda, removeFromAgenda } from "./meetingRules";
 import { MeetingActionItems } from "./MeetingActionItems";
 import { LinkedDocuments } from "../documents/LinkedDocuments";
 import { MeetingTranscript } from "./MeetingTranscript";
@@ -84,12 +84,14 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Preparation beside the notes: the brief, or the AI analysis.
   const [sideTab, setSideTab] = useState<SideTab>("brief");
+  const [sideOpen, setSideOpen] = useState(true);
   const [timing, setTiming] = useState<OneOnOneTiming | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const { noteId: recordedNoteId } = useMeetingRecording();
 
   const kind = note?.kind ?? draft.kind;
   const isOneOnOne = kind === "one_on_one";
+  const hasSide = isOneOnOne && Boolean(personId);
   const heldAtIso = heldLocal ? localDateTimeToIso(heldLocal) : draft.heldAt;
   // Looked up here, because the notes can load later and the person can change.
   const previousHeldAt = isOneOnOne && personId ? previousOneOnOne(personId, heldAtIso, saved?.id) : null;
@@ -220,27 +222,44 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={requestClose}>
       <form
-        className={`modal-card mt-editor ${isOneOnOne ? "has-brief" : ""}`}
+        className={`modal-card mt-editor is-sheet ${hasSide && sideOpen ? "has-brief" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="meeting-editor-title"
         onMouseDown={(event) => event.stopPropagation()}
         onSubmit={save}
       >
-        <div className="modal-header">
-          <div>
-            <p className="eyebrow">{isOneOnOne ? t(($) => $.meetingsPage.kind.oneOnOne) : t(($) => $.meetingsPage.kind.meeting)}</p>
-            <h3 id="meeting-editor-title">{title || t(($) => $.meetingsPage.editor.untitled)}</h3>
+        <header className="mt-sheet-head">
+          <button type="button" className="sx-btn mt-sheet-btn" disabled={busy} onClick={requestClose}>
+            {t(($) => $.common.close)}
+          </button>
+          <div className="mt-sheet-title">
+            <h3 id="meeting-editor-title" dir="auto">
+              {title || (isOneOnOne && personId ? `1:1 · ${personName(personId)}` : t(($) => $.meetingsPage.editor.untitled))}
+            </h3>
             {draft.eventLabel && (
               <p className="modal-subtitle">
                 <CalendarIcon size={13} /> {draft.eventLabel}
               </p>
             )}
           </div>
-          <button type="button" className="modal-close-btn" onClick={requestClose} aria-label={t(($) => $.common.close)}>
-            <XIcon size={16} />
-          </button>
-        </div>
+          <div className="mt-sheet-actions">
+            {hasSide && (
+              <button
+                type="button"
+                className="sx-btn mt-sheet-btn"
+                aria-expanded={sideOpen}
+                aria-controls="meeting-side"
+                onClick={() => setSideOpen((open) => !open)}
+              >
+                {t(($) => $.meetingsPage.editor.prepare)}
+              </button>
+            )}
+            <button type="submit" className="sx-btn is-primary mt-sheet-btn" disabled={busy || (!dirty && Boolean(saved))}>
+              {t(($) => $.meetingsPage.editor.save)}
+            </button>
+          </div>
+        </header>
 
         {error && (
           <p className="sx-msg is-error mt-editor-error" role="alert">
@@ -251,7 +270,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
 
         <div className="mt-editor-body">
           <div className="mt-editor-main">
-            <div className="sx-field-grid">
+            <div className="mt-group">
               <label className="sx-field">
                 <span className="sx-field-label">{t(($) => $.meetingsPage.editor.titleField)}</span>
                 <input
@@ -337,9 +356,9 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
             )}
           </div>
 
-          {isOneOnOne && personId && (
-            <aside className="mt-side" aria-label={t(($) => $.meetingsPage.editor.prepare)}>
-              <div className="sx-tabs mt-side-tabs" role="tablist" aria-label={t(($) => $.meetingsPage.editor.prepare)}>
+          {hasSide && (
+            <aside id="meeting-side" className="mt-side" hidden={!sideOpen} aria-label={t(($) => $.meetingsPage.editor.prepare)}>
+              <div className="segmented-control mt-side-tabs" role="tablist" aria-label={t(($) => $.meetingsPage.editor.prepare)}>
                 {SIDE_TABS.map((tab) => (
                   <button
                     key={tab}
@@ -349,7 +368,7 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
                     aria-selected={sideTab === tab}
                     aria-controls="meeting-side-panel"
                     tabIndex={sideTab === tab ? 0 : -1}
-                    className={`sx-tab ${sideTab === tab ? "is-active" : ""}`}
+                    className={sideTab === tab ? "active" : ""}
                     onClick={() => setSideTab(tab)}
                     onKeyDown={(event) => {
                       if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
@@ -422,6 +441,8 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
                       setAgenda((current) => appendAgenda(current, lines));
                       setDirty(true);
                     }}
+                    onRemoveFromAgenda={(line) => touch(setAgenda)(removeFromAgenda(agenda, line))}
+                    agenda={agenda}
                     onAddActionItem={(title) => addActionItem(title)}
                     onOpenAiSettings={onOpenAiSettings}
                     onInspectTask={onInspectTask}
@@ -432,39 +453,35 @@ export function MeetingNoteEditor({ workspaceId, timezone, people, taskNames, no
           )}
         </div>
 
-        <div className="calendar-modal-footer mt-editor-footer">
-          {saved &&
-            (confirmDelete ? (
-              <span className="lb-confirm" role="group" aria-label={t(($) => $.meetingsPage.editor.deleteConfirm)}>
-                <span>{t(($) => $.meetingsPage.editor.deleteConfirm)}</span>
-                <button type="button" className="sx-btn is-sm is-danger" disabled={busy} onClick={() => void remove()}>
-                  {t(($) => $.common.delete)}
+        {(saved || dirty) && (
+          <div className="calendar-modal-footer mt-editor-footer">
+            {saved &&
+              (confirmDelete ? (
+                <span className="lb-confirm" role="group" aria-label={t(($) => $.meetingsPage.editor.deleteConfirm)}>
+                  <span>{t(($) => $.meetingsPage.editor.deleteConfirm)}</span>
+                  <button type="button" className="sx-btn is-sm is-danger" disabled={busy} onClick={() => void remove()}>
+                    {t(($) => $.common.delete)}
+                  </button>
+                  <button type="button" className="sx-btn is-sm" onClick={() => setConfirmDelete(false)}>
+                    {t(($) => $.common.cancel)}
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className="tm-icon-btn is-danger" onClick={() => setConfirmDelete(true)} aria-label={t(($) => $.common.delete)} title={t(($) => $.common.delete)}>
+                  <TrashIcon size={15} />
                 </button>
-                <button type="button" className="sx-btn is-sm" onClick={() => setConfirmDelete(false)}>
-                  {t(($) => $.common.cancel)}
-                </button>
-              </span>
-            ) : (
-              <button type="button" className="tm-icon-btn is-danger" onClick={() => setConfirmDelete(true)} aria-label={t(($) => $.common.delete)} title={t(($) => $.common.delete)}>
-                <TrashIcon size={15} />
+              ))}
+            {isOneOnOne && personId && saved && (
+              <button type="button" className="sx-btn is-ghost" disabled={busy} onClick={() => setReportOpen(true)}>
+                <FileTextIcon size={14} />
+                <span>{t(($) => $.meetingsPage.report.button)}</span>
               </button>
-            ))}
-          {isOneOnOne && personId && saved && (
-            <button type="button" className="sx-btn is-ghost" disabled={busy} onClick={() => setReportOpen(true)}>
-              <FileTextIcon size={14} />
-              <span>{t(($) => $.meetingsPage.report.button)}</span>
-            </button>
-          )}
-          <span className="mt-editor-status muted">
-            {dirty ? t(($) => $.meetingsPage.editor.unsaved) : saved ? t(($) => $.meetingsPage.editor.saved) : ""}
-          </span>
-          <button type="button" className="sx-btn" disabled={busy} onClick={requestClose}>
-            {t(($) => $.common.close)}
-          </button>
-          <button type="submit" className="sx-btn is-primary" disabled={busy || (!dirty && Boolean(saved))}>
-            {t(($) => $.meetingsPage.editor.save)}
-          </button>
-        </div>
+            )}
+            <span className="mt-editor-status muted">
+              {dirty ? t(($) => $.meetingsPage.editor.unsaved) : saved ? t(($) => $.meetingsPage.editor.saved) : ""}
+            </span>
+          </div>
+        )}
       </form>
       {reportOpen && saved && personId && (
         // Keeps clicks in the report from reaching the editor's backdrop, which closes it.

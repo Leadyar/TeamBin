@@ -3,7 +3,7 @@ import type { Person } from "./tauri";
 import type { FollowUpStats } from "./followups";
 import type { AvailabilityOverview, PersonAvailability, TimeOff } from "./tauri/availability";
 import type { OneOnOneStatus } from "./tauri/meetings";
-import { buildLeadBrief, summarizeNames } from "./leadBrief";
+import { buildLeadBrief, suggestedOneOnOne, summarizeNames } from "./leadBrief";
 
 function person(id: string, firstName: string): Person {
   return { id, firstName, lastName: null } as unknown as Person;
@@ -103,5 +103,18 @@ describe("summarizeNames", () => {
   it("shows the first names and counts the rest", () => {
     expect(summarizeNames([ali, sara, reza])).toEqual({ names: ["Ali", "Sara"], more: 1 });
     expect(summarizeNames([ali])).toEqual({ names: ["Ali"], more: 0 });
+  });
+});
+
+describe("suggestedOneOnOne", () => {
+  it("takes the longest overdue 1:1 with someone who is here", () => {
+    const overdue = { kind: "overdueOneOnOnes", people: [ali, sara] } as const;
+    expect(suggestedOneOnOne([{ ...overdue, people: [ali, sara] }])).toBe(ali);
+    expect(suggestedOneOnOne([{ ...overdue, people: [ali, sara] }, { kind: "awayToday", people: [ali] }])).toBe(sara);
+  });
+
+  it("suggests nothing on a holiday or when no 1:1 is overdue", () => {
+    expect(suggestedOneOnOne([{ kind: "holiday", name: "Yalda" }, { kind: "overdueOneOnOnes", people: [ali] }])).toBeNull();
+    expect(suggestedOneOnOne([{ kind: "blockers", count: 2 }])).toBeNull();
   });
 });

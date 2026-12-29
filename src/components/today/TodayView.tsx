@@ -78,6 +78,7 @@ type TodayViewProps = {
   followUpStats?: FollowUpStats | null;
   onNavigate?: (screen: ScreenId) => void;
   onOpenPerson?: (personId: string) => void;
+  onPrepareOneOnOne?: (personId: string) => void;
   onCalendarEventUpdated?: (event: CalendarEvent) => void;
   onRefreshCalendars?: () => Promise<void>;
   onOpenTaskById?: (taskId: string) => void;
@@ -120,6 +121,7 @@ export function TodayView({
   followUpStats = null,
   onNavigate,
   onOpenPerson,
+  onPrepareOneOnOne,
   onCalendarEventUpdated,
   onRefreshCalendars,
   onOpenTaskById,
@@ -763,15 +765,16 @@ export function TodayView({
         </div>
 
         <div className="today-side">
-          {onNavigate && onOpenPerson && (
+          {onNavigate && onOpenPerson && onPrepareOneOnOne && (
             <TodayLeadBrief
               workspaceId={workspaceId}
+              workspaceTimezone={workspaceTimezone}
               todayKey={todayKey}
               people={people}
-              teams={teams}
               followUpStats={followUpStats}
               onNavigate={onNavigate}
               onOpenPerson={onOpenPerson}
+              onPrepareOneOnOne={onPrepareOneOnOne}
             />
           )}
           <TodayMeetingsTimeline
