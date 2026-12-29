@@ -548,7 +548,7 @@ export function FollowUpsView({
         </div>
       </header>
 
-      <div className="today-board-card">
+      <div className="today-board-card has-notch">
         <FollowUpsToolbar
           activeTab={activeTab}
           onSelectTab={setActiveTab}

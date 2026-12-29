@@ -36,7 +36,7 @@
 :root .drawer-panel .drawer-card,
 :root .drawer-panel .drawer-card:hover {
   border: 1px solid var(--panel-border);
-  border-radius: var(--panel-radius);
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
   box-shadow: var(--panel-shadow);
 }

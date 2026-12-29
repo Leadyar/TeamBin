@@ -342,12 +342,12 @@ export function NotificationsView({
 
               <button
                 type="button"
-                className="nc-btn is-primary"
+                className="btn-cta"
                 aria-expanded={showCustomForm}
                 onClick={() => setShowCustomForm((open) => !open)}
               >
-                <PlusIcon size={14} />
-                <span>{t(($) => $.notifications.scheduleCustom)}</span>
+                <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
+                <span className="btn-cta-label">{t(($) => $.notifications.scheduleCustom)}</span>
               </button>
 
               <NotifMoreMenu label={t(($) => $.notifications.moreActions)} items={moreActions} />

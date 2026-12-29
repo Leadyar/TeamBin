@@ -124,6 +124,16 @@ export function FollowUpsToolbar({
         </div>
 
         <div className="task-board-list-actions">
+          <button
+            type="button"
+            className="btn-cta"
+            aria-label={createLabel}
+            title={createLabel}
+            onClick={onOpenCreateModal}
+          >
+            <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
+            <span className="btn-cta-label">{createLabel}</span>
+          </button>
           {showViewModeToggle && (
             <div className={`fu-view-switch is-${viewMode}`} role="group" aria-label={t(($) => $.followupsHub.viewModeAria)}>
               <button
@@ -159,16 +169,6 @@ export function FollowUpsToolbar({
           >
             <FilterIcon size={16} />
             {canReset && <span className="filter-dot" aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="btn-primary task-board-create-btn followups-new-btn"
-            aria-label={createLabel}
-            title={createLabel}
-            onClick={onOpenCreateModal}
-          >
-            <PlusIcon size={15} />
-            <span className="task-board-create-label">{createLabel}</span>
           </button>
         </div>
       </div>

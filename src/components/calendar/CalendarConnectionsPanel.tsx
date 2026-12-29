@@ -373,8 +373,8 @@ export function CalendarConnectionsPanel({
                 <span>{t(($) => $.schedule.syncAllBtn)}</span>
               </button>
             )}
-            <button type="button" className="sx-btn is-primary" onClick={openNewCalendar}>
-              <PlusIcon size={14} />
+            <button type="button" className="btn-cta" onClick={openNewCalendar}>
+              <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
               <span>{t(($) => $.schedule.newCalendarBtn)}</span>
             </button>
           </>

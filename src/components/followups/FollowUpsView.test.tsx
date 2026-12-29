@@ -157,7 +157,7 @@ describe("Follow-ups redesigned components", () => {
     expect(collapsed).toContain("followups-tab-rail");
     expect(collapsed).toContain('role="tablist"');
     expect(collapsed).toContain('aria-controls="followups-main-panel"');
-    expect(collapsed).toContain("followups-new-btn");
+    expect(collapsed).toContain("btn-cta");
     expect(collapsed).not.toContain('id="followups-filter-drawer"');
 
     const expanded = renderToStaticMarkup(

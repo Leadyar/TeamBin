@@ -20,12 +20,6 @@
 }
 
 /* ---------- Month switcher in the card toolbar ---------- */
-:root .archive-stage .archive-month {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 :root .archive-stage .archive-month .task-board-icon-btn:disabled {
   opacity: 0.35;
   cursor: default;
@@ -122,15 +116,6 @@
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 640px) {
-  :root .archive-stage .task-board-toolbar {
-    flex-wrap: wrap;
-  }
-
-  :root .archive-stage .task-board-list-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-
   :root .archive-stage .archive-month-label {
     min-width: 0;
   }

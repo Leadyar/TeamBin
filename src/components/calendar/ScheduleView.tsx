@@ -286,7 +286,7 @@ export function ScheduleView({
         </div>
       </header>
 
-      <div className="today-board-card schedule-card">
+      <div className="today-board-card has-notch schedule-card">
         <div className="task-board-toolbar">
           <div className="task-board-list-actions">
             {hasRemoteConnections && (

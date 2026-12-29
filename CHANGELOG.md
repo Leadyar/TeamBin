@@ -8,6 +8,13 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### One header design on every page (2026-12-30)
+
+- Follow-ups, Review, Archive, Documents, Jira and Calendar show their actions in a notch at
+  the corner of the card, like Today, with round buttons and the same spacing.
+- The main action of each page uses the new main button. In Jira this is Sync Issues.
+- Cards have the same larger corners across these pages, Settings, Team, 1:1s and Sync.
+
 ### Calmer Today screen (2026-12-29)
 
 - Today suggests one next step: the longest overdue 1:1 with someone who is here

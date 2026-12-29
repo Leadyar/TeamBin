@@ -349,7 +349,7 @@ export function DocumentsView({
         </div>
       </header>
 
-      <div className="today-board-card">
+      <div className="today-board-card has-notch">
         <div className="task-board-toolbar">
           <div className="task-board-rail" role="tablist" aria-label={t(($) => $.documents.tabsAria)}>
             {tabs.map((tab, index) => {
@@ -377,31 +377,17 @@ export function DocumentsView({
           </div>
 
           <div className="task-board-list-actions">
-            <button
-              type="button"
-              className="task-board-icon-btn docs-scan-btn"
-              onClick={() => runSync()}
-              disabled={scanning || !libraryReady}
-              aria-label={scanLabel}
-              title={libraryReady ? scanLabel : t(($) => $.documents.sync.needsSetup)}
-            >
-              <RefreshIcon size={16} className={scanning ? "spin" : ""} />
-              {scanning && progress && progress.total > 0 && (
-                <span className="docs-scan-progress">
-                  {numFmt.format(Math.min(100, Math.round((progress.processed / progress.total) * 100)))}%
-                </span>
-              )}
-            </button>
             <div className="docs-add" ref={addMenuRef}>
               <button
                 type="button"
-                className="btn-primary task-board-create-btn"
+                className="btn-cta"
+                aria-label={t(($) => $.documents.add)}
                 aria-haspopup="menu"
                 aria-expanded={addOpen}
                 onClick={() => setAddOpen((open) => !open)}
               >
-                <PlusIcon size={15} />
-                <span className="task-board-create-label">{t(($) => $.documents.add)}</span>
+                <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
+                <span className="btn-cta-label">{t(($) => $.documents.add)}</span>
               </button>
               {addOpen && (
                 <div className="docs-add-menu" role="menu" aria-label={t(($) => $.documents.addMenuAria)}>
@@ -432,6 +418,21 @@ export function DocumentsView({
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              className="task-board-icon-btn docs-scan-btn"
+              onClick={() => runSync()}
+              disabled={scanning || !libraryReady}
+              aria-label={scanLabel}
+              title={libraryReady ? scanLabel : t(($) => $.documents.sync.needsSetup)}
+            >
+              <RefreshIcon size={16} className={scanning ? "spin" : ""} />
+              {scanning && progress && progress.total > 0 && (
+                <span className="docs-scan-progress">
+                  {numFmt.format(Math.min(100, Math.round((progress.processed / progress.total) * 100)))}%
+                </span>
+              )}
+            </button>
           </div>
         </div>
 

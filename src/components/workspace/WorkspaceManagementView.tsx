@@ -160,8 +160,8 @@ export function WorkspaceManagementView({
         subtitle={t(($) => $.workspaces.subtitle)}
         actions={
           <>
-            <button type="button" className="sx-btn is-primary" onClick={() => selectItem("new")}>
-              <PlusIcon size={14} />
+            <button type="button" className="btn-cta" onClick={() => selectItem("new")}>
+              <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
               <span>{t(($) => $.workspaces.newWorkspaceItem)}</span>
             </button>
           </>

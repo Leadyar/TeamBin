@@ -319,7 +319,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
           <>
             <button
               type="button"
-              className="sx-btn is-primary"
+              className="btn-cta"
               onClick={() => {
                 if (tab === "one_on_ones" && selected) startOneOnOne(selected);
                 else if (tab === "post_mortems") setEditingPostMortem({ record: null });
@@ -331,7 +331,7 @@ export function MeetingsView({ workspace, timezone, people, teams, myTeamId, cal
               }}
               disabled={tab === "one_on_ones" && !selected}
             >
-              <PlusIcon size={15} />
+              <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
               <span>
                 {tab === "one_on_ones"
                   ? t(($) => $.meetingsPage.startOneOnOne)

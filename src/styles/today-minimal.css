@@ -1451,7 +1451,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   7b. Today only. The widget windows keep the compact tabs and the priority
+   7b. Board pages. The widget windows keep the compact tabs and the priority
        marker.
    -------------------------------------------------------------------------- */
 
@@ -1500,18 +1500,12 @@
   font-size: var(--text-xs);
 }
 
-/* The board's actions sit on the canvas, in a notch cut from the top end corner
-   of the card. The notch is painted over the card, not masked out of it, so the
-   row menus and tooltips can still leave the card. */
-/* Nested curves run parallel when the outer radius is the inner one plus the
-   gap: tab bar 18px + 8px = 26px. Two of these also fill the 52px side of the
-   notch, so its edge is one smooth S. The cards beside it use the same radius. */
-:root .daily-stage.task-board-stage:has(> .today-layout > .has-notch) {
-  /* The one gap of the header: around the tabs, the buttons and the notch */
-  --bar-gap: var(--space-2);
-  --panel-radius: round(1.125rem + var(--bar-gap), 1px);
-}
-
+/* The actions of a board page sit on the canvas, in a notch cut from the top end
+   corner of the card. The notch is painted over the card, not masked out of it,
+   so row menus and tooltips can still leave the card.
+   Nested curves run parallel when the outer radius is the inner one plus the
+   gap: see --panel-radius. Two of these also fill the side of the notch, so its
+   edge is one smooth S. */
 :root .daily-stage.task-board-stage .today-board-card.has-notch {
   --notch-r: var(--panel-radius);
   /* Opaque, so the line stays even where the curves overlap the borders */
@@ -1555,7 +1549,8 @@
 
 :root .daily-stage.task-board-stage .has-notch .task-board-toolbar .task-board-list-actions {
   position: relative;
-  z-index: 1;
+  /* Above sticky headings of the card, whose square corners it rounds off */
+  z-index: 2;
   align-self: stretch;
   align-items: flex-start;
   /* Covers the border of the card */
@@ -1624,6 +1619,52 @@
   color: var(--workspace-color-deep, var(--accent));
 }
 
+/* Controls that belong together share one pill */
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > :is(.fu-view-switch, .archive-month) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--control-h-lg);
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-full);
+  background: var(--panel-bg);
+  box-shadow: var(--panel-shadow);
+}
+
+:root .daily-stage.task-board-stage .has-notch :is(.fu-view-switch, .archive-month) > .task-board-icon-btn {
+  width: var(--control-h);
+  min-width: var(--control-h);
+  height: var(--control-h);
+  min-height: var(--control-h);
+  border-radius: var(--radius-full);
+}
+
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions > .quiet-select {
+  height: var(--control-h-lg);
+  padding-inline-start: var(--space-4);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-full);
+  background-color: var(--panel-bg);
+  box-shadow: var(--panel-shadow);
+}
+
+/* The card is the frame already, so a second dashed one would touch it */
+:root .daily-stage.task-board-stage .today-board-card .task-board-empty {
+  border: 0;
+  background: transparent;
+}
+
+:root .daily-stage.task-board-stage .task-board-empty .btn-primary {
+  border-radius: var(--radius-full);
+}
+
+/* An open menu of the notch lies over the content of the card */
+:root .daily-stage.task-board-stage .has-notch .task-board-list-actions:has([aria-haspopup][aria-expanded="true"]) {
+  z-index: 20;
+}
+
 :root .daily-stage.task-board-stage .task-board-create-btn {
   border-radius: var(--radius-control);
 }
@@ -1632,7 +1673,7 @@
   background: transparent;
 }
 
-/* No colour marker on Today rows */
+/* No colour marker on the rows of board pages */
 :root .daily-stage.task-board-stage .task-sketch-card::before {
   content: none;
 }

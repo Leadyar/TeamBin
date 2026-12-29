@@ -1116,6 +1116,8 @@ export function IntegrationsView({
     document.getElementById(`jira-tab-${tabs[next].id}`)?.focus();
   }
 
+  const syncAllLabel = isSyncing ? t(($) => $.common.syncingEllipsis) : t(($) => $.integrations.syncAll);
+
   return (
     <section className="daily-stage task-board-stage jira-stage" aria-labelledby="jira-heading">
       <header className="task-board-header">
@@ -1141,14 +1143,14 @@ export function IntegrationsView({
         </div>
       </header>
 
-      <div className="today-board-card">
+      <div className={`today-board-card ${activeConnection ? "has-notch" : ""}`}>
         {connections.length === 0 || !activeConnection ? (
           <div className="task-board-empty empty-calm jira-empty">
             <p>{t(($) => $.integrations.emptyTitle)}</p>
             <p className="muted">{t(($) => $.integrations.emptyDesc)}</p>
-            <button type="button" className="btn-primary task-board-create-btn" onClick={openAddModal}>
-              <PlusIcon size={15} />
-              <span>{t(($) => $.integrations.emptyAction)}</span>
+            <button type="button" className="btn-cta" onClick={openAddModal}>
+              <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
+              <span className="btn-cta-label">{t(($) => $.integrations.emptyAction)}</span>
             </button>
           </div>
         ) : (
@@ -1178,6 +1180,18 @@ export function IntegrationsView({
               </div>
 
               <div className="task-board-list-actions">
+                <button
+                  type="button"
+                  className="btn-cta"
+                  aria-label={syncAllLabel}
+                  onClick={() => void handleSync("")}
+                  disabled={isSyncing}
+                >
+                  <span className="btn-cta-icon" aria-hidden="true">
+                    <RefreshIcon size={16} className={isSyncing ? "spin" : ""} />
+                  </span>
+                  <span className="btn-cta-label">{syncAllLabel}</span>
+                </button>
                 {connections.length > 1 && (
                   <select
                     className="quiet-select jira-connection-select"
@@ -1229,17 +1243,6 @@ export function IntegrationsView({
                     <CheckCircleIcon size={16} className={isSyncingLinkedTasks ? "spin" : ""} />
                   </button>
                 )}
-                <button
-                  type="button"
-                  className="btn-primary task-board-create-btn"
-                  onClick={() => void handleSync("")}
-                  disabled={isSyncing}
-                >
-                  <RefreshIcon size={15} className={isSyncing ? "spin" : ""} />
-                  <span className="task-board-create-label">
-                    {isSyncing ? t(($) => $.common.syncingEllipsis) : t(($) => $.integrations.syncAll)}
-                  </span>
-                </button>
               </div>
             </div>
 

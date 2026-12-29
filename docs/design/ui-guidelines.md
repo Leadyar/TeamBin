@@ -292,7 +292,7 @@ everything around it is quiet.
    icons, and age labels appear on row `:hover` / `:focus-within` inside
    `@media (hover: hover)`. Touch devices (`hover: none`) always show them.
    Never hide something that signals a problem (an urgent dot stays visible).
-6. **Page tabs are underlines, not boxes.** On the Today board, in a sheet or in a settings row,
+6. **Page tabs are underlines, not boxes.** On a board page, in a sheet or in a settings row,
    switching between views of the same thing uses `.segmented-control`
    (`--segment-*` tokens: a quiet track with a raised active item). Page tabs
    have a hairline track and a 2px `--workspace-color` indicator under the active tab; counts are plain
@@ -438,12 +438,14 @@ Defined in [`src/app/navigation.tsx`](../../src/app/navigation.tsx) and rendered
   the title and Save in the head, groups fields as rows in one `.mt-group`, and
   keeps rare actions in the footer. AI analysis there starts only from its button.
 - **Main action:** `.btn-cta` is a pill with its icon in a disc, for the one main
-  action of a page. Today's New Task uses it. Other actions stay `.btn-primary`
-  or `.sx-btn`.
-- **Card notch:** `.today-board-card.has-notch` puts the actions of the Today card
-  in a notch at its top end corner. `--bar-gap` is the only gap in that header.
-  Nested curves follow one rule: outer radius = inner radius + gap (18px + 8px =
-  26px). All cards on Today use that radius.
+  action in the header of a page. Buttons beside it are pills or circles of the
+  same height. Other actions stay `.btn-primary` or `.sx-btn`.
+- **Card notch:** `.today-board-card.has-notch` puts the actions of a board page
+  (Today, Follow-ups, Review, Archive, Documents, Jira, Calendar) in a notch at
+  the top end corner of its card, main action first. `--bar-gap` is the only gap
+  in that header.
+- **Nested corners:** outer radius = inner radius + gap (18px + 8px).
+  `--panel-radius` holds the result; use it for the cards of a page.
 - **Glass:** use `--glass`, `--glass-filter` and `--glass-edge` for floating chrome
   only: the top bar and every menu that opens from it, the library window. Lists, cards and sheets
   stay solid. The tokens turn solid under `prefers-reduced-transparency`. An element

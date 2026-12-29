@@ -506,7 +506,7 @@ export function TaskReviewView({
         </div>
       </header>
 
-      <div className="today-board-card">
+      <div className="today-board-card has-notch">
         <div className="task-board-toolbar">
           <div className="task-board-rail" role="tablist" aria-label={t(($) => $.reviewsHub.tabsLabel)}>
             {tabs.map((tab, index) => {

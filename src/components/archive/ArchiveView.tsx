@@ -164,7 +164,7 @@ export function ArchiveView({
         </div>
       </header>
 
-      <div className="today-board-card">
+      <div className="today-board-card has-notch">
         <div className="task-board-toolbar">
           <div className="task-board-rail" role="tablist" aria-label={t(($) => $.archive.railAria)}>
             {STAGES.map((id) => (

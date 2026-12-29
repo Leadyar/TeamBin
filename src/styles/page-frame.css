@@ -35,12 +35,20 @@
 }
 
 /* Phones: header buttons take a full row and share it */
+/* The buttons beside the main action take its shape */
+:root .app-page .page-header-actions > .sx-btn {
+  height: var(--control-h-lg);
+  padding-inline: var(--space-5);
+  border-color: var(--panel-border);
+  border-radius: var(--radius-full);
+}
+
 @media (max-width: 640px) {
   :root .app-page .page-header-actions {
     width: 100%;
   }
 
-  :root .app-page .page-header-actions > .sx-btn {
+  :root .app-page .page-header-actions > :is(.sx-btn, .btn-cta) {
     flex: 1;
   }
 }

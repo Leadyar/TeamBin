@@ -267,8 +267,8 @@ export function TemplatesView({ workspace, timezone, people, teams, taskTemplate
               <PlusIcon size={15} />
               <span>{t(($) => $.templatesPage.newChecklist)}</span>
             </button>
-            <button type="button" className="sx-btn is-primary" onClick={openNewTemplate}>
-              <PlusIcon size={15} />
+            <button type="button" className="btn-cta" onClick={openNewTemplate}>
+              <span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span>
               <span>{t(($) => $.templatesPage.newTemplate)}</span>
             </button>
           </>

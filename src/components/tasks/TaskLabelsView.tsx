@@ -82,7 +82,7 @@ export function TaskLabelsView({ workspace, labels, tasks, templates, onLabelsCh
       subtitle={t(($) => $.labelsPage.subtitle)}
       actions={
         <>
-          <button type="button" className="sx-btn is-primary" onClick={openCreate}><PlusIcon size={15} /><span>{t(($) => $.labelsPage.newLabel)}</span></button>
+          <button type="button" className="btn-cta" onClick={openCreate}><span className="btn-cta-icon" aria-hidden="true"><PlusIcon size={16} /></span><span>{t(($) => $.labelsPage.newLabel)}</span></button>
         </>
       }
     />

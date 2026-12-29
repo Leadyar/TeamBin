@@ -398,8 +398,8 @@ export function TeamImpactView({
               <PlusIcon size={14} />
               <span>{t(($) => $.team.newTeamBtn)}</span>
             </button>
-            <button type="button" className="sx-btn is-primary" onClick={openAddPersonModal}>
-              <UserPlusIcon size={15} />
+            <button type="button" className="btn-cta" onClick={openAddPersonModal}>
+              <span className="btn-cta-icon" aria-hidden="true"><UserPlusIcon size={16} /></span>
               <span>{t(($) => $.team.addPersonModalBtn)}</span>
             </button>
           </>
