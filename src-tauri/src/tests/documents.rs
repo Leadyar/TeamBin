@@ -2839,6 +2839,18 @@ async fn sync_keeps_folders_renamed_or_moved_on_disk() {
         folders::folder_dir(&rows, &specs, "").as_deref(),
         Some("Third-Party Services/Vendor/Specs")
     );
+    assert_eq!(
+        crate::application::documents::library_folder_path(&pool, WS, Some(&specs), None)
+            .await
+            .unwrap(),
+        root.join("Third-Party Services/Vendor/Specs")
+    );
+    assert_eq!(
+        crate::application::documents::library_folder_path(&pool, WS, None, Some("third_party"))
+            .await
+            .unwrap(),
+        root.join("Third-Party Services")
+    );
     assert_eq!(rows.len(), before.len() + 1);
     // Documents are found by the new folder names.
     assert_eq!(titles(&pool, "vendor").await.len(), 3);

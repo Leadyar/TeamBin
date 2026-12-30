@@ -28,6 +28,7 @@ import {
   listFolderLinks,
   moveItems,
   openDocumentFile,
+  openLibraryFolder,
   saveFolder,
   searchDocuments,
   type ArchiveEntry,
@@ -628,9 +629,44 @@ export function DocumentsLibraryTab({
     ]);
   }
 
+  function openOnComputer(place: { folderId: string | null; section: FolderSection | null }): MenuEntry {
+    return {
+      id: "computer",
+      label: isMacPlatform() ? t(($) => $.documents.folders.openInFinder) : t(($) => $.documents.folders.openInFileManager),
+      icon: <ExternalLinkIcon size={14} />,
+      onSelect: () => void openLibraryFolder(workspaceId, place).catch((reason) => onError(formatCommandError(reason))),
+    };
+  }
+
+  /** Menu of the empty space: acts on the open location. Rows and controls keep their own menu. */
+  function spaceMenu(event: MouseEvent) {
+    const target = event.target as Element;
+    if (event.defaultPrevented || !event.currentTarget.contains(target) || target.closest("button, a, input, textarea, select, li")) return;
+    const toggleView: MenuEntry = {
+      id: "view",
+      label: view === "grid" ? t(($) => $.documents.folders.viewList) : t(($) => $.documents.folders.viewGrid),
+      icon: view === "grid" ? <ListIcon size={14} /> : <LayoutGridIcon size={14} />,
+      onSelect: () => setView(view === "grid" ? "list" : "grid"),
+    };
+    const section = currentFolder?.section ?? (location.type === "section" ? location.section : "subject");
+    openMenu(event, currentFolder?.title ?? t(($) => $.documents.tabLibrary), inArchive ? [toggleView] : [
+      {
+        id: "new",
+        label: t(($) => $.documents.folders.newFolder),
+        icon: <FolderPlusIcon size={14} />,
+        disabled: locked,
+        onSelect: () => setFolderModal({ mode: "create", parentId: currentFolder?.id ?? null, section }),
+      },
+      "separator",
+      openOnComputer(importDestination(null, location)),
+      toggleView,
+    ]);
+  }
+
   function folderMenu(event: MouseEvent, folder: DocumentFolder) {
     openMenu(event, folder.title, [
       { id: "open", label: t(($) => $.documents.folders.open), icon: <FolderIcon size={14} />, onSelect: () => navigate({ type: "folder", folderId: folder.id }) },
+      openOnComputer({ folderId: folder.id, section: null }),
       { id: "new", label: t(($) => $.documents.folders.newSubfolder), icon: <FolderPlusIcon size={14} />, disabled: locked, onSelect: () => setFolderModal({ mode: "create", parentId: folder.id, section: folder.section }) },
       { id: "edit", label: t(($) => $.documents.folders.edit), icon: <EditIcon size={14} />, disabled: locked, onSelect: () => setFolderModal({ mode: "edit", folder }) },
       {
@@ -924,7 +960,7 @@ export function DocumentsLibraryTab({
         isDragged={isDragged}
       />
 
-      <div className="docs-fm-main">
+      <div className="docs-fm-main" onContextMenu={spaceMenu}>
         {(location.type !== "all" || searching) && (
           <div className="docs-fm-bar">
             <nav className="docs-crumbs" aria-label={t(($) => $.documents.folders.breadcrumb)}>
@@ -1049,7 +1085,7 @@ export function DocumentsLibraryTab({
       )}
 
       {fileDrop.active && (
-        <div className="docs-file-drop" aria-live="polite">
+        <div className={`docs-file-drop ${fileDrop.overKey ? "has-target" : ""}`} aria-live="polite">
           <span className="docs-file-drop-label">
             <strong dir="auto">{importLabel()}</strong>
             <span className="muted">{t(($) => $.documents.drag.dropHint)}</span>

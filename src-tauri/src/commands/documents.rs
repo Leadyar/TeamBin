@@ -466,6 +466,43 @@ pub async fn documents_file_open(
     open_path(&path, input.id.is_some() && !input.reveal)
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderOpenInput {
+    pub workspace_id: String,
+    pub folder_id: Option<String>,
+    pub section: Option<String>,
+}
+
+/// Opens a document folder, a section, or the library in the file manager.
+#[tauri::command]
+pub async fn documents_folder_open(
+    state: State<'_, AppState>,
+    input: FolderOpenInput,
+) -> Result<(), AppError> {
+    let pool = state.pool().await;
+    let path = documents::library_folder_path(
+        &pool,
+        &input.workspace_id,
+        input.folder_id.as_deref(),
+        input.section.as_deref(),
+    )
+    .await?;
+    open_folder(&path)
+}
+
+#[cfg(desktop)]
+fn open_folder(path: &std::path::Path) -> Result<(), AppError> {
+    // A folder named like a program (`x.app`) is shown, so macOS cannot launch it.
+    let launches = crate::application::mail::is_executable_name(&path.to_string_lossy());
+    super::mail::show_file(path, !launches)
+}
+
+#[cfg(not(desktop))]
+fn open_folder(path: &std::path::Path) -> Result<(), AppError> {
+    open_path(path, true)
+}
+
 #[cfg(desktop)]
 fn open_path(path: &std::path::Path, open: bool) -> Result<(), AppError> {
     let name = path.to_string_lossy();

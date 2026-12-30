@@ -1949,6 +1949,34 @@ pub async fn library_file_path(
     Ok(path)
 }
 
+/// Absolute path of a document folder, which must exist, or of a section.
+/// A section without a directory yet, or neither, gives the library itself.
+pub async fn library_folder_path(
+    pool: &SqlitePool,
+    workspace_id: &str,
+    folder_id: Option<&str>,
+    section: Option<&str>,
+) -> Result<PathBuf, AppError> {
+    let root = require_library(pool, workspace_id).await?;
+    if let Some(id) = folder_id {
+        let rows = folders::load_folders(pool, workspace_id).await?;
+        let relative = folders::folder_dir(&rows, id, "")
+            .ok_or_else(|| AppError::not_found("document folder", id))?;
+        let path = resolve_in_library(&root, &relative)?;
+        if !path.is_dir() {
+            return Err(AppError::invalid("errors.invalid.documentFolderMissing"));
+        }
+        return Ok(path);
+    }
+    if let Some(section) = section {
+        let path = resolve_in_library(&root, crate::domain::documents::section_root(section))?;
+        if path.is_dir() {
+            return Ok(path);
+        }
+    }
+    Ok(root)
+}
+
 /// A capped table preview of a spreadsheet, CSV, or TSV document.
 pub async fn sheet_preview(
     pool: &SqlitePool,

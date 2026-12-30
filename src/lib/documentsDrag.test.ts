@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDrop, dropTargetKey, importDestination, parseDropTarget, physicalToLogical, type DragPayload } from "./documentsDrag";
+import { canDrop, dropTargetKey, importDestination, parseDropTarget, fileDragPoint, type DragPayload } from "./documentsDrag";
 import type { DocumentFolder } from "./tauri/documents";
 
 function folder(id: string, parentId: string | null, section: DocumentFolder["section"] = "subject"): DocumentFolder {
@@ -73,15 +73,19 @@ describe("copying", () => {
   });
 });
 
-describe("physicalToLogical", () => {
+describe("fileDragPoint", () => {
+  it("keeps the point on macOS and Linux, which already send logical pixels", () => {
+    expect(fileDragPoint({ x: 200, y: 100 }, 2, false)).toEqual({ x: 200, y: 100 });
+  });
+
   it("divides by the device pixel ratio", () => {
-    expect(physicalToLogical({ x: 200, y: 100 }, 2)).toEqual({ x: 100, y: 50 });
-    expect(physicalToLogical({ x: 150, y: 75 }, 1.5)).toEqual({ x: 100, y: 50 });
+    expect(fileDragPoint({ x: 200, y: 100 }, 2, true)).toEqual({ x: 100, y: 50 });
+    expect(fileDragPoint({ x: 150, y: 75 }, 1.5, true)).toEqual({ x: 100, y: 50 });
   });
 
   it("treats a missing ratio as 1", () => {
-    expect(physicalToLogical({ x: 10, y: 20 }, 0)).toEqual({ x: 10, y: 20 });
-    expect(physicalToLogical({ x: 10, y: 20 }, Number.NaN)).toEqual({ x: 10, y: 20 });
+    expect(fileDragPoint({ x: 10, y: 20 }, 0, true)).toEqual({ x: 10, y: 20 });
+    expect(fileDragPoint({ x: 10, y: 20 }, Number.NaN, true)).toEqual({ x: 10, y: 20 });
   });
 });
 

@@ -1252,6 +1252,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  /* Room to right-click and to drop files, also in a folder with little in it. */
+  align-self: stretch;
+  min-height: min(28rem, 60vh);
   gap: var(--space-3);
   min-width: 0;
 }
@@ -1896,19 +1899,27 @@
   position: absolute;
   inset: var(--space-2);
   z-index: 20;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: var(--space-5);
   border: 1.5px dashed var(--accent-border);
   border-radius: var(--radius-card);
   pointer-events: none;
 }
 
+/* The folder under the pointer is marked instead of the whole library. */
+:root .docs-file-drop.has-target {
+  border-color: transparent;
+}
+
+/* Fixed, so a long list cannot push it out of the window. */
 :root .docs-file-drop-label {
+  position: fixed;
+  z-index: 1000;
+  inset-block-end: 1.5rem;
+  inset-inline: 0;
   display: grid;
   gap: 0.15rem;
-  max-inline-size: min(28rem, 100%);
+  width: fit-content;
+  max-width: min(28rem, calc(100vw - 2rem));
+  margin-inline: auto;
   padding: 0.55rem 1rem;
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-lg);

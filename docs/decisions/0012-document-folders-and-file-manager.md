@@ -105,8 +105,9 @@ category folder. That does not fit how documentation actually arrives:
   use pointer events: a movement threshold, or a long press on touch. Drop
   targets carry `data-drop-target` and are found with `elementFromPoint`.
 - **From Finder or Explorer.** The webview's drag-drop events report paths
-  and a physical-pixel position. The position is divided by
-  `devicePixelRatio` to find the folder under the cursor. Without such a
+  and a position. Only Windows sends physical pixels, which are divided by
+  `devicePixelRatio`; macOS and Linux send logical ones. The point gives the
+  folder under the cursor. Without such a
   folder, the drop goes to the open folder or section.
   `documents_import_paths` **copies** each path and never moves or changes
   the original:

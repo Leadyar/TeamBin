@@ -1,6 +1,6 @@
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { canDrop, DROP_TARGET_ATTR, parseDropTarget, physicalToLogical, type DragPayload, type DropTarget } from "../../lib/documentsDrag";
+import { canDrop, DROP_TARGET_ATTR, fileDragPoint, parseDropTarget, type DragPayload, type DropTarget } from "../../lib/documentsDrag";
 import { isMacPlatform } from "../../lib/format";
 import type { DocumentFolder } from "../../lib/tauri/documents";
 
@@ -224,8 +224,7 @@ type FileDropOptions = {
 
 /**
  * Files and folders dragged in from Finder or Explorer. The native layer
- * reports them with physical-pixel positions; the target under the cursor
- * is found the same way as for in-app drags.
+ * reports their paths and position; the target under the cursor is found the same way as for in-app drags.
  */
 export function useFileDrop({ enabled, containerRef, onDrop }: FileDropOptions) {
   const [active, setActive] = useState(false);
@@ -241,7 +240,7 @@ export function useFileDrop({ enabled, containerRef, onDrop }: FileDropOptions) 
     let hasPaths = false;
     /** Whether the point is over the library, and the drop target there. */
     const resolve = (position: { x: number; y: number }) => {
-      const point = physicalToLogical(position, window.devicePixelRatio);
+      const point = fileDragPoint(position, window.devicePixelRatio, /Windows/i.test(navigator.userAgent));
       const element = document.elementFromPoint(point.x, point.y);
       const inside = Boolean(element && containerRef.current?.contains(element));
       const hit = inside ? targetAt(point.x, point.y) : null;

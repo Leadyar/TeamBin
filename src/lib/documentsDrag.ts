@@ -55,8 +55,12 @@ export function canDrop(payload: DragPayload, target: DropTarget, folders: Docum
   return copy || folder.parentId !== target.id;
 }
 
-/** Converts a physical-pixel position (Tauri drag events) to CSS pixels. */
-export function physicalToLogical(position: { x: number; y: number }, devicePixelRatio: number): { x: number; y: number } {
+/**
+ * CSS-pixel point of a Tauri file-drag event. Tauri types every position as
+ * physical, but only Windows sends physical pixels: macOS and Linux send logical ones.
+ */
+export function fileDragPoint(position: { x: number; y: number }, devicePixelRatio: number, isWindows: boolean): { x: number; y: number } {
+  if (!isWindows) return { x: position.x, y: position.y };
   const ratio = Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1;
   return { x: position.x / ratio, y: position.y / ratio };
 }

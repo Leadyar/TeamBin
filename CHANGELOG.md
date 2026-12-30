@@ -8,6 +8,15 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Right-click in the document library (2026-12-30)
+
+- Right-click the empty space of the library to add a folder there, open the location in
+  Finder or the file manager, or switch between list and grid. A folder's menu can open it
+  on the computer too.
+- Files dragged in from the computer now land in the folder under the pointer on macOS
+  Retina screens. The drop message stays in the window on long lists, and a folder with
+  little in it has more room to drop files.
+
 ### Quieter pages in the More menu (2026-12-30)
 
 - All pages start with a short title and their actions. The workspace name, the texts that

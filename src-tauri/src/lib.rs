@@ -424,6 +424,7 @@ pub fn run() {
             commands::documents::documents_markdown_read,
             commands::documents::documents_markdown_save,
             commands::documents::documents_file_open,
+            commands::documents::documents_folder_open,
             commands::documents::documents_pick_folder,
             commands::documents::documents_ai_export,
             commands::documents::documents_ai_import,

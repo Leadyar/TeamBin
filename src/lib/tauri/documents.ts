@@ -385,6 +385,11 @@ export function openDocumentFile(workspaceId: string, id: string | null, reveal:
   return invoke("documents_file_open", { input: { workspaceId, id, reveal } });
 }
 
+/** Opens a document folder, a section, or (with neither) the library in the computer's file manager. */
+export function openLibraryFolder(workspaceId: string, place: { folderId: string | null; section: FolderSection | null }): Promise<void> {
+  return invoke("documents_folder_open", { input: { workspaceId, ...place } });
+}
+
 export function pickDocumentFolder(): Promise<string | null> {
   return invoke("documents_pick_folder");
 }
