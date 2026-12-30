@@ -37,6 +37,7 @@
 .drawer-top {
   flex-shrink: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .62rem;
   padding: .95rem 1.2rem .78rem;
   background: var(--surface);
@@ -148,11 +149,12 @@
 }
 
 .drawer-title-text {
+  min-width: 0;
   margin: 0;
   font-size: 1.12rem;
   font-weight: 650;
   line-height: 1.32;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   cursor: pointer;
   border-radius: 6px;
   padding: 2px 6px;
@@ -391,6 +393,8 @@
 
 .drawer-card {
   display: grid;
+  /* Long one-line text inside truncates instead of widening the card. */
+  grid-template-columns: minmax(0, 1fr);
   gap: .62rem;
   padding: .82rem .92rem;
   border: 1px solid var(--border);
@@ -979,6 +983,7 @@
 
 .drawer-layer-sheet {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .75rem;
   max-height: 82dvh;
   overflow-y: auto;
