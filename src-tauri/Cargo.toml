@@ -1,6 +1,6 @@
 [package]
 name = "team_bin"
-version = "0.1.0-beta.3"
+version = "0.1.0-beta.4"
 description = "Local-first desktop app for engineering team leads: follow-ups, 1:1s, post-mortems, and reports you can explain"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Leadyar/TeamBin"

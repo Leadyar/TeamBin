@@ -473,7 +473,7 @@ async fn adding_statuses_keeps_tasks_with_everything_that_refers_to_them() {
 #[test]
 fn released_migrations_never_change() {
     use sha2::{Digest, Sha256};
-    const RELEASED: i64 = 31;
+    const RELEASED: i64 = 39;
     let mut digest = Sha256::new();
     for migration in MIGRATOR.iter().filter(|m| m.version <= RELEASED) {
         digest.update(migration.version.to_le_bytes());
@@ -481,7 +481,7 @@ fn released_migrations_never_change() {
     }
     assert_eq!(
         crate::infrastructure::sync::encode_hex(&digest.finalize()),
-        "e7a260192d56b31000ea2324f6ca5b955619fad125946131cd00e30a3cf342ea"
+        "d5890fae0fd3ae4b50a9aeb2cb84486a56d1778b2db2d0bd2799019b29930d9a"
     );
 }
 

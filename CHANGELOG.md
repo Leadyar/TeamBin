@@ -8,6 +8,17 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+## [0.1.0-beta.4]
+
+### In short
+
+- TeamBin updates itself from now on. Install this version by hand once.
+- New task statuses: Ready for QA and Blocked. Stage times are measured in one way.
+- Record a conversation without a meeting, and get transcripts of meetings.
+- Documents: a Markdown editor, a new picker, and a right-click menu.
+- Work location and hourly leave.
+- A calmer design on every page.
+
 ### Updates inside the app (2026-12-30)
 
 - TeamBin checks GitHub for a new version at the start and once a day, and shows what
