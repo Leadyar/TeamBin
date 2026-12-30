@@ -2859,6 +2859,8 @@
       "documentChangedOnDisk": "The file changed after you opened it. Copy your text, then load the file again.",
       "documentFileMissing": "The library copy of this document is missing.",
       "documentFolderMissing": "The folder is missing on this computer.",
+      "updateCheckFailed": "TeamBin could not check for updates. Check your internet connection and try again.",
+      "updateInstallFailed": "The update could not be installed. Try again, or install it from the download page.",
       "documentAiResponseMissing": "No AI answer found. The agent should write .teambin/ai-categorization.json in the library folder.",
       "documentAiResponseInvalid": "The AI answer is not in the expected format.",
       "documentAgentModel": "Choose a Claude model alias, or a model name that starts with claude-.",
@@ -4350,5 +4352,31 @@
       "scoreLine": "My score (1–10):",
       "exampleLine": "Example:"
     }
+  },
+  "updates": {
+    "title": "Updates",
+    "description": "TeamBin gets new versions from its releases on GitHub.",
+    "version": "TeamBin {{version}}",
+    "check": "Check for updates",
+    "checking": "Checking…",
+    "upToDate": "This is the newest version.",
+    "available": "Version {{version}} is available.",
+    "automatic": "Check automatically",
+    "automaticHint": "Asks GitHub at the start and once a day. Nothing is downloaded before you agree.",
+    "channel": "Versions",
+    "channelHint": "Pre-release versions come earlier and may have more problems. Changing this never installs an older version.",
+    "stable": "Release",
+    "prerelease": "Pre-release",
+    "dialogTitle": "TeamBin {{version}} is available",
+    "dialogCurrent": "You have {{version}}.",
+    "whatsNew": "What's new",
+    "noNotes": "This version has no description.",
+    "later": "Later",
+    "install": "Update and restart",
+    "restartHint": "TeamBin downloads and installs the update, then restarts. Save open texts first.",
+    "recording": "End the recording first. The update restarts TeamBin.",
+    "downloading": "Downloading…",
+    "installing": "Installing…",
+    "openRelease": "Download page"
   }
 }

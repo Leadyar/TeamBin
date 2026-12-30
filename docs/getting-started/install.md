@@ -43,8 +43,12 @@ signature.
 
 ## Know before you start
 
-- **No automatic update.** Install a newer version over the old one. Your data
-  stays. [Create a backup](data-and-backup.md#create-a-backup) first.
+- **Updates.** TeamBin tells you about a new version and what changed in it. If
+  you agree, it installs the version and restarts. Your data stays, but
+  [create a backup](data-and-backup.md#create-a-backup) first. Versions up to
+  `0.1.0-beta.3` cannot do this: install the next one by hand.
+- **Release or pre-release.** Choose in **More › Settings › General › Updates**
+  whether you also get beta versions. If you installed a beta, you do.
 - **Backups are not portable yet.** A backup can be restored only in the
   installation that made it. To change computers,
   [copy the data folder](data-and-backup.md#move-to-another-computer).

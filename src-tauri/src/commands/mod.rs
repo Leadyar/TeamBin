@@ -30,4 +30,5 @@ pub(crate) mod preferences;
 pub(crate) mod quality;
 pub(crate) mod sync;
 pub(crate) mod system;
+pub(crate) mod updates;
 pub(crate) mod workspace;

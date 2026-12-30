@@ -68,10 +68,11 @@ delete leftovers.
 ## What leaves your computer
 
 There is no TeamBin server, account, or telemetry. If you connect nothing and
-pair no device, the app sends nothing. Otherwise:
+pair no device, the app only asks GitHub for a newer version. In full:
 
 | What | When | Turn it off |
 | --- | --- | --- |
+| A request to GitHub for the list of TeamBin releases, without any of your data | At the start and once a day | **More › Settings › General › Updates › Check automatically** |
 | Device name, ID, platform, and port, sent on the local network every five seconds | While a device is paired, or for 15 minutes after you create a pairing code | Remove your paired devices |
 | This device's public key and address, registered with n0's public servers so your devices can find each other | The same | **More › Sync & Devices › Advanced settings › Sync over the internet**: disabled |
 | Requests to Jira, calendars, and mail | After you connect them | Remove the connection |

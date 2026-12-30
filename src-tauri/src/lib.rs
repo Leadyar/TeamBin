@@ -56,8 +56,10 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_dialog::init())
-        .setup(|app| {
+        .plugin(tauri_plugin_dialog::init());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder.setup(|app| {
         let state = match tauri::async_runtime::block_on(state::AppState::initialize(app)) {
             Ok(s) => s,
             Err(error) => {
@@ -186,6 +188,8 @@ pub fn run() {
             commands::system::health_check,
             commands::system::migration_status,
             commands::system::app_locale_set,
+            commands::updates::update_check,
+            commands::updates::update_install,
             commands::meetings::meeting_note_list,
             commands::meetings::meeting_note_get,
             commands::meetings::meeting_note_save,

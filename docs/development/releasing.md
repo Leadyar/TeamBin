@@ -21,6 +21,26 @@ marked as a pre-release. Android is not part of the workflow; see
 5. Push `master` and wait until CI is green on all three systems.
 6. Push the tag, try the installers from the draft release, then publish it.
 
+## Updates of installed apps
+
+TeamBin reads the published releases and offers the newest one of the user's
+channel ([ADR 0022](../decisions/0022-updates-from-github-releases.md)):
+
+- **Release:** a version such as `v0.2.0`, not marked as a pre-release on GitHub.
+- **Pre-release:** also versions such as `v0.2.0-beta.1`.
+
+The version's section in `CHANGELOG.md` becomes the release notes, which users
+read before they update. The workflow fails if that section is missing or empty.
+You can edit the notes in the draft; keep the `---` line above the links.
+
+Updates are signed with the key in the repository secrets
+`TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Installed
+apps trust only this key. Keep a copy of both outside GitHub: without them, every
+user must install the next version by hand.
+
+A draft is not offered. Before you publish it, check that it contains
+`latest.json` with an entry for each platform.
+
 ## Compatibility between versions
 
 - **Newer app, older data:** the app saves a copy under

@@ -39,6 +39,8 @@ import type { ReviewDraft } from "../components/tasks/ReviewRow";
 import { PRIMARY_NAV } from "./navigation";
 import { AppHeader } from "./AppHeader";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { UpdateDialog } from "./UpdateDialog";
+import { startUpdateChecks } from "../lib/appUpdates";
 import { useWorkspaceData } from "./useWorkspaceData";
 import { existingTeam } from "../lib/myTeam";
 import { OPEN_TASK_EVENT, TaskSignalsProvider, type OpenTaskRequest } from "../lib/taskSignals";
@@ -218,6 +220,8 @@ export default function App() {
   // screen itself there is nothing to cover, so the screen is used instead.
   const [documentsOverlay, setDocumentsOverlay] = useState(false);
   const showDocumentsOverlay = documentsOverlay && activeScreen !== "documents";
+  // A development build would offer to replace itself with a release.
+  useEffect(() => (import.meta.env.DEV ? undefined : startUpdateChecks(isModalOpen)), []);
   useEffect(() => {
     if (activeScreen === "documents") setDocumentsOverlay(false);
   }, [activeScreen, documentsOverlay]);
@@ -1491,6 +1495,8 @@ export default function App() {
       )}
 
       <FloatingRecorder covered={showDocumentsOverlay || selectedTaskId !== null} onOpen={openRecording} />
+
+      <UpdateDialog />
 
       {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       </DocumentNavigationContext.Provider>

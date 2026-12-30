@@ -19,4 +19,5 @@ pub mod quality;
 pub mod sync;
 pub mod tls;
 pub mod transcription;
+pub mod updates;
 pub mod workspace;

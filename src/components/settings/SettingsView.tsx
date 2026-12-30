@@ -43,6 +43,7 @@ import { SettingsBackupsSection } from "./SettingsBackupsSection";
 import { SettingsCertificatesSection } from "./SettingsCertificatesSection";
 import { SettingsHolidaysSection } from "./SettingsHolidaysSection";
 import { SettingsMyTeamSection } from "./SettingsMyTeamSection";
+import { SettingsUpdatesSection } from "./SettingsUpdatesSection";
 import { SettingsAiSection } from "./SettingsAiSection";
 import { SettingsCompetenciesSection } from "./SettingsCompetenciesSection";
 import { SettingsGroup, SettingsRow } from "../shared/SettingsLayout";
@@ -331,6 +332,7 @@ export function SettingsView({
                 myTeamId={myTeamId}
                 onChanged={onMyTeamChanged}
               />}
+            <SettingsUpdatesSection onError={setError} />
           </>
         )}
 

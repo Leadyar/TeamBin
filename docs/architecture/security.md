@@ -16,6 +16,11 @@ vulnerability, follow [`SECURITY.md`](../../SECURITY.md).
 
 There is no TeamBin server and no telemetry. The app contacts:
 
+- **GitHub, for updates:** at the start and once a day, the list of TeamBin
+  releases. GitHub sees the IP address, as with any request. **Settings ›
+  General › Updates** turns it off. An update is downloaded only after the user
+  agrees, and installed only if it is signed with the release key
+  ([ADR 0022](../decisions/0022-updates-from-github-releases.md)).
 - **Services you connect:** Jira, calendars, mail, and an optional sync relay.
 - **The local network, only for sync:** a UDP broadcast every five seconds with
   the device's name, ID, platform, and sync port, and an HTTP listener for

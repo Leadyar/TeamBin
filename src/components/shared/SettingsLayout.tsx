@@ -34,7 +34,7 @@ export function SettingsRow({
   children,
 }: {
   label: ReactNode;
-  hint?: string;
+  hint?: ReactNode;
   labelId?: string;
   children: ReactNode;
 }) {

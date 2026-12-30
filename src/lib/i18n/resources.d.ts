@@ -1778,6 +1778,8 @@ export default interface Resources {
         "titleRequired": "Title is required.",
         "transcriptionLanguage": "This language is not available for transcription.",
         "transcriptionStopped": "The recording has already stopped.",
+        "updateCheckFailed": "TeamBin could not check for updates. Check your internet connection and try again.",
+        "updateInstallFailed": "The update could not be installed. Try again, or install it from the download page.",
         "workLocation": "Choose on site or remote.",
         "workingDays": "Choose at least one working day.",
         "workingHours": "Working hours must be in HH:mm format, with the start before the end."
@@ -4051,6 +4053,32 @@ export default interface Resources {
         "syncJira": "Sync Jira"
       },
       "weeksOngoingBadge": "1w ongoing" | "{{count}}w ongoing"
+    },
+    "updates": {
+      "automatic": "Check automatically",
+      "automaticHint": "Asks GitHub at the start and once a day. Nothing is downloaded before you agree.",
+      "available": "Version {{version}} is available.",
+      "channel": "Versions",
+      "channelHint": "Pre-release versions come earlier and may have more problems. Changing this never installs an older version.",
+      "check": "Check for updates",
+      "checking": "Checking…",
+      "description": "TeamBin gets new versions from its releases on GitHub.",
+      "dialogCurrent": "You have {{version}}.",
+      "dialogTitle": "TeamBin {{version}} is available",
+      "downloading": "Downloading…",
+      "install": "Update and restart",
+      "installing": "Installing…",
+      "later": "Later",
+      "noNotes": "This version has no description.",
+      "openRelease": "Download page",
+      "prerelease": "Pre-release",
+      "recording": "End the recording first. The update restarts TeamBin.",
+      "restartHint": "TeamBin downloads and installs the update, then restarts. Save open texts first.",
+      "stable": "Release",
+      "title": "Updates",
+      "upToDate": "This is the newest version.",
+      "version": "TeamBin {{version}}",
+      "whatsNew": "What's new"
     },
     "validation": {
       "jiraUrlCredentials": "Jira URL must not include embedded credentials.",

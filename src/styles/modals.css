@@ -1523,3 +1523,19 @@
   outline-offset: 1px;
 }
 
+/* What is new, before an update */
+.update-notes {
+  max-height: min(24rem, 45vh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.update-progress {
+  display: grid;
+  gap: .35rem;
+}
+
+.update-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}

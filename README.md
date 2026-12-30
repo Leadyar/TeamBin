@@ -111,7 +111,7 @@ CI runs the tests on macOS, Windows, and Linux. Reports from real machines are
 ### Beta limits
 
 - Jira Cloud is not supported, only Jira Data Center.
-- There is no automatic update. Create a backup before you install a new version.
+- TeamBin can update itself. Create a backup before you update.
 - A backup can be restored only in the installation that made it.
 - Attached files and the documents library do not sync between devices.
 - Sync between separate networks has not been fully tested.
@@ -122,7 +122,8 @@ CI runs the tests on macOS, Windows, and Linux. Reports from real machines are
   TeamBin server and no telemetry.
 - Tokens and passwords are in an encrypted local vault. The database itself is
   not encrypted, so use disk encryption.
-- The app stays off the network until you connect a service or pair a device.
+- Until you connect a service or pair a device, the app only asks GitHub for a
+  newer version. You can turn that off.
   [What it sends, and when](docs/getting-started/data-and-backup.md#what-leaves-your-computer).
 
 Read the [security model](docs/architecture/security.md), and report

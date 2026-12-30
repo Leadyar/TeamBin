@@ -8,6 +8,14 @@ Planned work is in the [roadmap](docs/product/roadmap.md).
 
 ## [Unreleased]
 
+### Updates inside the app (2026-12-30)
+
+- TeamBin checks GitHub for a new version at the start and once a day, and shows what
+  changed. If you agree, it downloads and installs the version and restarts.
+- Choose in Settings › General › Updates between finished releases and pre-releases,
+  check by hand, or turn the automatic check off.
+- Versions up to 0.1.0-beta.3 cannot update themselves: install this one by hand.
+
 ### Right-click in the document library (2026-12-30)
 
 - Right-click the empty space of the library to add a folder there, open the location in

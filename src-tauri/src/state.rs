@@ -86,7 +86,7 @@ pub(crate) fn lock_data_dir(data_dir: &Path) -> Result<std::fs::File, AppError> 
 
 pub struct AppState {
     #[cfg(desktop)]
-    _data_dir_lock: std::fs::File,
+    data_dir_lock: std::fs::File,
     pool: RwLock<SqlitePool>,
     pub attachments_dir: PathBuf,
     pub data_dir: PathBuf,
@@ -100,6 +100,9 @@ pub struct AppState {
     pub notification_notify: Arc<tokio::sync::Notify>,
     /// The last previewed repair of stage times, until it is applied.
     pub time_repair: tokio::sync::Mutex<Option<TimeRepairPlan>>,
+    /// The update the user was shown, until it is installed.
+    #[cfg(desktop)]
+    pub pending_update: tokio::sync::Mutex<Option<tauri_plugin_updater::Update>>,
 }
 
 async fn open_sqlite_pool_with_foreign_keys(
@@ -248,7 +251,9 @@ impl AppState {
         let notification_notify = Arc::new(tokio::sync::Notify::new());
         Ok(Self {
             #[cfg(desktop)]
-            _data_dir_lock: data_dir_lock,
+            data_dir_lock,
+            #[cfg(desktop)]
+            pending_update: tokio::sync::Mutex::new(None),
             pool: RwLock::new(pool),
             attachments_dir,
             data_dir,
@@ -266,6 +271,16 @@ impl AppState {
 
     pub async fn pool(&self) -> SqlitePool {
         self.pool.read().await.clone()
+    }
+
+    /// Closes the database and frees the data folder for the next process: a
+    /// restart starts it before this one has ended.
+    #[cfg(desktop)]
+    pub async fn release_data(&self) {
+        self.pool().await.close().await;
+        if let Err(error) = self.data_dir_lock.unlock() {
+            eprintln!("TeamBin could not unlock the data folder: {error}");
+        }
     }
 
     pub async fn swap_pool_for_restore<F, Fut>(&self, replace_fn: F) -> Result<i64, AppError>
@@ -314,7 +329,9 @@ impl AppState {
         install_secret_sealing_key(crate::tests::support::TEST_SEALING_KEY);
         Self {
             #[cfg(desktop)]
-            _data_dir_lock: lock_data_dir(dir).unwrap(),
+            data_dir_lock: lock_data_dir(dir).unwrap(),
+            #[cfg(desktop)]
+            pending_update: tokio::sync::Mutex::new(None),
             pool: RwLock::new(open_sqlite_pool(&database_path).await.unwrap()),
             attachments_dir: dir.join("attachments"),
             data_dir: dir.to_owned(),

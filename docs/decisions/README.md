@@ -27,6 +27,7 @@ that supersedes the old one and update the old one's status line only.
 | [0019](0019-edit-markdown-in-the-library.md) | Markdown files are edited in the library copy | Accepted |
 | [0020](0020-separate-voices-by-source.md) | Voices in an online meeting are separated by their source | Accepted |
 | [0021](0021-hourly-leave-and-work-location-are-records.md) | Hourly leave and work location are records; reports do not use them | Accepted |
+| [0022](0022-updates-from-github-releases.md) | Updates from GitHub releases, in two channels | Accepted |
 
 ## Template
 
